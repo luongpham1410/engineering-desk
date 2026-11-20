@@ -65,10 +65,18 @@ if not exist "%OUT%\EngineeringDesk\EngineeringDesk.exe" (
   echo  !! EngineeringDesk.exe was not produced.
   goto :fail
 )
-if not exist "%OUT%\EngineeringDesk\_internal\_tcl_data" if not exist "%OUT%\EngineeringDesk\_internal\tcl" (
-  echo  !! Tcl/Tk runtime files are missing from _internal - the pet will not show.
+rem tkinter must be inside the bundle. Tcl/Tk 8.6 ships a _tcl_data folder; Tcl/Tk 9 (Python 3.14+)
+rem keeps its scripts inside tcl9*.dll instead, so either one is fine.
+set "TKOK="
+for /r "%OUT%\EngineeringDesk\_internal" %%F in (_tkinter*.pyd) do set "TKOK=1"
+if not defined TKOK (
+  echo  !! tkinter is missing from the bundle - the pet will not show.
   goto :fail
 )
+set "TCLOK="
+if exist "%OUT%\EngineeringDesk\_internal\_tcl_data" set "TCLOK=1"
+for /r "%OUT%\EngineeringDesk\_internal" %%F in (tcl9*.dll) do set "TCLOK=1"
+if not defined TCLOK echo  !! Warning: no Tcl/Tk runtime found in _internal. If the pet does not appear, tell us.
 
 echo.
 echo  ============================================================
