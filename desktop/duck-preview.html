@@ -1,0 +1,694 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hard-Hat Duck</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: header, then a pretend Windows desktop (the stage) beside a slim "try it" panel; stacks on phones. */
+:root{
+  --bg:#f3f5f9; --surface:#ffffff; --fg:#172337; --muted:#55657d; --line:#dde3ec;
+  --accent:#1c55cb; --accent-hover:#1646aa; --duck:#ffd43b; --ink:#4a3212;
+  --wall-a:#cfe0f5; --wall-b:#eaf1fb; --wall-c:#b7cbe6; --taskbar:#e9edf3; --taskbar-line:#c9d2de;
+  --wall-dark-a:#1d2738; --wall-dark-b:#2b3850; --wall-dark-c:#141b28; --taskbar-dark:#1a202b; --taskbar-dark-line:#2c3546;
+  --f-display:"Pixelify Sans", "Courier New", monospace;
+  --f-body:Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-cn:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Hiragino Sans GB","Noto Sans SC",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#11161f; --surface:#1a2130; --fg:#e7ecf4; --muted:#9aa8bd; --line:#2a3344;
+  --accent:#5b8cf0; --accent-hover:#7aa2f5; color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#11161f; --surface:#1a2130; --fg:#e7ecf4; --muted:#9aa8bd; --line:#2a3344;
+  --accent:#5b8cf0; --accent-hover:#7aa2f5; color-scheme:dark }
+html,body{background:var(--bg);color:var(--fg)}
+body{font-family:var(--f-body);line-height:1.5;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px 40px}
+.wrap{max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+header{display:flex;flex-direction:column;gap:6px}
+h1{font-family:var(--f-display);font-weight:700;font-size:clamp(28px,4.4vw,40px);line-height:1.05;margin:0;letter-spacing:.5px;text-wrap:balance}
+h1 .hat{color:var(--accent)}
+header p{margin:0;color:var(--muted);max-width:68ch}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:20px;align-items:start}
+@media (max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}}
+
+/* ---------- the pretend desktop ---------- */
+.stage{position:relative;height:540px;border-radius:10px;overflow:hidden;border:1px solid var(--line);
+  background:radial-gradient(120% 90% at 20% 10%,var(--wall-b),var(--wall-a) 55%,var(--wall-c));user-select:none;-webkit-user-select:none;touch-action:none}
+.stage.dark{background:radial-gradient(120% 90% at 20% 10%,var(--wall-dark-b),var(--wall-dark-a) 55%,var(--wall-dark-c))}
+.icons{position:absolute;left:18px;top:16px;display:grid;gap:14px}
+.icon{width:64px;display:grid;justify-items:center;gap:4px;font:11px var(--f-cn);color:#1c2a40;text-align:center}
+.stage.dark .icon{color:#d8e0ec}
+.icon i{width:34px;height:34px;border-radius:7px;display:block;background:#ffffffcc;border:1px solid #0000001a}
+.icon:nth-child(1) i{background:linear-gradient(#2f6fe0,#1c4fb8)}
+.icon:nth-child(2) i{background:linear-gradient(#ffd779,#f0b400)}
+.icon:nth-child(3) i{background:linear-gradient(#e6f6f0,#9fd8c2)}
+.taskbar{position:absolute;left:0;right:0;bottom:0;height:42px;background:var(--taskbar);border-top:1px solid var(--taskbar-line);display:flex;align-items:center;gap:8px;padding:0 12px;font:12px var(--f-cn);color:#33415a}
+.stage.dark .taskbar{background:var(--taskbar-dark);border-color:var(--taskbar-dark-line);color:#c5cfdd}
+.taskbar .start{width:26px;height:26px;border-radius:6px;background:linear-gradient(135deg,#2f6fe0,#5b8cf0)}
+.taskbar .app{height:30px;padding:0 10px;border-radius:6px;display:flex;align-items:center;gap:6px;background:#00000010}
+.stage.dark .taskbar .app{background:#ffffff12}
+.taskbar .app b{width:16px;height:16px;border-radius:4px;background:#1c55cb;color:#fff;font-size:10px;display:grid;place-items:center}
+.taskbar .app.flash{animation:flash .5s ease-in-out 6}
+@keyframes flash{50%{background:#ffb02e}}
+.taskbar .clock{margin-left:auto;font-variant-numeric:tabular-nums;text-align:right;line-height:1.2}
+
+#duck{position:absolute;image-rendering:pixelated;cursor:grab;z-index:5}
+#duck.grab{cursor:grabbing}
+.fx{position:absolute;image-rendering:pixelated;pointer-events:none;z-index:6}
+.badge{position:absolute;z-index:7;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#e5383b;color:#fff;border:2px solid var(--ink);
+  font:700 11px/16px var(--f-cn);text-align:center;transform:translate(-50%,-50%);pointer-events:none;box-sizing:border-box}
+.pill{position:absolute;z-index:7;transform:translateX(-50%);background:#1c4fb8;color:#fff;border:2px solid var(--ink);border-radius:10px;padding:1px 8px;font:12px var(--f-cn);font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+
+/* duck's speech bubble + to-do panel: same look as the Tk window */
+.card{position:absolute;z-index:8;background:#fff;color:#172337;border:2px solid var(--ink);border-radius:12px;box-shadow:4px 4px 0 var(--ink);font-family:var(--f-cn)}
+.card::after{content:"";position:absolute;left:var(--tail,50%);bottom:-10px;width:14px;height:14px;background:#fff;border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:translateX(-50%) rotate(45deg)}
+.say{padding:8px 12px;font-size:13px;max-width:210px;text-align:center;cursor:pointer}
+.panel{width:258px;max-width:calc(100% - 16px)}
+.panel .head{display:flex;align-items:center;gap:8px;padding:9px 12px 8px;border-bottom:1px solid #efe7d6}
+.panel .dot{width:8px;height:8px;border-radius:50%;background:#2f6fe0;flex:none}
+.panel .dot.new{background:#e5383b}
+.panel .head b{flex:1;font-size:13.5px}
+.panel .x{border:0;background:none;color:#8aa0bb;font-size:17px;line-height:1;cursor:pointer;padding:0 2px;border-radius:4px}
+.panel .x:focus-visible,.row:focus-visible,.open:focus-visible{outline:2px solid #1c55cb;outline-offset:1px}
+.row{display:flex;gap:9px;align-items:center;width:100%;border:0;background:#fff;padding:7px 12px;text-align:left;cursor:pointer;font-family:inherit;color:inherit}
+.row+.row{border-top:1px solid #f2ede2}
+.row:hover{background:#fff8db}
+.row .ico{width:24px;height:24px;display:grid;place-items:center;font-size:11px;font-weight:700;flex:none}
+.row .t{min-width:0;flex:1}
+.row .t strong{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .t small{display:block;font-size:11px;color:#52627a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .t small.late{color:#a72835}
+.row em{font-style:normal;background:#e5383b;color:#fff;font-size:10px;font-weight:700;padding:0 3px;margin-right:4px;vertical-align:1px}
+.panel .more{font-size:11px;color:#52627a;padding:4px 12px}
+.panel .empty{font-size:12px;color:#52627a;padding:16px 12px;text-align:center}
+.panel .foot{padding:8px 10px 10px}
+.open{width:100%;border:2px solid var(--ink);border-radius:8px;background:#1c55cb;color:#fff;font:700 12.5px var(--f-cn);padding:7px;cursor:pointer}
+.open:hover{background:#1646aa}
+
+.menu{position:absolute;z-index:20;min-width:196px;background:#fbfbfc;color:#1b1b1b;border:1px solid #c9cdd3;border-radius:8px;box-shadow:0 8px 24px #0003;padding:4px;font:12.5px var(--f-cn)}
+.menu button{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;text-align:left;padding:6px 10px;border-radius:5px;cursor:pointer;font:inherit;color:inherit}
+.menu button:hover,.menu button:focus-visible{background:#e8eef9;outline:none}
+.menu .tick{width:12px;flex:none;color:#1c55cb}
+.menu hr{border:0;border-top:1px solid #e3e6ea;margin:4px 6px}
+
+.toast{position:absolute;right:12px;bottom:54px;z-index:15;width:280px;max-width:calc(100% - 24px);background:#fbfbfc;color:#1b1b1b;border:1px solid #d3d7dd;border-radius:8px;
+  box-shadow:0 10px 28px #0003;padding:10px 12px;font-family:var(--f-cn);transform:translateY(12px);opacity:0;transition:.25s;pointer-events:none}
+.toast.show{transform:none;opacity:1}
+.toast .src{font-size:11px;color:#6b7686;display:flex;gap:6px;align-items:center}
+.toast .src b{width:14px;height:14px;border-radius:3px;background:#1c55cb;color:#fff;font-size:9px;display:grid;place-items:center}
+.toast strong{display:block;font-size:13px;margin-top:4px}
+.toast span{display:block;font-size:12px;color:#3d4655;margin-top:2px}
+
+/* ---------- side panel ---------- */
+aside{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:16px}
+aside h2{font-family:var(--f-display);font-weight:500;font-size:20px;margin:0}
+aside h3{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 8px;font-weight:600}
+.btns{display:grid;gap:6px}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:7px;padding:8px 10px;font:500 13px var(--f-body);text-align:left;cursor:pointer;display:flex;justify-content:space-between;gap:8px}
+.btn:hover{border-color:var(--accent)}
+.btn:focus-visible,.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.primary:hover{background:var(--accent-hover)}
+.btn small{color:inherit;opacity:.7;font-weight:400}
+.toggle{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
+.toggle input{width:16px;height:16px;accent-color:var(--accent)}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{flex:1;border:0;background:none;color:var(--fg);padding:6px;font:500 12.5px var(--f-body);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:5px 10px;font-size:13px}
+dt{font-weight:600;white-space:nowrap}
+dd{margin:0;color:var(--muted)}
+.note{font-size:12px;color:var(--muted);margin:0}
+@media (prefers-reduced-motion: reduce){.taskbar .app.flash{animation:none}.toast{transition:none}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Hard-<span class="hat">Hat</span> Duck</h1>
+    <p>A live preview of the new desktop pet for Engineering Desk (工程协同台). On Windows it stands on your real taskbar with nothing around it; here it stands on a pretend one. Same drawing and same behavior code, ported to the browser.</p>
+  </header>
+
+  <div class="layout">
+    <div class="stage" id="stage" aria-label="Pretend Windows desktop with the duck on the taskbar">
+      <div class="icons" aria-hidden="true">
+        <div class="icon"><i></i>工程协同台</div>
+        <div class="icon"><i></i>图纸归档</div>
+        <div class="icon"><i></i>回收站</div>
+      </div>
+      <canvas id="duck" role="button" tabindex="0" aria-label="Duck. Click for to-dos, double-click to dance, right-click for the menu."></canvas>
+      <div class="taskbar" aria-hidden="true">
+        <span class="start"></span>
+        <span class="app" id="tb-app"><b>工</b>工程协同台</span>
+        <span class="clock" id="clock"></span>
+      </div>
+      <div class="toast" id="toast" role="status" aria-live="polite">
+        <div class="src"><b>工</b>工程协同台</div>
+        <strong id="toast-title"></strong><span id="toast-body"></span>
+      </div>
+    </div>
+
+    <aside>
+      <h2>Try it</h2>
+      <div>
+        <h3>Things the app does</h3>
+        <div class="btns">
+          <button class="btn primary" id="b-todo">Send a new to-do <small>alert</small></button>
+          <button class="btn" id="b-dance">Dance</button>
+          <button class="btn" id="b-say">Say something</button>
+          <button class="btn" id="b-nap">Take a nap</button>
+          <button class="btn" id="b-focus">Start focus timer <small>30 s demo</small></button>
+          <button class="btn" id="b-water">Drink-water reminder</button>
+        </div>
+      </div>
+      <label class="toggle"><input type="checkbox" id="b-wander" checked> Wander along the taskbar</label>
+      <div>
+        <h3>Wallpaper</h3>
+        <div class="seg" role="group" aria-label="Wallpaper">
+          <button id="w-light" aria-pressed="true">Light</button>
+          <button id="w-dark" aria-pressed="false">Dark</button>
+        </div>
+      </div>
+      <div>
+        <h3>With the mouse</h3>
+        <dl>
+          <dt>Click</dt><dd>Open or close the to-do panel</dd>
+          <dt>Double-click</dt><dd>Dance</dd>
+          <dt>Rub it</dt><dd>Move back and forth over it for hearts</dd>
+          <dt>Drag</dt><dd>Pick it up; it drops back to the taskbar</dd>
+          <dt>Right-click</dt><dd>Full menu (long-press on touch)</dd>
+        </dl>
+      </div>
+      <p class="note">The duck's own words are in Chinese, as in the app. In the real app the focus timer is 25 minutes, water reminders are hourly, and it falls asleep after 5 idle minutes (here: 60 seconds).</p>
+    </aside>
+  </div>
+</div>
+
+<script>
+(() => {
+/* ================= pixel renderer (port of desk_pet.py) ================= */
+const GW = 40, GH = 40;
+const C = {line:'#4a3212',body:'#ffd43b',shade:'#f0b400',light:'#fff3b0',beak:'#ff8c1a',beak2:'#d9650b',
+  eye:'#24180a',white:'#ffffff',cheek:'#ff9eaa',hat:'#2f6fe0',hat2:'#1c4fb8',stripe:'#e8eef9',cup:'#f4f7fb',tea:'#8fd3ff'};
+const T = Math.trunc;
+class Grid {
+  constructor(w = GW, h = GH){ this.w = w; this.h = h; this.px = Array.from({length:h}, () => Array(w).fill(null)); }
+  set(x, y, c){ x = T(x); y = T(y); if (x >= 0 && x < this.w && y >= 0 && y < this.h) this.px[y][x] = c; }
+  ellipse(cx, cy, rx, ry, c, grow = 0, maxY = null){
+    rx += grow; ry += grow; if (rx <= 0 || ry <= 0) return;
+    for (let y = T(cy - ry - 1); y < T(cy + ry + 2); y++){
+      if (maxY !== null && y > maxY) continue;
+      for (let x = T(cx - rx - 1); x < T(cx + rx + 2); x++){
+        const dx = (x + .5 - cx) / rx, dy = (y + .5 - cy) / ry;
+        if (dx*dx + dy*dy <= 1) this.set(x, y, c);
+      }
+    }
+  }
+  ring(cx, cy, rx, ry, c, maxY){
+    const inner = new Grid(this.w, this.h); inner.ellipse(cx, cy, rx - 1, ry - 1, 1);
+    const outer = new Grid(this.w, this.h); outer.ellipse(cx, cy, rx, ry, 1, 0, maxY);
+    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) if (outer.px[y][x] && !inner.px[y][x]) this.px[y][x] = c;
+  }
+  rect(x0, y0, x1, y1, c){ for (let y = T(y0); y <= T(y1); y++) for (let x = T(x0); x <= T(x1); x++) this.set(x, y, c); }
+}
+function feetOf(kind, cx, by){
+  if (kind === 'tuck') return [];
+  if (kind === 'dangle') return [[cx-3.5,37.5+by,1.4,2.2],[cx+3.5,37.5+by,1.4,2.2]];
+  let l = [cx-4,37,2.6,1.3], r = [cx+4,37,2.6,1.3];
+  if (kind === 'stepL') l = [cx-4.5,35.8,2.4,1.2];
+  if (kind === 'stepR') r = [cx+4.5,35.8,2.4,1.2];
+  return [l, r];
+}
+function wingsOf(kind, cx, cy){
+  const dl=[cx-10.5,cy+1,2.4,4.2], dr=[cx+10.5,cy+1,2.4,4.2], ul=[cx-12,cy-5,2.3,4], ur=[cx+12,cy-5,2.3,4],
+        ol=[cx-11.5,cy-1,2.6,3.6], or=[cx+11.5,cy-1,2.6,3.6], hr=[cx+8,cy-1,3.2,2.4];
+  return ({down:[dl,dr],up:[ul,ur],out:[ol,or],leftup:[ul,dr],rightup:[dl,ur],hold:[dl,hr]})[kind] || [dl,dr];
+}
+function eyes(g, kind, hx, hy, look){
+  const e = C.eye, w = C.white;
+  for (const x0 of [hx-5+look, hx+3+look]){
+    const y0 = hy - 1;
+    if (kind === 'blink') g.rect(x0, y0+2, x0+1, y0+2, e);
+    else if (kind === 'happy') [[x0-1,y0+1],[x0,y0],[x0+1,y0],[x0+2,y0+1]].forEach(([x,y]) => g.set(x,y,e));
+    else if (kind === 'closed') [[x0-1,y0+1],[x0,y0+2],[x0+1,y0+2],[x0+2,y0+1]].forEach(([x,y]) => g.set(x,y,e));
+    else if (kind === 'wide'){ g.rect(x0, y0-1, x0+1, y0+2, e); g.set(x0+1, y0-1, w); }
+    else {
+      g.rect(x0, y0, x0+1, y0+2, e); g.set(x0+1, y0, w);
+      if (kind === 'worried'){ const left = x0 < hx; g.set(x0 + (left?1:0), y0-3, e); g.set(x0 + (left?0:1), y0-2, e); }
+    }
+  }
+}
+function beak(g, kind, hx, hy){
+  g.rect(hx-2, hy+2, hx+1, hy+2, C.beak); g.rect(hx-3, hy+3, hx+2, hy+3, C.beak);
+  if (kind === 'open'){ g.rect(hx-2, hy+4, hx+1, hy+4, C.eye); g.rect(hx-2, hy+5, hx+1, hy+5, C.beak2); }
+  else g.rect(hx-2, hy+4, hx+1, hy+4, C.beak2);
+}
+function hat(g, hx, top, outline){
+  if (outline){ g.ellipse(hx, top, 8, 6, C.line, 1, top); g.rect(hx-11.5, top-1, hx+10.5, top+2, C.line); return; }
+  g.ellipse(hx, top, 8, 6, C.hat, 0, top); g.rect(hx-10.5, top, hx+9.5, top+1, C.hat2);
+  g.rect(hx-1, top-6, hx, top-1, C.stripe); g.set(hx-5, top-4, C.stripe); g.set(hx-4, top-5, C.stripe);
+}
+function render(p){
+  const g = new Grid(), L = C.line;
+  const bx = p.bx||0, by = p.by||0, sq = p.sq||0, tilt = p.tilt||0, look = p.look||0;
+  const cx = 20 + bx, bcx = cx, bcy = 28 + by, brx = 11 + sq*.6, bry = 8 - sq*.8;
+  const hx = cx + tilt, hy = 15 + by + (sq > 0 ? 1 : 0), hatTop = hy - 6 + (p.hat||0);
+  const feet = feetOf(p.feet||'stand', cx, by), wings = wingsOf(p.wings||'down', bcx, bcy), prop = p.prop;
+  feet.forEach(f => g.ellipse(...f, L, 1));
+  g.ellipse(bcx, bcy, brx, bry, L, 1); g.ellipse(hx, hy, 9.5, 9, L, 1); hat(g, hx, hatTop, true);
+  feet.forEach(f => g.ellipse(...f, C.beak));
+  g.ellipse(bcx, bcy, brx, bry, C.shade); g.ellipse(bcx, bcy-1.2, brx-.6, bry-1.2, C.body); g.ellipse(bcx, bcy+1, brx*.45, bry*.5, C.light);
+  g.ellipse(hx, hy, 9.5, 9, C.body); g.ellipse(hx, hy+6.5, 6, 2.2, C.body);
+  g.set(hx-6, hy-2, C.light); g.set(hx-7, hy-1, C.light);
+  hat(g, hx, hatTop, false);
+  if (prop === 'cup'){
+    g.rect(cx+8, bcy-6, cx+14, bcy, L); g.rect(cx+15, bcy-5, cx+16, bcy-2, L);
+    g.rect(cx+9, bcy-5, cx+13, bcy-1, C.cup); g.rect(cx+9, bcy-5, cx+13, bcy-4, C.tea);
+    g.set(cx+15, bcy-4, C.cup); g.set(cx+15, bcy-3, C.cup);
+  }
+  wings.forEach(w => g.ellipse(...w, L, 1));
+  wings.forEach(([wx,wy,wrx,wry]) => { g.ellipse(wx, wy, wrx, wry, C.shade); g.ellipse(wx, wy-.6, wrx-.7, wry-1, C.body); });
+  eyes(g, p.eyes||'open', hx, hy, look); beak(g, p.beak||'closed', hx, hy);
+  if (p.eyes !== 'closed' || p.cheeks) [hx-8,hx-7,hx+6,hx+7].forEach(x => g.set(x, hy+2, C.cheek));
+  if (prop === 'phones'){
+    g.ring(hx, hy-2, 11, 12.5, L, hy-3);
+    for (const sx of [hx-10.5, hx+10.5]){ g.ellipse(sx, hy+.5, 1.8, 3, L, 1); g.ellipse(sx, hy+.5, 1.8, 3, C.hat2); }
+  }
+  return g;
+}
+const FX = {
+  heart:[['.XX.XX.','XXXXXXX','XXXXXXX','.XXXXX.','..XXX..','...X...'],'#ff4d6d'],
+  note:[['..XXX','..X.X','..X..','..X..','XXX..','XXX..'],'#2f6fe0'],
+  zed:[['XXXX','..X.','.X..','XXXX'],'#8c9bb5'],
+  bang:[['XX','XX','XX','XX','..','XX'],'#ff3b30'],
+  spark:[['..X..','..X..','XX.XX','..X..','..X..'],'#ffd43b'],
+  drop:[['.X.','XXX','XXX','.X.'],'#7cc8ff'],
+  steam:[['X.','.X','X.','.X'],'#ffffff'],
+};
+function fxGrid(name){
+  const [rows, color] = FX[name], g = new Grid(rows[0].length + 2, rows.length + 2), on = new Set();
+  rows.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === 'X') on.add((x+1) + ',' + (y+1)); }));
+  for (const k of on){ const [x,y] = k.split(',').map(Number);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (!on.has((x+dx)+','+(y+dy))) g.set(x+dx, y+dy, C.line); }
+  for (const k of on){ const [x,y] = k.split(',').map(Number); g.set(x, y, color); }
+  return g;
+}
+
+/* ================= stage + duck ================= */
+const stage = document.getElementById('stage'), duck = document.getElementById('duck'), dctx = duck.getContext('2d');
+const TASKBAR = 42;
+let S = 4, W = GW*S, H = GH*S;
+function sizeDuck(){
+  S = stage.clientWidth < 520 ? 3 : 4; W = GW*S; H = GH*S;
+  duck.width = W; duck.height = H; duck.style.width = W + 'px'; duck.style.height = H + 'px'; cache.clear();
+}
+const cache = new Map();
+function toCanvas(g, scale){
+  const c = document.createElement('canvas'); c.width = g.w*scale; c.height = g.h*scale;
+  const x = c.getContext('2d');
+  g.px.forEach((row, y) => row.forEach((col, xx) => { if (col){ x.fillStyle = col; x.fillRect(xx*scale, y*scale, scale, scale); } }));
+  return c;
+}
+function poseImage(p){
+  const key = S + JSON.stringify(Object.keys(p).sort().map(k => [k, p[k]]));
+  let hit = cache.get(key);
+  if (!hit){ if (cache.size > 400) cache.clear(); const g = render(p); hit = {g, c: toCanvas(g, S)}; cache.set(key, hit); }
+  return hit;
+}
+const fxCanvas = {};
+function fxImg(name){ return fxCanvas[name + S] || (fxCanvas[name + S] = toCanvas(fxGrid(name), S)); }
+
+/* ================= data ================= */
+const KIND = {task:'任务', set:'图纸包', drawing:'图纸'};
+const ICON = {task:['#eaf1ff','#1c55cb','任'], set:['#fff3df','#8c4e12','包'], drawing:['#e6f6f0','#146650','图']};
+let todos = [
+  {key:'task:1', kind:'task', id:1, label:'复核结构图 S-03', meta:'城南综合体', due:'2026-11-19 18:00'},
+  {key:'set:3', kind:'set', id:3, label:'幕墙节点 第二批', meta:'12 张图纸 · 城南综合体', due:''},
+];
+const incoming = [
+  {kind:'task', label:'给排水平面图会签', meta:'城南综合体', due:'2026-12-02 17:00'},
+  {kind:'drawing', label:'首层平面图（修改版）', meta:'滨江学校', due:''},
+  {kind:'set', label:'机电管线综合 第一批', meta:'8 张图纸 · 滨江学校', due:''},
+  {kind:'task', label:'审核消防专篇说明', meta:'城南综合体', due:'2026-11-28 12:00'},
+  {kind:'drawing', label:'屋面排水详图', meta:'城南综合体', due:''},
+];
+let nextId = 20, incomingIx = 0, fresh = [];
+const isLate = t => t.due && new Date(t.due.replace(' ', 'T')) < new Date();
+const shortTime = v => v ? `${v.slice(5,10)} ${v.slice(11,16)}` : '';
+
+const QUIPS = ['嘎！','安全第一，帽子戴好～','图纸记得随手保存哦','审图辛苦啦，喝口水吧','坐久了，起来伸个懒腰？',
+  '有新待办我第一个告诉你','双击我，给你跳支舞','右键我还有好多功能','摸摸头，心情会变好','今天也要画出漂亮的图！',
+  '截止时间别忘了看一眼','我在任务栏上巡逻呢'];
+function greeting(){ const h = new Date().getHours();
+  return h >= 5 && h < 11 ? '早上好！今天也一起加油～' : h < 13 && h >= 11 ? '中午好，记得吃饭哦' : h >= 13 && h < 18 ? '下午好！有待办我会叫你' : '晚上好，别加班太晚啦'; }
+
+/* ================= state machine (port of DeskPet._step) ================= */
+const now = () => performance.now() / 1000;
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const st = { mode:'wave', t0:now(), dur:2, kw:{}, frame:0, blinkUntil:0, look:0, nextAct:now()+6, lastTouch:now(),
+  x:0, y:0, vy:0, lift:0, wander:true, focusEnd:null, waterOn:false, sayUntil:0, panelOpen:false, grid:null };
+const SLEEP_AFTER = 60;
+function setMode(m, dur = null, kw = {}){ Object.assign(st, {mode:m, t0:now(), dur, kw}); }
+const touch = () => { st.lastTouch = now(); };
+const groundY = () => stage.clientHeight - TASKBAR - H + S;
+const headTop = () => st.y + 2*S - st.lift*S;
+
+function tick(){
+  st.frame++; const f = st.frame, n = now(); let t = n - st.t0, m = st.mode;
+  if (st.dur !== null && t >= st.dur && !['fall','walk','sleep'].includes(m)){ modeDone(m); m = st.mode; t = 0; }
+  const phones = st.focusEnd ? 'phones' : null;
+  const p = {eyes:'open', wings:'down', feet:'stand', beak:'closed'}; let lift = 0;
+  if (m === 'idle'){
+    p.sq = (f/10|0) % 2 ? 1 : 0; p.look = st.look; p.tilt = st.look;
+    if (phones){ p.tilt = [0,1,0,-1][(f/4|0) % 4]; p.eyes = (f/16|0) % 3 === 0 ? 'happy' : 'open'; }
+    blink(p, n); if (n >= st.nextAct) decide(n);
+  } else if (m === 'look'){ st.look = t < st.dur/2 ? -1 : 1; Object.assign(p, {look:st.look, tilt:st.look}); blink(p, n); }
+  else if (m === 'sit'){ Object.assign(p, {feet:'tuck', by:2, sq:(f/14|0)%2 ? 1 : 0, look:st.look}); blink(p, n); }
+  else if (m === 'walk'){
+    const d = st.kw.dir, target = st.kw.to; let nx = st.x + d*2;
+    if ((d > 0 && nx >= target) || (d < 0 && nx <= target)) nx = target;
+    st.x = nx; const step = (f/2|0) % 2;
+    Object.assign(p, {feet: step ? 'stepL' : 'stepR', by: step ? -1 : 0, tilt:d, look:d, wings:'out'});
+    if (nx === target){ setMode('idle'); st.nextAct = n + rand(4, 9); }
+  } else if (m === 'dance'){
+    const b = (f/3|0) % 4;
+    Object.assign(p, {bx:[-1,0,1,0][b], tilt:[-1,0,1,0][b], eyes:'happy', wings: b < 2 ? 'leftup' : 'rightup',
+      feet: b < 2 ? 'stepL' : 'stepR', beak: b % 2 === 0 ? 'open' : 'closed', cheeks:1});
+    lift = [0,1,0,1][b]; if (f % 6 === 0) spawn('note', pick([-1,1]));
+  } else if (m === 'cheer'){
+    const b = (f/3|0) % 2; Object.assign(p, {eyes:'happy', wings: b ? 'up' : 'out', beak:'open', cheeks:1});
+    lift = b ? 2 : 0; if (f % 4 === 0) spawn('spark', pick([-1,1]));
+  } else if (m === 'sleep'){
+    Object.assign(p, {feet:'tuck', by:2, eyes:'closed', sq:(f/15|0)%2 ? 1 : 0});
+    if (f % 18 === 0) spawn('zed', 1, {vy:-.6, vx:.5, life:2.2});
+    if (n - st.lastTouch < 1) setMode('idle');
+  } else if (m === 'alert'){
+    const q = (t % .6) / .6, air = q > .12 && q < .88;
+    lift = air ? Math.round(8*4*q*(1-q)) : 0;
+    Object.assign(p, {eyes:'wide', beak:'open', wings: air ? 'up' : 'down', sq: air ? 0 : 2, hat: lift > 5 ? -1 : 0});
+  } else if (m === 'hop'){
+    lift = Math.round(3*Math.sin(Math.PI*Math.min(1, t/st.dur)));
+    Object.assign(p, {eyes: lift ? 'happy' : 'open', wings: lift ? 'out' : 'down'});
+  } else if (m === 'happy'){
+    const b = (f/3|0) % 2; Object.assign(p, {eyes:'happy', wings: b ? 'leftup' : 'rightup', beak:'open', cheeks:1});
+    lift = b; if (f % 4 === 0) spawn('heart', pick([-1,1]));
+  } else if (m === 'wave'){
+    const b = (f/4|0) % 2; Object.assign(p, {eyes:'happy', wings: b ? 'rightup' : 'down', beak: b ? 'open' : 'closed'});
+  } else if (m === 'drink'){
+    const sip = t > 1.4; Object.assign(p, {prop:'cup', wings:'hold', eyes: sip ? 'happy' : 'open', tilt: sip ? 1 : 0});
+    if (f % 7 === 0) spawn('steam', 1, {dx:4, vy:-.8, vx:.1, life:1});
+  } else if (m === 'drag'){
+    const b = (f/2|0) % 2; Object.assign(p, {feet:'dangle', wings: b ? 'up' : 'out', eyes:'worried', beak:'open'});
+    if (f % 10 === 0) spawn('drop', pick([-1,1]), {vy:.2, life:.8});
+  } else if (m === 'fall'){
+    st.vy = Math.min(st.vy + 2.4, 38); const g = groundY(); st.y = Math.min(g, st.y + st.vy);
+    Object.assign(p, {feet:'dangle', wings: (f/2|0) % 2 ? 'up' : 'out', eyes:'wide', beak:'open'});
+    if (st.y >= g){ st.vy = 0; setMode('land', .4); }
+  } else if (m === 'land'){ Object.assign(p, {sq: t < .15 ? 2 : 1, eyes:'happy', wings:'out'}); }
+  if (phones && ['idle','sit','walk','look','hop','wave'].includes(m)) p.prop = 'phones';
+  st.lift = lift;
+  const img = poseImage(p); st.grid = img.g;
+  dctx.clearRect(0, 0, W, H); dctx.drawImage(img.c, 0, 0);
+  duck.style.left = st.x + 'px'; duck.style.top = (st.y - lift*S) + 'px';
+  overlays(n); stepFx(); placeCards();
+}
+function blink(p, n){
+  if (n < st.blinkUntil){ if (p.eyes === 'open') p.eyes = 'blink'; }
+  else if (Math.random() < .025) st.blinkUntil = n + .16;
+}
+function modeDone(m){
+  if (m === 'alert') openPanel();
+  if (m === 'look') st.look = 0;
+  setMode('idle'); st.nextAct = now() + rand(4, 10);
+}
+function decide(n){
+  st.nextAct = n + rand(5, 12);
+  if (st.focusEnd) return;
+  if (n - st.lastTouch > SLEEP_AFTER && !st.panelOpen){ setMode('sleep'); return; }
+  const opts = [['look',22],['sit',14],['blinkonly',18],['quip',8],['dance',6],['wave',5]];
+  if (st.wander && !st.panelOpen && !drag) opts.push(['walk',34]);
+  const total = opts.reduce((a, o) => a + o[1], 0); let r = Math.random()*total, choice = opts[0][0];
+  for (const [k, w] of opts){ if ((r -= w) < 0){ choice = k; break; } }
+  if (choice === 'walk') startWalk();
+  else if (choice === 'look') setMode('look', 2.2);
+  else if (choice === 'sit') setMode('sit', rand(5, 10));
+  else if (choice === 'quip' && !st.panelOpen) say(pick(QUIPS), 3.5);
+  else if (choice === 'dance') setMode('dance', 3);
+  else if (choice === 'wave') setMode('wave', 1.6);
+}
+function startWalk(){
+  const lo = 4, hi = stage.clientWidth - W - 4;
+  if (st.y !== groundY()) return;
+  const dist = rand(60, 260) | 0; let d = pick([-1,1]);
+  if (st.x + d*dist > hi || st.x + d*dist < lo) d = -d;
+  const target = Math.round(Math.max(lo, Math.min(hi, st.x + d*dist)));
+  if (target !== st.x) setMode('walk', null, {dir: target > st.x ? 1 : -1, to: target});
+}
+
+/* ================= overlays ================= */
+const badge = document.createElement('div'); badge.className = 'badge'; stage.appendChild(badge);
+const bang = document.createElement('canvas'); bang.className = 'fx'; stage.appendChild(bang);
+const pill = document.createElement('div'); pill.className = 'pill'; pill.hidden = true; stage.appendChild(pill);
+function overlays(n){
+  const cx = st.x + W/2;
+  const b = fxImg('bang');
+  if (st.mode === 'alert'){
+    if (bang.width !== b.width){ bang.width = b.width; bang.height = b.height; bang.getContext('2d').drawImage(b, 0, 0); }
+    bang.hidden = false; bang.style.left = (cx - b.width/2) + 'px'; bang.style.top = (headTop() - 4 - b.height) + 'px';
+  } else bang.hidden = true;
+  badge.hidden = !todos.length; badge.textContent = todos.length > 99 ? '99+' : todos.length;
+  badge.style.left = (st.x + 33*S) + 'px'; badge.style.top = (st.y + 5*S - st.lift*S) + 'px';
+  if (st.focusEnd){
+    const left = st.focusEnd - Date.now()/1000;
+    if (left <= 0) focusFinished();
+    else if (!st.panelOpen && n >= st.sayUntil){
+      const s = Math.ceil(left), mm = String(s/60|0).padStart(2,'0'), ss = String(s%60).padStart(2,'0');
+      pill.textContent = `专注中 ${mm}:${ss}`; pill.hidden = false;
+      pill.style.left = cx + 'px'; pill.style.top = (headTop() - 30) + 'px';
+    } else pill.hidden = true;
+  } else pill.hidden = true;
+  if (st.sayUntil && n >= st.sayUntil){ st.sayUntil = 0; sayEl.hidden = true; }
+}
+let effects = [];
+function spawn(name, side = 1, o = {}){
+  const img = fxImg(name), el = document.createElement('canvas');
+  el.width = img.width; el.height = img.height; el.className = 'fx'; el.getContext('2d').drawImage(img, 0, 0);
+  const x = st.x + W/2 + side*(o.dx !== undefined ? o.dx : rand(18, 42)) - img.width/2;
+  const y = headTop() + rand(4, 24) - img.height/2;
+  el.style.left = x + 'px'; el.style.top = y + 'px';
+  stage.appendChild(el);
+  effects.push({el, x, y, vx:(o.vx !== undefined ? o.vx : side*.4)*S, vy:(o.vy !== undefined ? o.vy : -1.2)*S, end: now() + (o.life || 1.3)});
+}
+function stepFx(){
+  const n = now();
+  effects = effects.filter(e => {
+    if (n >= e.end){ e.el.remove(); return false; }
+    e.x += e.vx; e.y += e.vy; e.el.style.left = e.x + 'px'; e.el.style.top = e.y + 'px'; return true;
+  });
+}
+
+/* ================= speech bubble + to-do panel ================= */
+const sayEl = document.createElement('div'); sayEl.className = 'card say'; sayEl.hidden = true; stage.appendChild(sayEl);
+const panel = document.createElement('div'); panel.className = 'card panel'; panel.hidden = true; stage.appendChild(panel);
+sayEl.addEventListener('click', () => { sayEl.hidden = true; st.sayUntil = 0; });
+function say(text, secs = 4){
+  if (st.panelOpen || !text) return;
+  sayEl.textContent = text; sayEl.hidden = false; st.sayUntil = now() + secs; placeCards();
+}
+function placeCard(el, gap){
+  if (el.hidden) return;
+  const cx = st.x + W/2, w = el.offsetWidth, sw = stage.clientWidth;
+  const left = Math.max(8, Math.min(sw - w - 8, cx - w/2));
+  el.style.left = left + 'px';
+  el.style.top = Math.max(8, st.y + 2*S - gap - el.offsetHeight) + 'px';
+  el.style.setProperty('--tail', Math.max(16, Math.min(w - 16, cx - left)) + 'px');
+}
+function placeCards(){ placeCard(sayEl, 26); placeCard(panel, 24); }
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function ordered(){ const f = new Set(fresh); return [...todos.filter(t => f.has(t.key)), ...todos.filter(t => !f.has(t.key))]; }
+function drawPanel(){
+  const items = ordered(), shown = items.slice(0, 4), rest = items.length - shown.length, f = new Set(fresh);
+  const title = fresh.length ? `${fresh.length} 条新的待办！` : `我的待办 ${items.length} 项`;
+  panel.innerHTML = `<div class="head"><span class="dot ${fresh.length ? 'new' : ''}"></span><b>${title}</b>
+      <button class="x" data-act="close" aria-label="收起">×</button></div>
+    ${shown.length ? shown.map(t => { const [soft, strong, ch] = ICON[t.kind]; const late = isLate(t);
+      const meta = t.meta + (t.due ? ` · ${late ? '已逾期 ' : '截止 '}${shortTime(t.due)}` : '');
+      return `<button class="row" data-key="${t.key}"><span class="ico" style="background:${soft};color:${strong}">${ch}</span>
+        <span class="t"><strong>${f.has(t.key) ? '<em>新</em>' : ''}${esc(t.label)}</strong><small class="${late ? 'late' : ''}">${esc(meta)}</small></span></button>`; }).join('')
+      : '<div class="empty">现在没有待办，安心画图～</div>'}
+    ${rest > 0 ? `<div class="more">还有 ${rest} 项，打开协同台查看全部</div>` : ''}
+    <div class="foot"><button class="open" data-act="open">打开工程协同台</button></div>`;
+  placeCards();
+}
+function openPanel(){ sayEl.hidden = true; st.sayUntil = 0; st.panelOpen = true; panel.hidden = false; drawPanel(); }
+function closePanel(){ st.panelOpen = false; fresh = []; panel.hidden = true; }
+function togglePanel(){ touch(); st.panelOpen ? closePanel() : openPanel(); }
+panel.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.act === 'close') return closePanel();
+  const item = b.dataset.key ? todos.find(t => t.key === b.dataset.key) : null;
+  touch(); closePanel(); setMode('wave', 1.2);
+  toast('已打开工程协同台', item ? `跳到${KIND[item.kind]}：${item.label}` : '主窗口回到前台');
+});
+
+/* ================= system notification ================= */
+const toastEl = document.getElementById('toast'); let toastTimer = 0;
+function toast(title, body, flash){
+  document.getElementById('toast-title').textContent = title;
+  document.getElementById('toast-body').textContent = body;
+  toastEl.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('show'), 5000);
+  if (flash){ const a = document.getElementById('tb-app'); a.classList.remove('flash'); void a.offsetWidth; a.classList.add('flash'); }
+}
+
+/* ================= actions ================= */
+function newTodo(){
+  const src = incoming[incomingIx++ % incoming.length];
+  const item = {...src, key:`${src.kind}:${nextId}`, id: nextId++};
+  todos.push(item); todos.sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
+  touch(); sayEl.hidden = true; st.sayUntil = 0;
+  st.panelOpen = false; panel.hidden = true;
+  fresh = [item.key, ...fresh.filter(k => k !== item.key)];
+  setMode('alert', 2.4);
+  toast(`新的${KIND[item.kind]}待办`, item.label + (item.meta ? ` · ${item.meta}` : ''), true);
+}
+function dance(){ touch(); sayEl.hidden = true; setMode('dance', 3.6); }
+function quip(){ touch(); setMode('wave', 1.4); say(pick(QUIPS), 3.5); }
+function nap(){ closePanel(); setMode('sleep'); st.lastTouch = now() - 2; }
+function wake(){ touch(); setMode('wave', 1.4); }
+function startFocus(){
+  touch(); closePanel(); st.focusEnd = Date.now()/1000 + 30;
+  if (st.mode !== 'fall') setMode('hop', .35);
+  say('开始专注 25 分钟，我帮你看着时间', 3);
+}
+function stopFocus(){ st.focusEnd = null; pill.hidden = true; setMode('wave', 1.4); say('好，先休息一下', 2.5); }
+function focusFinished(){
+  st.focusEnd = null; pill.hidden = true; touch(); closePanel(); setMode('cheer', 2.6);
+  say('25 分钟到！起来活动一下吧', 6); toast('专注结束', '25 分钟到了，起来活动一下、喝口水吧。');
+}
+function drink(){ touch(); closePanel(); setMode('drink', 4); say('喝口水吧，补充一下水分～', 4); }
+
+/* ================= mouse / touch on the duck ================= */
+let press = null, drag = false, clickTimer = 0, longTimer = 0, rub = {d:0, t0:0, at:null};
+function onDuckPixel(e){
+  const r = duck.getBoundingClientRect(), gx = Math.floor((e.clientX - r.left)/S), gy = Math.floor((e.clientY - r.top)/S);
+  return !!(st.grid && st.grid.px[gy] && st.grid.px[gy][gx]);
+}
+duck.addEventListener('pointerdown', e => {
+  if (e.button !== 0 || !onDuckPixel(e)) return;
+  e.preventDefault(); duck.setPointerCapture(e.pointerId); hideMenu();
+  press = {x:e.clientX, y:e.clientY, ox:st.x, oy:st.y}; drag = false;
+  if (e.pointerType !== 'mouse'){ clearTimeout(longTimer); longTimer = setTimeout(() => { if (press && !drag){ press = null; showMenu(e.clientX, e.clientY); } }, 550); }
+});
+duck.addEventListener('pointermove', e => {
+  if (press){
+    const dx = e.clientX - press.x, dy = e.clientY - press.y;
+    if (!drag && Math.abs(dx) + Math.abs(dy) > 5){
+      drag = true; clearTimeout(longTimer); touch(); sayEl.hidden = true; st.sayUntil = 0; closePanel(); setMode('drag'); duck.classList.add('grab');
+    }
+    if (drag){
+      st.x = Math.max(-W/2, Math.min(stage.clientWidth - W/2, press.ox + dx));
+      st.y = Math.max(-H/2, Math.min(groundY(), press.oy + dy));
+    }
+    return;
+  }
+  if (!onDuckPixel(e)){ duck.style.cursor = 'default'; return; }
+  duck.style.cursor = '';
+  const n = now();
+  if (!rub.at || n - rub.t0 > 1.4){ rub = {d:0, t0:n, at:[e.clientX, e.clientY]}; return; }
+  rub.d += Math.abs(e.clientX - rub.at[0]) + Math.abs(e.clientY - rub.at[1]); rub.at = [e.clientX, e.clientY];
+  if (rub.d > 260 && !['drag','fall','alert','happy'].includes(st.mode)){
+    const woke = st.mode === 'sleep'; rub = {d:0, t0:n, at:null}; touch(); setMode('happy', 1.8);
+    if (woke) say('被摸醒了～嘿嘿', 2.5);
+  }
+});
+duck.addEventListener('pointerup', () => {
+  clearTimeout(longTimer);
+  if (!press) return; press = null; duck.classList.remove('grab');
+  if (drag){
+    drag = false;
+    st.x = Math.max(4, Math.min(stage.clientWidth - W - 4, st.x));
+    if (st.y < groundY()){ st.vy = 0; setMode('fall'); } else setMode('land', .4);
+    return;
+  }
+  if (clickTimer){ clearTimeout(clickTimer); clickTimer = 0; dance(); return; }
+  clickTimer = setTimeout(singleClick, 240);
+});
+function singleClick(){
+  clickTimer = 0; touch();
+  if (st.mode === 'sleep'){ setMode('wave', 1.4); say('嗯…醒啦！', 2.5); return; }
+  if (['idle','sit','look','walk','wave'].includes(st.mode)) setMode('hop', .35);
+  togglePanel();
+}
+duck.addEventListener('keydown', e => {
+  if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); singleClick(); }
+  if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')){ e.preventDefault(); const r = duck.getBoundingClientRect(); showMenu(r.left + W/2, r.top + H/2); }
+});
+duck.addEventListener('contextmenu', e => { e.preventDefault(); if (onDuckPixel(e)) showMenu(e.clientX, e.clientY); });
+
+/* ================= right-click menu ================= */
+const menu = document.createElement('div'); menu.className = 'menu'; menu.hidden = true; menu.setAttribute('role', 'menu'); stage.appendChild(menu);
+function showMenu(clientX, clientY){
+  touch();
+  const left = st.focusEnd ? Math.max(1, Math.ceil((st.focusEnd - Date.now()/1000) / 60)) : 0;
+  const items = [
+    [`我的待办（${todos.length}）`, togglePanel], ['打开工程协同台', () => toast('已打开工程协同台', '主窗口回到前台')], '-',
+    ['跳支舞', dance], ['说句话', quip], st.mode === 'sleep' ? ['叫醒它', wake] : ['睡一会儿', nap],
+    ['到处溜达', () => setWander(!st.wander), st.wander], '-',
+    st.focusEnd ? [`结束专注（还剩 ${left} 分钟）`, stopFocus] : ['专注 25 分钟', startFocus],
+    ['每小时提醒喝水', toggleWater, st.waterOn], '-',
+    ['收起桌宠（托盘里可再打开）', () => { toast('桌宠已收起', '这是预览，小鸭 3 秒后回来。'); duck.hidden = true; badge.hidden = true;
+      setTimeout(() => { duck.hidden = false; setMode('wave', 1.6); }, 3000); }],
+  ];
+  menu.innerHTML = '';
+  items.forEach(it => {
+    if (it === '-'){ menu.appendChild(document.createElement('hr')); return; }
+    const b = document.createElement('button'); b.setAttribute('role', it.length > 2 ? 'menuitemcheckbox' : 'menuitem');
+    if (it.length > 2) b.setAttribute('aria-checked', String(!!it[2]));
+    b.innerHTML = `<span class="tick">${it[2] ? '✓' : ''}</span>${esc(it[0])}`;
+    b.addEventListener('click', () => { hideMenu(); it[1](); });
+    menu.appendChild(b);
+  });
+  menu.hidden = false;
+  const r = stage.getBoundingClientRect();
+  menu.style.left = Math.max(4, Math.min(r.width - menu.offsetWidth - 4, clientX - r.left)) + 'px';
+  menu.style.top = Math.max(4, Math.min(r.height - menu.offsetHeight - 4, clientY - r.top)) + 'px';
+  menu.querySelector('button').focus();
+}
+function hideMenu(){ menu.hidden = true; }
+document.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target)) hideMenu(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') hideMenu(); });
+
+/* ================= side controls ================= */
+const wanderBox = document.getElementById('b-wander');
+function setWander(on){ st.wander = on; wanderBox.checked = on; say(on ? '那我去散散步～' : '好，我就待在这儿', 2.5); }
+function toggleWater(){ st.waterOn = !st.waterOn; if (st.waterOn){ setMode('drink', 3); say('好的！每小时提醒你喝一次水', 3); } else say('喝水提醒已关闭', 2.5); }
+document.getElementById('b-todo').onclick = newTodo;
+document.getElementById('b-dance').onclick = dance;
+document.getElementById('b-say').onclick = quip;
+document.getElementById('b-nap').onclick = () => st.mode === 'sleep' ? wake() : nap();
+document.getElementById('b-focus').onclick = () => st.focusEnd ? stopFocus() : startFocus();
+document.getElementById('b-water').onclick = drink;
+wanderBox.onchange = () => setWander(wanderBox.checked);
+const wl = document.getElementById('w-light'), wd = document.getElementById('w-dark');
+function wall(dark){ stage.classList.toggle('dark', dark); wl.setAttribute('aria-pressed', String(!dark)); wd.setAttribute('aria-pressed', String(dark)); }
+wl.onclick = () => wall(false); wd.onclick = () => wall(true);
+setInterval(() => {
+  document.getElementById('b-nap').firstChild.textContent = st.mode === 'sleep' ? 'Wake it up' : 'Take a nap';
+  document.getElementById('b-focus').firstChild.textContent = st.focusEnd ? 'Stop focus timer ' : 'Start focus timer ';
+  const d = new Date();
+  document.getElementById('clock').textContent = d.toTimeString().slice(0, 5) + '\n' + d.toISOString().slice(0, 10);
+}, 500);
+
+/* ================= start ================= */
+sizeDuck();
+st.x = stage.clientWidth - W - 40; st.y = groundY();
+new ResizeObserver(() => {
+  const oldS = S; sizeDuck(); if (S !== oldS) cache.clear();
+  st.x = Math.max(4, Math.min(stage.clientWidth - W - 4, st.x));
+  if (st.mode !== 'drag' && st.mode !== 'fall') st.y = groundY();
+}).observe(stage);
+setTimeout(() => say(greeting(), 4.5), 700);
+setInterval(tick, 80);
+})();
+</script>

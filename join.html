@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6fa">
+  <title>测试入口 · 工程协同台</title>
+  <link rel="stylesheet" href="./styles.css">
+  <style>
+    .join-wrap{max-width:920px;margin:0 auto;padding:34px 20px 56px}
+    .join-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:20px}
+    .join-head h1{font-size:24px}
+    .join-head p{color:var(--muted);margin-top:6px;line-height:1.65;max-width:56ch}
+    .join-cred{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:24px}
+    .join-cred strong{display:block;margin-bottom:6px}
+    .join-cred p{color:var(--muted);font-size:13px;line-height:1.7;margin:0}
+    .join-cred code{background:var(--gray-light);border-radius:5px;padding:1px 6px;font-family:Consolas,"SFMono-Regular",monospace}
+    .join-group{margin-bottom:22px}
+    .join-group h2{font-size:14px;color:var(--muted);font-weight:650;letter-spacing:.02em;margin-bottom:10px}
+    .join-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:10px}
+    .join-card{display:flex;align-items:center;gap:10px;text-align:left;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 13px;color:inherit}
+    .join-card:hover{border-color:#b9c8e4;background:#fbfcff}
+    .join-card .grow{flex:1;min-width:0}
+    .join-card strong{display:block;font-size:14px}
+    .join-card small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+    .join-card .go{color:var(--blue);font-size:12px;font-weight:650;white-space:nowrap}
+    .join-foot{color:var(--muted);font-size:12px;line-height:1.8;margin-top:6px}
+    .join-error{background:var(--red-light);color:var(--red);border:1px solid #f0c9ce;border-radius:8px;padding:10px 12px;margin-bottom:16px;font-size:13px}
+    @media(max-width:520px){.join-wrap{padding:22px 13px 40px}.join-head h1{font-size:20px}.join-grid{grid-template-columns:minmax(0,1fr)}}
+  </style>
+</head>
+<body>
+  <main class="join-wrap" id="main">
+    <header class="join-head">
+      <div>
+        <h1>工程协同台 · 测试入口</h1>
+        <p>每个同事用自己电脑或手机打开这个页面，点自己的名字即可进入，互相看到的是同一批项目、任务和图纸。</p>
+      </div>
+    </header>
+    <section class="join-cred" aria-label="登录说明">
+      <strong>也可以用账号密码从登录页进入</strong>
+      <p>用户名见每个人卡片下方，统一测试密码 <code id="demo-password">test1234</code>；忘记密码或身份被占用时，重新打开本页点名字即可。</p>
+    </section>
+    <div id="people" aria-live="polite">
+      <p class="join-foot">正在读取测试身份…</p>
+    </div>
+    <p class="join-foot">提示：同一台电脑可用普通窗口 + 无痕窗口同时进入两个身份，模拟「组长派发 → 组员处理」。测试数据可随时重置，别放真实资料。</p>
+  </main>
+  <script src="./join.js" defer></script>
+</body>
+</html>
