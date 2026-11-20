@@ -1763,6 +1763,20 @@ window.focusTodo = function(kind,id){
   if(location.hash !== '#tasks') location.hash = '#tasks';
 };
 
+// Mac 桌宠在浏览器里打开某条待办：/?focus=task:5 —— 等数据加载好后打开，再把参数从地址栏去掉。
+(function focusFromUrl(){
+  const want = new URLSearchParams(location.search).get('focus') || '';
+  const match = /^(task|set|drawing):(\d+)$/.exec(want);
+  if(!match) return;
+  history.replaceState(null,'',location.pathname+location.hash);
+  let tries = 60;
+  const attempt = () => {
+    if(state?.user) window.focusTodo(match[1], match[2]);
+    else if(tries-- > 0) setTimeout(attempt, 250);
+  };
+  attempt();
+})();
+
 // 桌面外壳取状态喂给桌宠：桌宠沿用这里的登录态，不会和主窗各说各话。
 window.__deskState = function(){
   if(!state?.user) return '';

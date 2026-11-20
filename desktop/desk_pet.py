@@ -343,7 +343,8 @@ class DeskPet:
     FOCUS_MIN = 25
 
     def __init__(self, cfg: dict, work_area=None, on_open=None, on_notify=None,
-                 on_hide=None, on_save=None, log=None):
+                 on_hide=None, on_save=None, log=None, hide_label='收起桌宠（托盘里可再打开）',
+                 extra_menu=None, on_ready=None):
         self.cfg = cfg
         self.work_area = work_area or self._screen_area
         self.on_open = on_open or (lambda kind, item_id: None)
@@ -351,6 +352,9 @@ class DeskPet:
         self.on_hide = on_hide or (lambda: None)
         self.on_save = on_save or (lambda: None)
         self.log = log or (lambda text: print(text, flush=True))
+        self.hide_label = hide_label
+        self.extra_menu = extra_menu or []        # [(文字, 回调)]，插在「收起」上面
+        self.on_ready = on_ready                  # Tk 建好后在 Tk 线程里调用，参数是 root
         self.q: queue.Queue = queue.Queue()
         self.root = None
         self.visible = bool(cfg.get('pet', True))
@@ -369,6 +373,13 @@ class DeskPet:
 
     def set_visible(self, visible: bool) -> None:
         self.q.put(('visible', bool(visible)))
+
+    def say_later(self, text: str) -> None:
+        self.q.put(('say', text))
+
+    def call_in_ui(self, fn) -> None:
+        """让 fn 在 Tk 线程里执行（弹窗之类的界面操作只能在那儿做）。"""
+        self.q.put(('call', fn))
 
     def stop(self) -> None:
         self.q.put(('stop', None))
@@ -420,11 +431,12 @@ class DeskPet:
         self.pet_y0 = self.H - self.pet_h
 
         family = 'Microsoft YaHei UI' if sys.platform == 'win32' else 'PingFang SC'
-        self.f_title = tkfont.Font(root=root, family=family, size=10, weight='bold')
-        self.f_row = tkfont.Font(root=root, family=family, size=9, weight='bold')
-        self.f_meta = tkfont.Font(root=root, family=family, size=8)
-        self.f_say = tkfont.Font(root=root, family=family, size=9)
-        self.f_badge = tkfont.Font(root=root, family=family, size=8, weight='bold')
+        # 负数 = 像素：Windows（96 dpi）和 macOS（按 72 点/英寸算）字号才一致
+        self.f_title = tkfont.Font(root=root, family=family, size=-self.S(13), weight='bold')
+        self.f_row = tkfont.Font(root=root, family=family, size=-self.S(12), weight='bold')
+        self.f_meta = tkfont.Font(root=root, family=family, size=-self.S(11))
+        self.f_say = tkfont.Font(root=root, family=family, size=-self.S(12))
+        self.f_badge = tkfont.Font(root=root, family=family, size=-self.S(11), weight='bold')
 
         c = self.canvas = tk.Canvas(root, width=self.W, height=self.H, bg=bg,
                                     highlightthickness=0, bd=0)
@@ -437,7 +449,8 @@ class DeskPet:
         c.tag_bind('pet', '<ButtonPress-1>', self._press)
         c.tag_bind('pet', '<Motion>', self._hover)
         c.tag_bind('pet', '<Button-3>', self._menu)
-        c.tag_bind('pet', '<Button-2>', self._menu)       # macOS 右键
+        c.tag_bind('pet', '<Button-2>', self._menu)       # macOS 右键（Tk 8.6）
+        c.tag_bind('pet', '<Control-Button-1>', self._menu)   # macOS 按住 Control 点
         c.bind('<B1-Motion>', self._drag_motion)
         c.bind('<ButtonRelease-1>', self._release)
 
@@ -476,6 +489,11 @@ class DeskPet:
         self.set_mode('wave', 2.0)
         root.after(700, lambda: self.say(greeting(), 4.5))
         root.after(self.TICK_MS, self._tick)
+        if self.on_ready:
+            try:
+                self.on_ready(root)
+            except Exception as exc:  # noqa: BLE001 - 平台小优化失败不影响小鸭
+                self.log(f'桌宠 on_ready 失败：{type(exc).__name__}: {exc}')
 
     def S(self, value) -> int:
         return int(round(value * self.u))
@@ -552,6 +570,8 @@ class DeskPet:
                     self.root.withdraw()
             elif kind == 'say':
                 self.say(arg)
+            elif kind == 'call':
+                arg()
             elif kind == 'stop':
                 root, self.root = self.root, None
                 root.destroy()
@@ -1130,7 +1150,9 @@ class DeskPet:
             m.add_command(label=f'专注 {self.FOCUS_MIN} 分钟', command=self.start_focus)
         m.add_checkbutton(label='每小时提醒喝水', variable=self.v_water, command=self._toggle_water)
         m.add_separator()
-        m.add_command(label='收起桌宠（托盘里可再打开）', command=lambda: self._call(self.on_hide))
+        for label, fn in self.extra_menu:
+            m.add_command(label=label, command=fn)
+        m.add_command(label=self.hide_label, command=lambda: self._call(self.on_hide))
         try:
             m.tk_popup(event.x_root, event.y_root)
         finally:
