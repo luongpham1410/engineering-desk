@@ -1,24 +1,25 @@
 """工程协同台 · Mac 版桌宠「安全帽小鸭」
 
-Windows 外壳（app.py）用的是 Windows 专属接口；Mac 上没有那个外壳，所以这里单独跑小鸭：
-  - 小鸭本体复用 desk_pet.py（同一套像素画与动作），Tk 的 -transparent 在 macOS 上是真透明，
-    小鸭站在程序坞（Dock）上方；
-  - 自己登录工作台，每 8 秒拉一次 /api/state 喂给小鸭（Windows 版是从主窗口取）；
-  - 新待办 / 专注结束 → macOS 系统通知；点待办 → 用浏览器打开那一条（/?focus=task:5）；
-  - 不占程序坞图标；右键菜单多了「打开工作台」「切换账号…」「退出小鸭」。
+Windows 外壳（app.py）用的是 Windows 专属接口；Mac 上单独跑小鸭：
+  - 用 pywebview 开一个**原生透明窗口**，铺满主屏（去掉菜单栏和程序坞），里面跑 mac_pet.html
+    （和 desk_pet.py 同一套像素画与动作）。小鸭站在程序坞上方。
+  - 窗口默认「点击穿透」；外壳每 25ms 看一眼光标，只有落在小鸭 / 气泡 / 面板 / 菜单 / 登录框
+    （页面报上来的矩形）里时才接收点击，所以不会挡住下面的程序。
+  - 自己登录工作台，每 8 秒拉一次 /api/state；新待办 → macOS 系统通知 + 小鸭跳起来弹面板；
+    点待办 → 浏览器打开那一条（/?focus=task:5）。
+  - 不占程序坞图标；右键菜单里有「切换账号…」「退出小鸭」。
+
+为什么不用 Tk：macOS 上 Tk 的透明窗口会留下残影、背景发黑、点不动（2026-11-20 实测）。
 
 运行：python3 desktop/mac_duck.py [--server http://127.0.0.1:8765]
-需要 Tk 8.6 以上（python.org 安装的 Python 自带；系统自带的 /usr/bin/python3 是 Tk 8.5，
-做不出透明）。通常不用手动运行：双击「启动工作台-Mac.command」会顺带把小鸭带起来。
+依赖：python.org 的 Python 3 + `python3 -m pip install --user pywebview`。
+通常不用手动运行：双击「启动工作台-Mac.command」会顺带把小鸭带起来。
 """
 from __future__ import annotations
 
 import argparse
-import ctypes
-import ctypes.util
 import json
 import os
-import signal
 import subprocess
 import sys
 import threading
@@ -29,16 +30,18 @@ import webbrowser
 from http.cookies import SimpleCookie
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import desk_pet  # noqa: E402
-from desk_pet import DeskPet  # noqa: E402
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from desk_pet import KIND_NAME, collect  # noqa: E402  (只用数据口径，不用 Tk)
 
 CONF_DIR = Path.home() / 'Library' / 'Application Support' / 'EngineeringDesk'
 CONF_FILE = CONF_DIR / 'mac-duck.json'
 LOCK_FILE = CONF_DIR / 'mac-duck.pid'
 LOG_FILE = CONF_DIR / 'mac-duck.log'
+PAGE = HERE / 'mac_pet.html'
 COOKIE = 'engineering_session'
 POLL = 8.0
+TITLE = '安全帽小鸭'
 
 
 def log(text: str) -> None:
@@ -93,27 +96,6 @@ def drop_lock() -> None:
         pass
 
 
-# ---------------------------------------------------------------- macOS 小工具
-_area = {'value': None, 'at': 0.0}
-
-
-def work_area() -> tuple[int, int, int, int]:
-    """主屏去掉菜单栏和程序坞后的区域（Tk 坐标：左上角为原点，单位是点）。"""
-    if _area['value'] and time.time() - _area['at'] < 30:
-        return _area['value']
-    script = ('ObjC.import("AppKit");var s=$.NSScreen.mainScreen;var f=s.frame,v=s.visibleFrame;'
-              'JSON.stringify([f.size.height,v.origin.x,v.origin.y,v.size.width,v.size.height])')
-    try:
-        out = subprocess.run(['osascript', '-l', 'JavaScript', '-e', script], capture_output=True,
-                             text=True, timeout=5).stdout
-        full_h, vx, vy, vw, vh = json.loads(out)
-        value = (int(vx), int(full_h - (vy + vh)), int(vx + vw), int(full_h - vy))
-    except Exception:  # noqa: BLE001 - 取不到就按常见尺寸估一个
-        value = _area['value'] or (0, 25, 1280, 832 - 70)
-    _area.update(value=value, at=time.time())
-    return value
-
-
 def notify(title: str, body: str = '') -> None:
     log(f'通知：{title} / {body}')
     script = ['-e', 'on run argv', '-e', 'display notification (item 2 of argv) with title (item 1 of argv) '
@@ -122,41 +104,6 @@ def notify(title: str, body: str = '') -> None:
         subprocess.run(['osascript', *script, title, body or ' '], timeout=10, capture_output=True)
     except Exception as exc:  # noqa: BLE001
         log(f'系统通知失败：{exc}')
-
-
-def _objc():
-    objc = ctypes.cdll.LoadLibrary(ctypes.util.find_library('objc'))
-    objc.objc_getClass.restype = ctypes.c_void_p
-    objc.objc_getClass.argtypes = [ctypes.c_char_p]
-    objc.sel_registerName.restype = ctypes.c_void_p
-    objc.sel_registerName.argtypes = [ctypes.c_char_p]
-    return objc
-
-
-def _ns_app(objc):
-    send = ctypes.cast(objc.objc_msgSend, ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p))
-    return send(objc.objc_getClass(b'NSApplication'), objc.sel_registerName(b'sharedApplication'))
-
-
-def hide_dock_icon(_root=None) -> None:
-    """把自己设成「附属程序」：不占程序坞图标、不抢菜单栏，小鸭照样能点能拖。"""
-    objc = _objc()
-    app = _ns_app(objc)
-    set_policy = ctypes.cast(objc.objc_msgSend,
-                             ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_long))
-    set_policy(app, objc.sel_registerName(b'setActivationPolicy:'), 1)   # NSApplicationActivationPolicyAccessory
-
-
-def activate_app() -> None:
-    """弹登录框时把自己切到前台，否则输入框收不到键盘。"""
-    try:
-        objc = _objc()
-        app = _ns_app(objc)
-        activate = ctypes.cast(objc.objc_msgSend,
-                               ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_bool))
-        activate(app, objc.sel_registerName(b'activateIgnoringOtherApps:'), True)
-    except Exception:  # noqa: BLE001
-        pass
 
 
 # ---------------------------------------------------------------- 和工作台说话
@@ -191,9 +138,9 @@ class Client:
                                      method='POST' if body is not None else 'GET')
         return urllib.request.urlopen(req, timeout=8)
 
-    def state(self) -> str:
+    def state(self) -> dict:
         with self._request('/api/state') as resp:
-            return resp.read().decode('utf-8')
+            return json.loads(resp.read().decode('utf-8'))
 
     def login(self, username: str, password: str) -> tuple[bool, str]:
         try:
@@ -219,147 +166,253 @@ class Client:
         self._set_token('')
 
 
-# ---------------------------------------------------------------- 小鸭 + 轮询
+# ---------------------------------------------------------------- 页面能调用的接口
+class Api:
+    """mac_pet.html 通过 window.pywebview.api.* 调这些方法。
+    属性一律下划线开头：pywebview 会把公开属性递归导出给页面。"""
+
+    def __init__(self, host: 'MacDuck'):
+        self._host = host
+
+    def ready(self):
+        self._host.page_ready.set()
+        cfg = self._host.cfg
+        return {k: cfg.get(k) for k in ('pet_x', 'pet_wander', 'pet_water')}
+
+    def hit(self, rects=None):
+        clean = []
+        for r in rects or []:
+            try:
+                x, y, w, h = (float(v) for v in r)
+                clean.append((x, y, w, h))
+            except (TypeError, ValueError):
+                continue
+        self._host.rects = clean
+
+    def open(self, kind='', item_id=0):
+        self._host.open_item(kind, item_id)
+
+    def notify(self, title='', body=''):
+        threading.Thread(target=notify, args=(str(title)[:80], str(body)[:200]), daemon=True).start()
+
+    def save(self, data=None):
+        allowed = {'pet_x', 'pet_wander', 'pet_water'}
+        for key, value in (data or {}).items():
+            if key in allowed:
+                self._host.cfg[key] = value
+        save_cfg(self._host.cfg)
+
+    def login(self, username='', password=''):
+        ok, error = self._host.client.login(str(username).strip(), str(password))
+        log(f'登录 {username}：{"成功" if ok else error}')
+        if ok:
+            self._host.asked_login = False
+            self._host.wake.set()
+        return {'ok': ok, 'error': error}
+
+    def focus(self):
+        self._host.focus_window(True)
+
+    def unfocus(self):
+        self._host.focus_window(False)
+
+    def quit(self):
+        self._host.quit()
+
+
+# ---------------------------------------------------------------- 小鸭外壳
 class MacDuck:
     def __init__(self, base: str):
         self.cfg = load_cfg()
-        self.cfg.setdefault('pet', True)
         self.client = Client(base, self.cfg)
         self.base = self.client.base
+        self.window = None
+        self.frame = None                 # 窗口所在区域（Cocoa 坐标：左下角原点）
+        self.rects: list = []             # 页面上可点击的区域（页面坐标）
+        self.ignoring = None
+        self.page_ready = threading.Event()
         self.wake = threading.Event()
+        self.asked_login = False
         self.offline_said = False
-        self.login_win = None
-        self.pet = DeskPet(self.cfg, work_area=work_area, on_open=self.open_item, on_notify=notify,
-                           on_hide=self.quit, on_save=lambda: save_cfg(self.cfg), log=log,
-                           hide_label='退出小鸭',
-                           extra_menu=[('切换账号…', lambda: self.ask_login(switch=True))],
-                           on_ready=self.ready)
+        self.quitting = False
 
-    def ready(self, root) -> None:
-        try:
-            hide_dock_icon(root)
-        except Exception as exc:  # noqa: BLE001
-            log(f'隐藏程序坞图标失败：{exc}')
-        root.createcommand('::tk::mac::Quit', self.quit)        # 系统「退出」也走正常收尾
-        threading.Thread(target=self.poll_loop, name='duck-poll', daemon=True).start()
-
+    # ---- 启动 ----
     def run(self) -> None:
-        log(f'小鸭启动，连接 {self.base}（Tk {desk_pet.tk.TkVersion}）')
-        try:
-            self.pet.run()
-        finally:
-            drop_lock()
-
-    def quit(self) -> None:
-        log('小鸭退出')
+        import webview
+        from webview.platforms import cocoa
+        self._patch_first_click(cocoa)
+        log(f'小鸭启动，连接 {self.base}')
+        self.window = webview.create_window(
+            TITLE, url=PAGE.as_uri(), js_api=Api(self), width=400, height=300,
+            frameless=True, easy_drag=False, transparent=True, on_top=True, resizable=False,
+            focus=True, background_color='#000000')
+        webview.start(self._started, private_mode=True)
         drop_lock()
-        self.pet.stop()
+        log('小鸭退出')
+
+    @staticmethod
+    def _patch_first_click(cocoa) -> None:
+        """后台程序的窗口默认把第一下点击吃掉用来激活程序；小鸭要第一下就有反应。"""
+        import objc
+
+        def acceptsFirstMouse_(self, event):
+            return True
+        try:
+            objc.classAddMethods(cocoa.BrowserView.WebKitHost, [
+                objc.selector(acceptsFirstMouse_, selector=b'acceptsFirstMouse:', signature=b'Z@:@')])
+        except Exception as exc:  # noqa: BLE001 - 补丁失败只是第一下点击要点两次
+            log(f'首次点击补丁失败：{exc}')
+
+    def _started(self) -> None:
+        """pywebview 在后台线程调用：窗口出来后把它变成「覆盖在桌面上的透明层」。"""
+        self.window.events.shown.wait(15)
+        self._main(self._setup_native)
+        threading.Thread(target=self._hit_loop, name='duck-hit', daemon=True).start()
+        threading.Thread(target=self._poll_loop, name='duck-poll', daemon=True).start()
+        threading.Thread(target=self._screen_loop, name='duck-screen', daemon=True).start()
+
+    @staticmethod
+    def _main(fn, *args) -> None:
+        from PyObjCTools import AppHelper
+        AppHelper.callAfter(fn, *args)
+
+    def _setup_native(self) -> None:
+        import AppKit
+        app = AppKit.NSApplication.sharedApplication()
+        app.setActivationPolicy_(AppKit.NSApplicationActivationPolicyAccessory)   # 不占程序坞图标
+        win = self.window.native
+        win.setHasShadow_(False)
+        win.setOpaque_(False)
+        win.setBackgroundColor_(AppKit.NSColor.clearColor())
+        win.setLevel_(AppKit.NSStatusWindowLevel)
+        win.setCollectionBehavior_(
+            AppKit.NSWindowCollectionBehaviorCanJoinAllSpaces
+            | AppKit.NSWindowCollectionBehaviorStationary
+            | AppKit.NSWindowCollectionBehaviorIgnoresCycle
+            | AppKit.NSWindowCollectionBehaviorFullScreenAuxiliary)
+        self._fit_screen()
+        self._set_ignore(True)
+        win.orderFrontRegardless()
+
+    def _fit_screen(self) -> None:
+        import AppKit
+        screen = AppKit.NSScreen.mainScreen() or AppKit.NSScreen.screens()[0]
+        vf = screen.visibleFrame()
+        frame = (vf.origin.x, vf.origin.y, vf.size.width, vf.size.height)
+        if frame != self.frame:
+            self.frame = frame
+            self.window.native.setFrame_display_(vf, True)
+            log(f'铺满可用区域 {frame}')
+
+    def _screen_loop(self) -> None:
+        while not self.quitting:
+            time.sleep(5)
+            self._main(self._fit_screen)          # 程序坞改大小、换显示器时跟着变
+
+    # ---- 点击穿透 ----
+    def _set_ignore(self, ignore: bool) -> None:
+        if ignore != self.ignoring:
+            self.ignoring = ignore
+            self.window.native.setIgnoresMouseEvents_(ignore)
+
+    def _hit_loop(self) -> None:
+        import AppKit
+        while not self.quitting:
+            time.sleep(0.025)
+            if not self.frame:
+                continue
+            loc = AppKit.NSEvent.mouseLocation()
+            fx, fy, fw, fh = self.frame
+            px, py = loc.x - fx, (fy + fh) - loc.y          # 换成页面坐标（左上角原点）
+            inside = any(x <= px <= x + w and y <= py <= y + h for x, y, w, h in self.rects)
+            if (not inside) != self.ignoring:
+                self._main(self._set_ignore, not inside)
+
+    def focus_window(self, on: bool) -> None:
+        import AppKit
+
+        def run():
+            app = AppKit.NSApplication.sharedApplication()
+            if on:
+                app.activateIgnoringOtherApps_(True)
+                self.window.native.makeKeyAndOrderFront_(None)
+            else:
+                self.window.native.resignKeyWindow()
+                if hasattr(app, 'deactivate'):
+                    app.deactivate()
+        self._main(run)
 
     # ---- 数据 ----
-    def poll_loop(self) -> None:
-        asked = False
-        while True:
+    def _poll_loop(self) -> None:
+        self.page_ready.wait(20)
+        while not self.quitting:
             try:
-                raw = self.client.state()
+                self._feed(self.client.state())
                 if self.offline_said:
                     self.offline_said = False
-                    self.pet.say_later('连上工作台啦！')
-                asked = False
-                self.pet.feed(raw)
+                    self._js('window.duckSay("连上工作台啦！")')
             except urllib.error.HTTPError as exc:
                 if exc.code == 401:
                     self.client.forget()
-                    if not asked:
-                        asked = True
-                        self.pet.call_in_ui(self.ask_login)
+                    if not self.asked_login:
+                        self.asked_login = True
+                        self._js('window.duckLogin()')
                 else:
                     log(f'取待办失败：HTTP {exc.code}')
             except (urllib.error.URLError, OSError, ValueError):
                 if not self.offline_said:
                     self.offline_said = True
-                    self.pet.say_later('连不上工作台……双击「启动工作台-Mac」把它打开吧')
+                    self._js('window.duckSay("连不上工作台……双击「启动工作台-Mac」把它打开吧")')
             self.wake.wait(POLL)
             self.wake.clear()
 
+    def _feed(self, st: dict) -> None:
+        user = st.get('user') if isinstance(st, dict) else None
+        if not user:
+            return
+        if self.cfg.get('pet_user') != user.get('id'):     # 换了账号：重新建基准，不把旧待办当新的
+            self.cfg['pet_user'] = user.get('id')
+            self.cfg.pop('pet_known', None)
+        todos = collect(st)
+        keys = [t['key'] for t in todos]
+        known = self.cfg.get('pet_known')
+        fresh = [] if not isinstance(known, list) else [t for t in todos if t['key'] not in set(known)]
+        if not isinstance(known, list) or set(keys) != set(known):
+            self.cfg['pet_known'] = keys
+            save_cfg(self.cfg)
+        if fresh:
+            first = fresh[0]
+            title = f"新的{KIND_NAME.get(first['kind'], '')}待办"
+            body = (first['label'] + (f" · {first['meta']}" if first['meta'] else '')) if len(fresh) == 1 \
+                else f"{first['label']} 等 {len(fresh)} 项"
+            threading.Thread(target=notify, args=(title, body), daemon=True).start()
+        payload = {'todos': todos, 'fresh': [t['key'] for t in fresh], 'user': user.get('name')}
+        self._js(f'window.duckFeed({json.dumps(payload, ensure_ascii=False)})')
+
+    def _js(self, script: str) -> None:
+        try:
+            self.window.evaluate_js(script)
+        except Exception as exc:  # noqa: BLE001 - 页面刷新瞬间会失败
+            log(f'页面脚本失败：{type(exc).__name__}')
+
     def open_item(self, kind: str, item_id) -> None:
         url = self.base + '/'
-        if kind and item_id:
-            url += f'?focus={kind}:{int(item_id)}'
+        try:
+            item_id = int(item_id or 0)
+        except (TypeError, ValueError):
+            item_id = 0
+        if kind in ('task', 'set', 'drawing') and item_id:
+            url += f'?focus={kind}:{item_id}'
         log(f'打开：{url}')
         webbrowser.open(url)
 
-    # ---- 登录框（只在 Tk 线程里调用） ----
-    def ask_login(self, switch: bool = False) -> None:
-        tk = desk_pet.tk
-        root = self.pet.root
-        if self.login_win is not None:
-            try:
-                self.login_win.lift()
-                return
-            except tk.TclError:
-                self.login_win = None
-        win = self.login_win = tk.Toplevel(root)
-        win.title('小鸭 · 登录工程协同台')
-        win.resizable(False, False)
-        win.attributes('-topmost', True)
-        frame = tk.Frame(win, padx=18, pady=14)
-        frame.pack(fill='both', expand=True)
-        intro = '换一个账号，小鸭就盯这个人的待办。' if switch else '登录后，小鸭会帮你盯着待办。'
-        tk.Label(frame, text=intro, anchor='w').grid(row=0, column=0, columnspan=2, sticky='w', pady=(0, 10))
-        tk.Label(frame, text='账号').grid(row=1, column=0, sticky='w')
-        tk.Label(frame, text='密码').grid(row=2, column=0, sticky='w')
-        user_var, pass_var = tk.StringVar(win), tk.StringVar(win)
-        user_entry = tk.Entry(frame, textvariable=user_var, width=24)
-        pass_entry = tk.Entry(frame, textvariable=pass_var, width=24, show='•')
-        user_entry.grid(row=1, column=1, pady=3, padx=(8, 0))
-        pass_entry.grid(row=2, column=1, pady=3, padx=(8, 0))
-        tk.Label(frame, text='演示模式：账号如 wang、zhangsan，密码都是 test1234', fg='#52627a',
-                 anchor='w').grid(row=3, column=0, columnspan=2, sticky='w', pady=(6, 0))
-        msg = tk.Label(frame, text='', fg='#a72835', anchor='w')
-        msg.grid(row=4, column=0, columnspan=2, sticky='w', pady=(4, 0))
-        buttons = tk.Frame(frame)
-        buttons.grid(row=5, column=0, columnspan=2, sticky='e', pady=(10, 0))
-
-        def close() -> None:
-            self.login_win = None
-            win.destroy()
-
-        def submit(_event=None) -> None:
-            name, password = user_var.get().strip(), pass_var.get()
-            if not name or not password:
-                msg.config(text='请填写账号和密码。')
-                return
-            msg.config(text='正在登录…', fg='#52627a')
-            ok_btn.config(state='disabled')
-
-            def work() -> None:
-                ok, error = self.client.login(name, password)
-
-                def done() -> None:
-                    if self.login_win is not win:
-                        return
-                    if ok:
-                        close()
-                        self.pet.say(f'好的，{name}！我开始帮你盯待办啦', 3.5)
-                        self.wake.set()
-                    else:
-                        ok_btn.config(state='normal')
-                        msg.config(text=error, fg='#a72835')
-                self.pet.call_in_ui(done)
-            threading.Thread(target=work, daemon=True).start()
-
-        tk.Button(buttons, text='取消', command=close).pack(side='right')
-        ok_btn = tk.Button(buttons, text='登录', command=submit, default='active')
-        ok_btn.pack(side='right', padx=(0, 6))
-        win.bind('<Return>', submit)
-        win.bind('<Escape>', lambda e: close())
-        win.protocol('WM_DELETE_WINDOW', close)
-        win.update_idletasks()
-        sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
-        win.geometry(f'+{(sw - win.winfo_width()) // 2}+{(sh - win.winfo_height()) // 3}')
-        activate_app()
-        win.focus_force()
-        user_entry.focus_set()
+    def quit(self) -> None:
+        self.quitting = True
+        drop_lock()
+        try:
+            self.window.destroy()
+        except Exception:  # noqa: BLE001
+            os._exit(0)
 
 
 def main() -> None:
@@ -368,22 +421,17 @@ def main() -> None:
     args = parser.parse_args()
     if sys.platform != 'darwin':
         sys.exit('这个启动器只给 macOS 用；Windows 请用 desktop/app.py。')
-    if desk_pet.tk is None or desk_pet.tk.TkVersion < 8.6:
-        version = getattr(desk_pet.tk, 'TkVersion', '无')
-        sys.exit(f'这个 Python 的 Tk 版本是 {version}，做不出透明小鸭。请用 python.org 安装的 Python 3 运行。')
+    try:
+        import webview  # noqa: F401
+    except ImportError:
+        sys.exit('缺少 pywebview：请运行  python3 -m pip install --user pywebview')
     if already_running():
         print('小鸭已经在桌面上了。')
         return
     take_lock()
     cfg = load_cfg()
     base = args.server or cfg.get('server') or 'http://127.0.0.1:8765'
-    if args.server:
-        cfg['server'] = args.server
-        save_cfg(cfg)
-    duck = MacDuck(base)
-    # 启动器关窗时会发 SIGTERM：走正常退出，顺手清掉 pid 文件
-    signal.signal(signal.SIGTERM, lambda *_: duck.quit())
-    duck.run()
+    MacDuck(base).run()
 
 
 if __name__ == '__main__':

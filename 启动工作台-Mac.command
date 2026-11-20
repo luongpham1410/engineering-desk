@@ -2,7 +2,7 @@
 # 工程协同台 · Mac 启动器（双击运行）
 # 启动本机演示服务、在浏览器里打开，并把桌宠「安全帽小鸭」放到程序坞上方。
 # 关掉这个终端窗口（或按 Ctrl+C）就停止服务和小鸭。
-# 小鸭要 Tk 8.6+（python.org 安装的 Python 自带）；找不到就只开浏览器版。
+# 小鸭要 python.org 的 Python 3 + pywebview（python3 -m pip install --user pywebview）；没有就只开浏览器版。
 
 cd "$(dirname "$0")" || exit 1
 PORT="${PORT:-8765}"
@@ -16,12 +16,12 @@ fi
 
 up() { curl -s -o /dev/null --max-time 1 "$URL"; }
 
-# 找一个 Tk >= 8.6 的 Python 来跑小鸭（系统自带的 /usr/bin/python3 只有 Tk 8.5，做不出透明）
-tk_python() {
+# 找一个装了 pywebview 的 Python 来跑小鸭
+duck_python() {
   for p in /Library/Frameworks/Python.framework/Versions/Current/bin/python3 \
            /usr/local/bin/python3 /opt/homebrew/bin/python3 "$(command -v python3)"; do
     [ -x "$p" ] || continue
-    "$p" -c 'import sys, tkinter; sys.exit(0 if tkinter.TkVersion >= 8.6 else 1)' 2>/dev/null && { echo "$p"; return 0; }
+    "$p" -c 'import webview' 2>/dev/null && { echo "$p"; return 0; }
   done
   return 1
 }
@@ -29,12 +29,12 @@ tk_python() {
 DUCK=""
 start_duck() {
   local py
-  if py=$(tk_python); then
+  if py=$(duck_python); then
     "$py" -B desktop/mac_duck.py --server "${URL%/}" >/dev/null 2>&1 &
     DUCK=$!
     echo "  小鸭已经出门啦（在程序坞上方）。右键它可以看全部功能。"
   else
-    echo "  没找到带 Tk 8.6 的 Python，小鸭这次不出来。到 python.org 装一个 Python 3 就有了。"
+    echo "  小鸭这次不出来：没找到装了 pywebview 的 Python。运行 python3 -m pip install --user pywebview 后再试。"
   fi
 }
 
