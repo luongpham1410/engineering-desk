@@ -14,13 +14,16 @@ on:
 permissions:
   contents: write
 
+env:
+  PYTHONUTF8: '1'        # GitHub 的 Windows 机器是英文控制台，不开 UTF-8 打印中文会报错
+
 jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
 

@@ -1858,6 +1858,10 @@ def _demo() -> None:
 
 
 if __name__ == '__main__':
+    try:                                   # 英文 Windows 控制台打印中文不报错
+        sys.stdout.reconfigure(errors='replace')
+    except (AttributeError, ValueError):
+        pass
     if len(sys.argv) > 2 and sys.argv[1] == '--sheet':
         export_sheet(sys.argv[2])
         print('已导出', sys.argv[2])
