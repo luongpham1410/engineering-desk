@@ -21,6 +21,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -429,6 +430,7 @@ class Shell:
         self.error = ''
         self.bridge = None
         self.pet_visible = bool(cfg.get('pet', True))
+        self._pet_wake = threading.Event()
 
     # ---- 窗口 ----
     def build(self, ready: bool = True) -> None:
@@ -738,7 +740,7 @@ class Shell:
         if self.pet:
             self.pet.start()
             threading.Thread(target=self._pet_feed, daemon=True).start()
-            threading.Thread(target=self._drag_watcher, daemon=True).start()
+            threading.Thread(target=self._change_watch, daemon=True).start()
         if self.error:
             # 连不上服务时直接把「连接设置」摆到面前，别让人对着错误页找托盘
             self._later(self.open_settings, 1.0)
@@ -746,7 +748,25 @@ class Shell:
             threading.Timer(4.0, self._probe).start()
         threading.Timer(6.0, self.check_update).start()
 
-    def _pet_feed(self, interval: float = 8.0) -> None:
+    def _change_watch(self) -> None:
+        """长轮询服务器的 /api/changes：有人改了数据就立刻叫醒 _pet_feed（约 1 秒内同步）。"""
+        since = -1
+        while not self.quitting:
+            try:
+                with urllib.request.urlopen(f'{self.base}/api/changes?since={since}', timeout=35) as resp:
+                    version = json.loads(resp.read().decode('utf-8')).get('version')
+                if since != -1 and version != since:
+                    self._pet_wake.set()
+                since = version
+            except urllib.error.HTTPError as exc:
+                if exc.code == 404:
+                    log('服务器不支持实时同步（/api/changes），桌宠改为每 20 秒检查一次')
+                    return
+                time.sleep(5)
+            except Exception:  # noqa: BLE001 - 断网、换服务器地址时稍后重试
+                time.sleep(5)
+
+    def _pet_feed(self, interval: float = 20.0) -> None:
         """主窗的登录态才是准的：定时把主窗的 state 取出来喂给桌宠。
 
         主窗最小化后页面自己会停掉轮询（document.hidden），所以先点名让它刷新一次，
@@ -754,7 +774,8 @@ class Shell:
         """
         time.sleep(2.5)   # 给主窗一点时间把首屏加载完
         while not self.quitting:
-            time.sleep(interval)
+            self._pet_wake.wait(interval)       # 平时由 _change_watch 实时叫醒；兜底每 20 秒一次
+            self._pet_wake.clear()
             if not (self.main and self.pet):
                 continue
             try:

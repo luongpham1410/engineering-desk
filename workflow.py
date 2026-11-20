@@ -5,6 +5,7 @@ import hashlib
 import re
 import secrets
 import sqlite3
+import threading
 from pathlib import PurePath
 
 PROJECT_STATES = ('active', 'closed')
@@ -135,6 +136,25 @@ def now():
     return datetime.now().isoformat(timespec='seconds')
 
 
+# 实时同步：每次写库成功后版本号 +1，桌宠 / 网页用 /api/changes 长轮询等它变化，
+# 一有人改动数据就立刻刷新，不用干等下一轮定时轮询。
+_change = {'version': 0}
+_change_cond = threading.Condition()
+
+
+def mark_changed():
+    with _change_cond:
+        _change['version'] += 1
+        _change_cond.notify_all()
+
+
+def wait_change(since, timeout):
+    """版本号和 since 不同就立刻返回；否则最多等 timeout 秒。服务重启后版本号归零，也算「不同」。"""
+    with _change_cond:
+        _change_cond.wait_for(lambda: _change['version'] != since, timeout=timeout)
+        return _change['version']
+
+
 @contextmanager
 def database(path, write=False):
     db = sqlite3.connect(path, timeout=10)
@@ -147,6 +167,8 @@ def database(path, write=False):
             db.execute('BEGIN')
         yield db
         db.commit()
+        if write:
+            mark_changed()
     except BaseException:
         db.rollback()
         raise

@@ -241,6 +241,23 @@ function scheduleRefresh(){
   window.setInterval(() => refreshData(true), POLL_MS);
   window.addEventListener('focus', () => refreshData(true));
   document.addEventListener('visibilitychange', () => { if(!document.hidden) refreshData(true); });
+  watchChanges();
+}
+// 实时同步：长轮询 /api/changes，服务器上有人改了数据就马上刷新（失败时退回上面的定时轮询）。
+async function watchChanges(){
+  let since = -1;
+  const refreshSoon = () => { if(refreshing) setTimeout(refreshSoon, 600); else refreshData(true); };
+  for(;;){
+    try{
+      const response = await fetch(`/api/changes?since=${since}`, {cache:'no-store', credentials:'same-origin'});
+      if(!response.ok) throw new Error(String(response.status));
+      const {version} = await response.json();
+      if(since !== -1 && version !== since && state?.user) refreshSoon();
+      since = version;
+    }catch(error){
+      await new Promise(resolve => setTimeout(resolve, 5000));
+    }
+  }
 }
 function resetAccountContext(){
   for(const f of Object.values(filters)) Object.assign(f,{q:'',status:''});

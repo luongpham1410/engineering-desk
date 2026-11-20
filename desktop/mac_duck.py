@@ -1,19 +1,20 @@
-"""工程协同台 · Mac 版桌宠「安全帽小鸭」
+"""工程协同台 · Mac 版桌宠（安全帽小鸭 / 柚子卡皮巴拉）
 
-Windows 外壳（app.py）用的是 Windows 专属接口；Mac 上单独跑小鸭：
+Windows 外壳（app.py）用的是 Windows 专属接口；Mac 上单独跑桌宠：
   - 用 pywebview 开一个**原生透明窗口**，铺满主屏（去掉菜单栏和程序坞），里面跑 mac_pet.html
-    （和 desk_pet.py 同一套像素画与动作）。小鸭站在程序坞上方。
-  - 窗口默认「点击穿透」；外壳每 25ms 看一眼光标，只有落在小鸭 / 气泡 / 面板 / 菜单 / 登录框
+    （像素画在 pet_sprites.js，和 desk_pet.py 逐像素一致）。桌宠站在程序坞上方。
+  - 窗口默认「点击穿透」；外壳每 25ms 看一眼光标，只有落在桌宠 / 气泡 / 面板 / 菜单 / 登录框
     （页面报上来的矩形）里时才接收点击，所以不会挡住下面的程序。
-  - 自己登录工作台，每 8 秒拉一次 /api/state；新待办 → macOS 系统通知 + 小鸭跳起来弹面板；
-    点待办 → 浏览器打开那一条（/?focus=task:5）。
-  - 不占程序坞图标；右键菜单里有「切换账号…」「退出小鸭」。
+  - 自己登录工作台；长轮询 /api/changes，服务器上一有人改数据就立刻重新取 /api/state（兜底每 30 秒）。
+    ActivityTracker 算出和我有关的动态：新待办、被退回、已盖章、别人完成了我派的任务、快截止 / 逾期……
+    → macOS 系统通知 + 桌宠反应；点待办 → 浏览器打开那一条（/?focus=task:5）。
+  - 不占程序坞图标；右键菜单可以换角色、调大小、切换账号、退出。
 
 为什么不用 Tk：macOS 上 Tk 的透明窗口会留下残影、背景发黑、点不动（2026-11-20 实测）。
 
 运行：python3 desktop/mac_duck.py [--server http://127.0.0.1:8765]
 依赖：python.org 的 Python 3 + `python3 -m pip install --user pywebview`。
-通常不用手动运行：双击「启动工作台-Mac.command」会顺带把小鸭带起来。
+通常不用手动运行：双击「启动工作台-Mac.command」会顺带把桌宠带起来。
 """
 from __future__ import annotations
 
@@ -32,7 +33,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from desk_pet import KIND_NAME, collect  # noqa: E402  (只用数据口径，不用 Tk)
+from desk_pet import PET_QUIPS, QUIPS, ActivityTracker  # noqa: E402  (只用数据口径和台词，不用 Tk)
 
 CONF_DIR = Path.home() / 'Library' / 'Application Support' / 'EngineeringDesk'
 CONF_FILE = CONF_DIR / 'mac-duck.json'
@@ -40,8 +41,8 @@ LOCK_FILE = CONF_DIR / 'mac-duck.pid'
 LOG_FILE = CONF_DIR / 'mac-duck.log'
 PAGE = HERE / 'mac_pet.html'
 COOKIE = 'engineering_session'
-POLL = 8.0
-TITLE = '安全帽小鸭'
+POLL = 30.0               # 兜底轮询；平时靠 /api/changes 实时唤醒
+TITLE = '工程协同桌宠'
 
 
 def log(text: str) -> None:
@@ -177,7 +178,9 @@ class Api:
     def ready(self):
         self._host.page_ready.set()
         cfg = self._host.cfg
-        return {k: cfg.get(k) for k in ('pet_x', 'pet_wander', 'pet_water')}
+        data = {k: cfg.get(k) for k in ('pet_x', 'pet_wander', 'pet_water', 'pet_kind', 'pet_size')}
+        data.update(quips=QUIPS, pet_quips=PET_QUIPS)     # 台词只在 desk_pet.py 里维护一份
+        return data
 
     def hit(self, rects=None):
         clean = []
@@ -196,7 +199,7 @@ class Api:
         threading.Thread(target=notify, args=(str(title)[:80], str(body)[:200]), daemon=True).start()
 
     def save(self, data=None):
-        allowed = {'pet_x', 'pet_wander', 'pet_water'}
+        allowed = {'pet_x', 'pet_wander', 'pet_water', 'pet_kind', 'pet_size'}
         for key, value in (data or {}).items():
             if key in allowed:
                 self._host.cfg[key] = value
@@ -225,6 +228,7 @@ class MacDuck:
     def __init__(self, base: str):
         self.cfg = load_cfg()
         self.client = Client(base, self.cfg)
+        self.tracker = ActivityTracker(self.cfg, lambda: save_cfg(self.cfg))
         self.base = self.client.base
         self.window = None
         self.frame = None                 # 窗口所在区域（Cocoa 坐标：左下角原点）
@@ -241,14 +245,14 @@ class MacDuck:
         import webview
         from webview.platforms import cocoa
         self._patch_first_click(cocoa)
-        log(f'小鸭启动，连接 {self.base}')
+        log(f'桌宠启动，连接 {self.base}')
         self.window = webview.create_window(
             TITLE, url=PAGE.as_uri(), js_api=Api(self), width=400, height=300,
             frameless=True, easy_drag=False, transparent=True, on_top=True, resizable=False,
             focus=True, background_color='#000000')
         webview.start(self._started, private_mode=True)
         drop_lock()
-        log('小鸭退出')
+        log('桌宠退出')
 
     @staticmethod
     def _patch_first_click(cocoa) -> None:
@@ -269,6 +273,7 @@ class MacDuck:
         self._main(self._setup_native)
         threading.Thread(target=self._hit_loop, name='duck-hit', daemon=True).start()
         threading.Thread(target=self._poll_loop, name='duck-poll', daemon=True).start()
+        threading.Thread(target=self._change_loop, name='duck-live', daemon=True).start()
         threading.Thread(target=self._screen_loop, name='duck-screen', daemon=True).start()
 
     @staticmethod
@@ -366,27 +371,42 @@ class MacDuck:
             self.wake.wait(POLL)
             self.wake.clear()
 
+    def _change_loop(self) -> None:
+        """长轮询 /api/changes：服务器上一有人改数据，立刻叫醒取数线程（约 1 秒内同步）。"""
+        self.page_ready.wait(20)
+        since = -1
+        while not self.quitting:
+            try:
+                url = f'{self.base}/api/changes?since={since}'
+                with urllib.request.urlopen(url, timeout=35) as resp:
+                    version = json.loads(resp.read().decode('utf-8')).get('version')
+                if since != -1 and version != since:
+                    self.wake.set()
+                since = version
+            except urllib.error.HTTPError as exc:
+                if exc.code == 404:                  # 旧版服务器没有这个接口：只靠兜底轮询
+                    log('服务器不支持实时同步，改为每 30 秒检查一次')
+                    return
+                time.sleep(5)
+            except (urllib.error.URLError, OSError, ValueError):
+                time.sleep(5)
+
     def _feed(self, st: dict) -> None:
         user = st.get('user') if isinstance(st, dict) else None
         if not user:
             return
-        if self.cfg.get('pet_user') != user.get('id'):     # 换了账号：重新建基准，不把旧待办当新的
-            self.cfg['pet_user'] = user.get('id')
-            self.cfg.pop('pet_known', None)
-        todos = collect(st)
-        keys = [t['key'] for t in todos]
-        known = self.cfg.get('pet_known')
-        fresh = [] if not isinstance(known, list) else [t for t in todos if t['key'] not in set(known)]
-        if not isinstance(known, list) or set(keys) != set(known):
-            self.cfg['pet_known'] = keys
-            save_cfg(self.cfg)
-        if fresh:
-            first = fresh[0]
-            title = f"新的{KIND_NAME.get(first['kind'], '')}待办"
-            body = (first['label'] + (f" · {first['meta']}" if first['meta'] else '')) if len(fresh) == 1 \
-                else f"{first['label']} 等 {len(fresh)} 项"
+        todos, events = self.tracker.update(st)
+        news = [e for e in events if e['level'] == 'new']
+        notes = []
+        if len(news) == 1:
+            notes.append((news[0]['title'], news[0]['body']))
+        elif news:
+            notes.append((f'{len(news)} 条新的待办', f"{news[0]['body']} 等 {len(news)} 项"))
+        notes += [(e['title'], e['body']) for e in events if e.get('notify') and e['level'] != 'new']
+        for title, body in notes:
             threading.Thread(target=notify, args=(title, body), daemon=True).start()
-        payload = {'todos': todos, 'fresh': [t['key'] for t in fresh], 'user': user.get('name')}
+        events = [{k: v for k, v in e.items() if k != 'item'} for e in events]
+        payload = {'todos': todos, 'events': events, 'user': user.get('name')}
         self._js(f'window.duckFeed({json.dumps(payload, ensure_ascii=False)})')
 
     def _js(self, script: str) -> None:

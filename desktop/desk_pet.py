@@ -56,6 +56,18 @@ C = {
     'stripe': '#e8eef9',
     'cup': '#f4f7fb',
     'tea': '#8fd3ff',
+    'print': '#2f6fe0',  # 蓝图
+    'print2': '#1c4fb8',
+    'wood': '#c98a4b',   # 浴桶
+    'wood2': '#a86b34',
+    'water': '#8fd3ff',
+    'capy': '#b5835a',   # 卡皮巴拉
+    'capy2': '#8f6140',
+    'capy3': '#6e4a2f',
+    'capy4': '#cfa277',
+    'nose': '#3b2414',
+    'yuzu': '#ffb703',
+    'leaf': '#52b788',
 }
 
 
@@ -146,6 +158,8 @@ def _eyes(g, kind, hx, hy, look):
         elif kind == 'wide':
             g.rect(x0, y0 - 1, x0 + 1, y0 + 2, e)
             g.set(x0 + 1, y0 - 1, w)
+        elif kind == 'down':           # 低头看东西
+            g.rect(x0, y0 + 1, x0 + 1, y0 + 2, e)
         else:
             g.rect(x0, y0, x0 + 1, y0 + 2, e)
             g.set(x0 + 1, y0, w)
@@ -179,20 +193,43 @@ def _hat(g, hx, top, outline):
     g.set(hx - 4, top - 5, C['stripe'])
 
 
-def render(pose: dict) -> Grid:
-    """按姿态参数画一帧小鸭。"""
+def _paper(g, x0, y0, x1, y1):
+    """一卷摊开的蓝图：蓝底白线。"""
+    g.rect(x0 - 1, y0 - 1, x1 + 1, y1 + 1, C['line'])
+    g.rect(x0, y0, x1, y1, C['print'])
+    for x in range(int(x0) + 1, int(x1), 3):
+        g.set(x, y0 + 1, C['stripe'])
+    g.rect(x0 + 1, y1 - 1, x1 - 1, y1 - 1, C['stripe'])
+    g.rect(x0, y0, x0, y1, C['print2'])
+    g.rect(x1, y0, x1, y1, C['print2'])
+
+
+def _tub(g, x0, x1, top):
+    """木头小浴桶 + 一层热水。"""
+    g.rect(x0 - 1, top - 1, x1 + 1, GH - 2, C['line'])
+    g.rect(x0, top + 2, x1, GH - 3, C['wood'])
+    for x in range(int(x0) + 3, int(x1), 4):
+        g.rect(x, top + 2, x, GH - 3, C['wood2'])
+    g.rect(x0, top + 4, x1, top + 4, C['line'])
+    g.rect(x0, top, x1, top + 1, C['water'])
+    g.set(x0 + 2, top, C['white'])
+    g.set(x1 - 3, top, C['white'])
+
+
+def render_duck(pose: dict) -> Grid:
+    """按姿态参数画一帧小鸭（正面）。"""
     g = Grid()
     L = C['line']
     bx, by, sq = pose.get('bx', 0), pose.get('by', 0), pose.get('sq', 0)
-    tilt, look = pose.get('tilt', 0), pose.get('look', 0)
+    tilt, look, nod = pose.get('tilt', 0), pose.get('look', 0), pose.get('nod', 0)
     cx = 20 + bx
     bcx, bcy = cx, 28 + by
     brx, bry = 11 + sq * 0.6, 8 - sq * 0.8
-    hx, hy = cx + tilt, 15 + by + (1 if sq > 0 else 0)
+    hx, hy = cx + tilt, 15 + by + (1 if sq > 0 else -1 if sq < 0 else 0) + nod
     hat_top = hy - 6 + pose.get('hat', 0)
-    feet = _feet(pose.get('feet', 'stand'), cx, by)
-    wings = _wings(pose.get('wings', 'down'), bcx, bcy)
     prop = pose.get('prop')
+    feet = _feet('tuck' if prop == 'tub' else pose.get('feet', 'stand'), cx, by)
+    wings = _wings(pose.get('wings', 'down'), bcx, bcy)
 
     # 描边：身体、头、脚一起描，内部接缝会被填色盖掉
     for f in feet:
@@ -226,6 +263,11 @@ def render(pose: dict) -> Grid:
         g.ellipse(wx, wy, wrx, wry, C['shade'])
         g.ellipse(wx, wy - 0.6, wrx - 0.7, wry - 1.0, C['body'])
 
+    if prop == 'paper':                   # 捧着图纸看
+        _paper(g, cx - 8, bcy - 2, cx + 7, bcy + 2)
+    if prop == 'tub':                     # 泡澡
+        _tub(g, cx - 13, cx + 12, 31)
+
     _eyes(g, pose.get('eyes', 'open'), hx, hy, look)
     _beak(g, pose.get('beak', 'closed'), hx, hy)
     if pose.get('eyes') != 'closed' or pose.get('cheeks'):
@@ -238,6 +280,137 @@ def render(pose: dict) -> Grid:
             g.ellipse(sx, hy + 0.5, 1.8, 3, L, grow=1)
             g.ellipse(sx, hy + 0.5, 1.8, 3, C['hat2'])
     return g
+
+
+def _capy_eye(g, kind, x0, y0):
+    e, w = C['eye'], C['white']
+    if kind in ('blink', 'closed'):
+        g.rect(x0, y0 + 1, x0 + 1, y0 + 1, e)
+    elif kind == 'happy':
+        for x, y in ((x0 - 1, y0 + 1), (x0, y0), (x0 + 1, y0), (x0 + 2, y0 + 1)):
+            g.set(x, y, e)
+    elif kind == 'wide':
+        g.rect(x0, y0 - 1, x0 + 1, y0 + 1, e)
+        g.set(x0 + 1, y0 - 1, w)
+    elif kind == 'down':
+        g.rect(x0, y0 + 1, x0 + 1, y0 + 1, e)
+        g.set(x0, y0, C['capy2'])
+    else:
+        g.rect(x0, y0, x0 + 1, y0 + 1, e)
+        g.set(x0 + 1, y0, w)
+        if kind == 'worried':
+            g.set(x0 - 1, y0 - 1, e)
+            g.set(x0, y0 - 2, e)
+
+
+def render_capy(pose: dict) -> Grid:
+    """按姿态参数画一帧卡皮巴拉（侧面，头顶柚子）。face=-1 时朝左。"""
+    g = Grid()
+    L = C['line']
+    bx, by, sq = pose.get('bx', 0), pose.get('by', 0), pose.get('sq', 0)
+    tilt, nod = pose.get('tilt', 0), pose.get('nod', 0)
+    prop = pose.get('prop')
+    feet = 'tuck' if prop == 'tub' else pose.get('feet', 'stand')
+    wings = pose.get('wings', 'down')
+    bcx, bcy = 17 + bx, 29 + by
+    brx, bry = 12.5 + sq * 0.6, 7.5 - sq * 0.8
+    hx = 29 + bx + max(-1, min(1, tilt))
+    hy = 22 + by + nod + (1 if sq > 0 else -1 if sq < 0 else 0)
+    hat = pose.get('hat', 0)
+
+    # 四条小短腿：后腿两条、前腿两条；抬起的前爪单独画
+    top = int(bcy + 3)
+    xs = [bcx - 10, bcx - 6, bcx + 5, bcx + 8]
+    raised = {'up': {3}, 'out': {3}, 'leftup': {2}, 'rightup': {3}, 'hold': {3}}.get(wings, set())
+    legs, paws = [], []
+    if feet != 'tuck':
+        for i, x in enumerate(xs):
+            if i in raised:
+                paws.append((x + 3, bcy - 1, 1.6, 2.6))
+                continue
+            bottom = GH - 2
+            if feet == 'dangle':
+                bottom = top + 6
+            elif (feet == 'stepL' and i in (0, 3)) or (feet == 'stepR' and i in (1, 2)):
+                bottom -= 1
+            legs.append((x, top, x + 2, bottom))
+
+    for x0, y0, x1, y1 in legs:
+        g.rect(x0 - 1, y0, x1 + 1, y1 + 1, L)
+    for p in paws:
+        g.ellipse(*p, L, grow=1)
+    g.ellipse(bcx, bcy, brx, bry, L, grow=1)
+    g.ellipse(hx, hy, 7.2, 6.2, L, grow=1)
+    g.ellipse(hx + 4.5, hy + 2.5, 4.2, 4.2, L, grow=1)
+    g.ellipse(hx - 4, hy - 6, 1.7, 1.9, L, grow=1)
+    g.ellipse(hx - 1, hy - 8 + hat, 2.6, 2.4, L, grow=1)
+
+    for x0, y0, x1, y1 in legs:
+        g.rect(x0, y0, x1, y1, C['capy2'])
+        g.rect(x0, y1, x1, y1, C['capy3'])
+    g.ellipse(bcx, bcy, brx, bry, C['capy2'])
+    g.ellipse(bcx + 0.5, bcy - 1, brx - 0.8, bry - 1.2, C['capy'])
+    g.ellipse(bcx + 1, bcy + 3.8, brx * 0.55, 2.0, C['capy4'])
+    for dx, dy in ((-7, -3), (-3, -5), (2, -4), (-9, 1), (5, -2)):
+        g.set(bcx + dx, bcy + dy, C['capy2'])
+    for p in paws:
+        g.ellipse(*p, C['capy2'])
+    g.ellipse(hx, hy, 7.2, 6.2, C['capy'])
+    g.ellipse(hx + 4.5, hy + 2.5, 4.2, 4.2, C['capy'])
+    g.ellipse(hx - 4, hy - 6, 1.7, 1.9, C['capy2'])
+    g.set(hx - 4, hy - 6, C['capy3'])
+    g.rect(hx + 7, hy, hx + 8, hy + 1, C['nose'])          # 鼻子
+    g.set(hx + 6, hy + 1, C['nose'])
+    # 柚子
+    g.ellipse(hx - 1, hy - 8 + hat, 2.6, 2.4, C['yuzu'])
+    g.set(hx - 2, hy - 9 + hat, C['light'])
+    g.set(hx - 1, hy - 10 + hat, C['line'])
+    g.set(hx, hy - 11 + hat, C['leaf'])
+    g.set(hx + 1, hy - 11 + hat, C['leaf'])
+    g.set(hx + 1, hy - 10 + hat, C['leaf'])
+
+    _capy_eye(g, pose.get('eyes', 'open'), hx + 1, hy - 2)
+    if pose.get('beak') == 'open':
+        g.rect(hx + 5, hy + 5, hx + 7, hy + 6, C['eye'])
+        g.set(hx + 6, hy + 6, C['cheek'])
+    else:
+        g.rect(hx + 5, hy + 5, hx + 7, hy + 5, C['capy3'])
+    if pose.get('eyes') != 'closed' or pose.get('cheeks'):
+        g.set(hx + 1, hy + 2, C['cheek'])
+        g.set(hx + 2, hy + 2, C['cheek'])
+
+    if prop == 'cup':
+        g.rect(hx + 3, hy + 7, hx + 8, hy + 12, L)
+        g.rect(hx + 4, hy + 8, hx + 7, hy + 11, C['cup'])
+        g.rect(hx + 4, hy + 8, hx + 7, hy + 9, C['tea'])
+    if prop == 'paper':
+        _paper(g, bcx + 6, GH - 7, bcx + 19, GH - 3)
+    if prop == 'tub':
+        _tub(g, bcx - 14, bcx + 15, 30)
+    if prop == 'phones':
+        g.ring(hx, hy - 1, 8, 8.5, L, max_y=hy - 2)
+        g.ellipse(hx - 5.5, hy, 1.8, 2.6, L, grow=1)
+        g.ellipse(hx - 5.5, hy, 1.8, 2.6, C['hat2'])
+
+    if pose.get('face', 1) < 0:          # 朝左：整张图左右翻转
+        for row in g.px:
+            row.reverse()
+    return g
+
+
+PETS = {'duck': '安全帽小鸭', 'capy': '柚子卡皮巴拉'}
+# 角标、头顶位置（格子坐标）：小鸭正面，卡皮巴拉侧面（朝左时左右翻转）
+BADGE_AT = {'duck': (33, 5), 'capy': (33, 13)}
+HEAD_TOP = {'duck': 2, 'capy': 10}
+
+
+def badge_at(kind: str, face: int = 1) -> tuple[int, int]:
+    x, y = BADGE_AT.get(kind, BADGE_AT['duck'])
+    return (GW - 1 - x, y) if kind == 'capy' and face < 0 else (x, y)
+
+
+def render(pose: dict) -> Grid:
+    return render_capy(pose) if pose.get('kind') == 'capy' else render_duck(pose)
 
 
 # ------------------------------------------------------------------ 小特效图案
@@ -318,12 +491,61 @@ def short_time(value: str) -> str:
 KIND_NAME = {'task': '任务', 'set': '图纸包', 'drawing': '图纸'}
 ICON_COLORS = {'task': ('#eaf1ff', '#1c55cb'), 'set': ('#fff3df', '#8c4e12'), 'drawing': ('#e6f6f0', '#146650')}
 
-QUIPS = [
-    '嘎！', '安全第一，帽子戴好～', '图纸记得随手保存哦', '审图辛苦啦，喝口水吧',
-    '坐久了，起来伸个懒腰？', '有新待办我第一个告诉你', '双击我，给你跳支舞',
-    '右键我还有好多功能', '摸摸头，心情会变好', '今天也要画出漂亮的图！',
-    '截止时间别忘了看一眼', '我在任务栏上巡逻呢',
+QUIPS = [                 # 两只都会说
+    '安全第一，帽子戴好～', '图纸记得随手保存哦', '审图辛苦啦，喝口水吧', '坐久了，起来伸个懒腰？',
+    '有新待办我第一个告诉你', '双击我，给你跳支舞', '右键我还有好多功能', '摸摸头，心情会变好',
+    '今天也要画出漂亮的图！', '截止时间别忘了看一眼', '我在任务栏上巡逻呢', '图层命名规范一点，以后好找',
+    '改图前先备份，改完再提交', '尺寸标注再核一遍？', '会签的人都齐了吗', '眼睛累了就看看远处',
+    '一次只做一件事，效率更高', '盖章前最后检查一遍哦', '今天的你也很靠谱', '桌面有点乱，我帮你看着待办',
 ]
+PET_QUIPS = {
+    'duck': ['嘎！', '嘎嘎，帽子戴好了', '鸭鸭今天也在认真上班', '我的安全帽是不是很帅', '想去池塘边画图……',
+             '嘎嘎嘎，有点无聊', '我会游泳，也会催进度', '你画图，我放哨'],
+    'capy': ['慢慢来，比较快', '泡个温泉再干活～', '柚子就是我的安全帽', '卡皮巴拉从来不着急', '和谁都能做朋友',
+             '心平气和，图纸不慌', '咕噜咕噜……', '今天也很佛系', '嚼嚼嚼……', '天塌下来也要先晒会儿太阳'],
+}
+
+
+def time_saying() -> str | None:
+    """跟时间有关的一句话；这个时段没什么好说的就返回 None。"""
+    n = datetime.now()
+    hm, wd = n.hour * 60 + n.minute, n.weekday()
+    if 11 * 60 + 30 <= hm < 13 * 60:
+        return '午饭时间到！吃完再画'
+    if 15 * 60 <= hm < 15 * 60 + 30:
+        return '下午三点，来点水果提提神？'
+    if wd == 4 and hm >= 15 * 60:
+        return '周五啦，周末就在眼前～'
+    if wd == 0 and hm < 11 * 60:
+        return '周一加油，先把本周待办过一遍'
+    if 18 * 60 <= hm < 21 * 60:
+        return '下班时间到啦，记得保存图纸'
+    if hm >= 21 * 60 or hm < 5 * 60:
+        return '这么晚还在忙，辛苦了……早点休息'
+    return None
+
+
+def pick_saying(kind: str, todos: list[dict]) -> str:
+    """随机挑一句：一部分看待办情况，一部分看时间，剩下是角色自己的口头禅。"""
+    ctx = todo_context(todos)
+    context = []
+    if ctx['late']:
+        context.append(f"有 {len(ctx['late'])} 条待办逾期了，先处理{_title(ctx['late'][0]['label'], 12)}吧")
+    if ctx['today']:
+        context.append(f"{_title(ctx['today'][0]['label'], 12)} 快到截止时间了")
+    if ctx['next'] and not ctx['today']:
+        context.append(f"下一个截止的是{_title(ctx['next']['label'], 12)}（{short_time(ctx['next']['due'])}）")
+    if ctx['total'] >= 5:
+        context.append(f"手上有 {ctx['total']} 条待办，一条一条来")
+    elif ctx['total'] == 0:
+        context.append('待办都清空啦，奖励自己一杯茶～')
+    roll = random.random()
+    if context and roll < 0.4:
+        return random.choice(context)
+    when = time_saying()
+    if when and roll < 0.55:
+        return when
+    return random.choice(PET_QUIPS.get(kind, PET_QUIPS['duck']) + QUIPS)
 
 
 def greeting() -> str:
@@ -337,7 +559,190 @@ def greeting() -> str:
     return '晚上好，别加班太晚啦'
 
 
+# ------------------------------------------------------------------ 平台动态（与「我」有关的变化）
+STAGE_NAME = {'draft': '草稿', 'checking': '校对', 'reviewing': '审核', 'approving': '批准',
+              'returned': '退回修改', 'awaiting_stamp': '待盖章', 'stamped': '已盖章'}
+DUE_SOON = 3600          # 截止前 1 小时提醒一次
+
+
+def due_seconds(item: dict):
+    """离截止还有多少秒；没有截止时间或读不懂就返回 None。"""
+    text = str(item.get('due') or '').replace('T', ' ')[:16]
+    for fmt, size in (('%Y-%m-%d %H:%M', 16), ('%Y-%m-%d', 10)):
+        try:
+            due = datetime.strptime(text[:size], fmt)
+            if size == 10:
+                due = due.replace(hour=23, minute=59)
+            return (due - datetime.now()).total_seconds()
+        except ValueError:
+            continue
+    return None
+
+
+def _title(text: str, limit: int = 18) -> str:
+    text = str(text or '').strip()
+    return f'《{text[:limit]}{"…" if len(text) > limit else ""}》'
+
+
+class ActivityTracker:
+    """比对两次 /api/state，算出和当前用户有关的动态。
+
+    比对基准存在 cfg 里（pet_user / pet_known / pet_snap / pet_due），重启后接着比，不会漏也不会重报。
+    update() 返回 (待办列表, 事件列表)；事件是 dict：
+      kind   new | returned | done_mine | done_by | moved | stage | stamped | soon | late | started
+      level  new（跳起来 + 弹面板）| good（欢呼）| bad（着急）| info（说一句）
+      notify 要不要发系统通知
+      title / body / say   通知标题、正文，以及小鸭头顶要说的话
+    """
+
+    def __init__(self, cfg: dict, save=None):
+        self.cfg = cfg
+        self.save = save or (lambda: None)
+
+    def update(self, st: dict):
+        user = (st or {}).get('user') or {}
+        uid = user.get('id')
+        if uid is None:
+            return [], []
+        first = self.cfg.get('pet_user') != uid or not isinstance(self.cfg.get('pet_snap'), dict)
+        if self.cfg.get('pet_user') != uid:
+            for key in ('pet_known', 'pet_snap', 'pet_due'):
+                self.cfg.pop(key, None)
+            self.cfg['pet_user'] = uid
+        names = {m.get('id'): m.get('name') or '' for m in st.get('members') or []}
+        todos = collect(st)
+        snap = {
+            'tasks': {str(t.get('id')): [t.get('status'), t.get('assignee_id'), t.get('created_by'), t.get('title') or '']
+                      for t in st.get('tasks') or []},
+            'drawings': {str(d.get('id')): [d.get('status'), d.get('author_id'), d.get('title') or d.get('code') or '']
+                         for d in st.get('drawings') or []},
+            'sets': {str(s.get('id')): [s.get('status'), s.get('author_id'), s.get('name') or '']
+                     for s in st.get('sets') or []},
+        }
+        known = self.cfg.get('pet_known')
+        known = set(known) if isinstance(known, list) else None
+        warned = set(self.cfg.get('pet_due') or [])
+        events: list[dict] = []
+
+        if not first and known is not None:
+            events += self._diff(uid, names, todos, known, self.cfg['pet_snap'], snap)
+        events += self._deadlines(todos, warned, silent=first)
+
+        keys = [t['key'] for t in todos]
+        live = {f"{t['key']}@{t['due']}" for t in todos if t['due']}
+        warned = {w for w in warned if w.split('#')[0] in live}
+        changed = (known != set(keys) or self.cfg.get('pet_snap') != snap
+                   or set(self.cfg.get('pet_due') or []) != warned)
+        self.cfg.update(pet_known=keys, pet_snap=snap, pet_due=sorted(warned))
+        if changed:
+            self.save()
+        return todos, events
+
+    # ---- 待办增减、别人推进、图纸状态 ----
+    def _diff(self, uid, names, todos, known, old, new):
+        events = []
+        by_key = {t['key']: t for t in todos}
+        handled = set()
+        # 我画的图纸 / 图纸包：状态变化
+        for kind, label in (('drawings', 'drawing'), ('sets', 'set')):
+            for rid, now_row in new[kind].items():
+                status, author, title = now_row
+                was = (old.get(kind) or {}).get(rid)
+                if author != uid or not was or was[0] == status:
+                    continue
+                key = f'{label}:{rid}'
+                name = _title(title)
+                if status == 'returned':
+                    handled.add(key)
+                    events.append(dict(kind='returned', level='new', notify=True, key=key,
+                                       title=f'{KIND_NAME[label]}被退回', body=f'{name} 需要修改后重新提交',
+                                       say=f'{name} 被退回了，改一改再交吧'))
+                elif status == 'stamped':
+                    events.append(dict(kind='stamped', level='good', notify=True, key=key,
+                                       title=f'{KIND_NAME[label]}已盖章', body=f'{name} 已完成全部流程 ✓',
+                                       say=f'{name} 盖章啦！'))
+                elif was[0] in ('draft', 'returned') or status in ('checking', 'reviewing', 'approving', 'awaiting_stamp'):
+                    events.append(dict(kind='stage', level='info', notify=False, key=key,
+                                       say=f'{name} 进入「{STAGE_NAME.get(status, status)}」'))
+        # 我派出去的任务：别人开始做 / 做完了
+        for rid, (status, assignee, creator, title) in new['tasks'].items():
+            was = (old.get('tasks') or {}).get(rid)
+            if creator != uid or assignee == uid or not was or was[0] == status:
+                continue
+            who = names.get(assignee) or '同事'
+            if status == 'done':
+                events.append(dict(kind='done_by', level='good', notify=True, key=f'task:{rid}',
+                                   title='任务完成', body=f'{who} 完成了 {_title(title)}',
+                                   say=f'{who} 完成了 {_title(title)}'))
+            elif status == 'progress':
+                events.append(dict(kind='started', level='info', notify=False, key=f'task:{rid}',
+                                   say=f'{who} 开始做 {_title(title)} 了'))
+        # 新到我手上的待办
+        fresh = [by_key[k] for k in by_key if k not in known and k not in handled]
+        for item in fresh:
+            events.append(dict(kind='new', level='new', notify=True, key=item['key'], item=item,
+                               title=f"新的{KIND_NAME.get(item['kind'], '')}待办",
+                               body=item['label'] + (f" · {item['meta']}" if item['meta'] else ''),
+                               say=f"新待办：{_title(item['label'])}"))
+        # 从我手上离开的待办
+        said = {e['key'] for e in events}
+        for key in known - set(by_key):
+            if key in said:
+                continue                       # 上面已经报过这条（比如「进入校对」）
+            kind, rid = key.split(':', 1)
+            table = {'task': 'tasks', 'set': 'sets', 'drawing': 'drawings'}[kind]
+            row = new[table].get(rid) or (old.get(table) or {}).get(rid)
+            title = _title(row[-1] if row else '')
+            if kind == 'task' and row and row[0] == 'done':
+                events.append(dict(kind='done_mine', level='good', notify=False, key=key,
+                                   say=f'{title} 完成啦，干得漂亮！'))
+            elif kind != 'task' and row and row[0] == 'stamped':
+                continue                       # 上面「已盖章」已经说过
+            else:
+                where = STAGE_NAME.get(row[0], '') if row and kind != 'task' else ''
+                events.append(dict(kind='moved', level='info', notify=False, key=key,
+                                   say=f'{title} 已经交出去了' + (f'（{where}）' if where else '')))
+        return events
+
+    # ---- 截止提醒 ----
+    def _deadlines(self, todos, warned, silent):
+        events = []
+        for item in todos:
+            if not item['due']:
+                continue
+            left = due_seconds(item)
+            if left is None:
+                continue
+            tag = f"{item['key']}@{item['due']}"
+            if left <= 0 and f'{tag}#late' not in warned:
+                warned.add(f'{tag}#late')
+                warned.add(f'{tag}#soon')
+                if not silent:
+                    events.append(dict(kind='late', level='bad', notify=True, key=item['key'],
+                                       title='待办已逾期', body=f"{_title(item['label'])} 已经过了截止时间",
+                                       say=f"{_title(item['label'])} 逾期了！先处理它吧"))
+            elif 0 < left <= DUE_SOON and f'{tag}#soon' not in warned:
+                warned.add(f'{tag}#soon')
+                if not silent:
+                    minutes = max(1, int(left // 60))
+                    events.append(dict(kind='soon', level='bad', notify=True, key=item['key'],
+                                       title='快到截止时间了', body=f"{_title(item['label'])} 还有 {minutes} 分钟截止",
+                                       say=f"{_title(item['label'])} 还有 {minutes} 分钟截止！"))
+        return events
+
+
+def todo_context(todos: list[dict]) -> dict:
+    """给台词用的小统计：几条待办、几条逾期、今天截止的、最近的一条。"""
+    late = [t for t in todos if t['due'] and (due_seconds(t) or 1) <= 0]
+    today = [t for t in todos if t['due'] and 0 < (due_seconds(t) or -1) <= 12 * 3600]
+    upcoming = sorted((t for t in todos if t['due'] and (due_seconds(t) or -1) > 0), key=lambda t: t['due'])
+    return {'total': len(todos), 'late': late, 'today': today, 'next': upcoming[0] if upcoming else None}
+
+
 # ------------------------------------------------------------------ 桌宠本体
+SIZES = {'s': ('小', 2), 'm': ('中', 3), 'l': ('大', 4), 'xl': ('特大', 5)}   # 每格放大几倍
+
+
 class DeskPet:
     TICK_MS = 80
     FOCUS_MIN = 25
@@ -358,11 +763,14 @@ class DeskPet:
         self.q: queue.Queue = queue.Queue()
         self.root = None
         self.visible = bool(cfg.get('pet', True))
-        known = cfg.get('pet_known')
-        self.known = set(known) if isinstance(known, list) else None
         self.todos: list[dict] = []
         self.fresh: list[str] = []
         self.have_data = False
+        self.kind = cfg.get('pet_kind') if cfg.get('pet_kind') in PETS else 'duck'
+        self.size = cfg.get('pet_size') if cfg.get('pet_size') in SIZES else 'l'
+        self.face = 1                              # 卡皮巴拉朝向：1 朝右，-1 朝左
+        self.say_queue: list[str] = []
+        self.tracker = ActivityTracker(cfg, self.on_save)
 
     # ---- 线程安全的入口 ----
     def start(self) -> None:
@@ -423,12 +831,7 @@ class DeskPet:
         root.config(bg=bg)
 
         self.u = max(1.0, root.winfo_fpixels('1i') / 96.0)
-        self.scale = max(3, round(4 * self.u))
-        self.pet_w, self.pet_h = GW * self.scale, GH * self.scale
-        self.W = max(self.S(284), self.pet_w + self.S(40))
-        self.H = self.S(318) + self.pet_h
-        self.pet_x0 = (self.W - self.pet_w) // 2
-        self.pet_y0 = self.H - self.pet_h
+        self._measure()
 
         family = 'Microsoft YaHei UI' if sys.platform == 'win32' else 'PingFang SC'
         # 负数 = 像素：Windows（96 dpi）和 macOS（按 72 点/英寸算）字号才一致
@@ -445,6 +848,8 @@ class DeskPet:
         self.fx_img = {name: self._photo(fx_grid(name)) for name in FX}
         self.pet_item = c.create_image(self.pet_x0, self.pet_y0, anchor='nw', tags=('pet',))
         self.bang_item = c.create_image(0, 0, anchor='s', image=self.fx_img['bang'], state='hidden')
+        self.v_kind = tk.StringVar(root, value=self.kind)
+        self.v_size = tk.StringVar(root, value=self.size)
 
         c.tag_bind('pet', '<ButtonPress-1>', self._press)
         c.tag_bind('pet', '<Motion>', self._hover)
@@ -497,6 +902,52 @@ class DeskPet:
 
     def S(self, value) -> int:
         return int(round(value * self.u))
+
+    def _measure(self) -> None:
+        """按当前大小算出小鸭和整个窗口的尺寸（窗口上方留给面板和气泡）。"""
+        self.scale = max(2, round(SIZES[self.size][1] * self.u))
+        self.pet_w, self.pet_h = GW * self.scale, GH * self.scale
+        self.W = max(self.S(284), self.pet_w + self.S(40))
+        self.H = self.S(318) + self.pet_h
+        self.pet_x0 = (self.W - self.pet_w) // 2
+        self.pet_y0 = self.H - self.pet_h
+
+    def set_size(self, size: str) -> None:
+        if size not in SIZES or size == self.size:
+            return
+        bottom, center = self.y + self.H, self.x + self.W // 2
+        grounded = self.y >= self.ground_y()
+        self.size = size
+        self.cfg['pet_size'] = size
+        self.on_save()
+        self._measure()
+        self.cache.clear()
+        self.fx_img = {name: self._photo(fx_grid(name)) for name in FX}
+        self.canvas.itemconfigure(self.bang_item, image=self.fx_img['bang'])
+        self.canvas.config(width=self.W, height=self.H)
+        self.canvas.delete('fx')
+        self.effects = []
+        self.badge_n = -1
+        self.x = center - self.W // 2
+        if self.mode not in ('drag', 'fall'):
+            self.y = self.ground_y() if grounded else min(bottom - self.H, self.ground_y())
+        self._place()
+        self.panel_sig = None
+        if self.panel_open:
+            self._draw_panel()
+        self.set_mode('hop', 0.35)
+        self.say(f'变{SIZES[size][0]}啦！', 2)
+
+    def set_kind(self, kind: str) -> None:
+        if kind not in PETS or kind == self.kind:
+            return
+        self.kind = kind
+        self.cfg['pet_kind'] = kind
+        self.on_save()
+        self.badge_n = -1
+        self.touch()
+        self.set_mode('wave', 1.6)
+        self.say('嘎！我回来啦' if kind == 'duck' else '卡皮巴拉来上班了～', 3)
 
     def ground_y(self) -> int:
         _left, _top, _right, bottom = self.work_area()
@@ -611,7 +1062,9 @@ class DeskPet:
         elif m == 'walk':
             d = self.mode_kw['dir']
             target = self.mode_kw['to']
-            nx = self.x + d * max(1, self.S(2))
+            self.face = d
+            speed = 1 if self.kind == 'capy' else 2         # 卡皮巴拉慢悠悠
+            nx = self.x + d * max(1, round(speed * self.scale / 4 * self.u))
             if (d > 0 and nx >= target) or (d < 0 and nx <= target):
                 nx = target
             self.x = nx
@@ -685,9 +1138,44 @@ class DeskPet:
                 self.set_mode('land', 0.4)
         elif m == 'land':
             pose.update(sq=2 if t < 0.15 else 1, eyes='happy', wings='out')
+        elif m == 'stretch':                         # 伸懒腰
+            up = t < self.mode_dur * 0.7
+            pose.update(sq=-1 if up else 1, wings='up' if up else 'down',
+                        eyes='closed' if up else 'happy', beak='open' if up else 'closed')
+        elif m == 'yawn':                            # 打哈欠，然后睡觉
+            pose.update(eyes='closed', beak='open' if t < 1.0 else 'closed', sq=1 if t > 0.5 else 0,
+                        feet='tuck' if t > 1.0 else 'stand', by=2 if t > 1.0 else 0)
+        elif m == 'sneeze':                          # 打喷嚏
+            if t < 0.6:
+                pose.update(eyes='closed', sq=1, beak='closed', nod=1 if t > 0.3 else 0)
+            else:
+                pose.update(eyes='wide', beak='open', bx=(-1, 1)[f % 2], wings='out')
+                if f % 3 == 0:
+                    self._spawn('drop', side=self.face, dx=self.S(16), vy=0.4, vx=self.face * 1.2, life=0.6)
+        elif m == 'read':                            # 看图纸
+            pose.update(prop='paper', eyes='down', nod=1, wings='out' if self.kind == 'duck' else 'down',
+                        tilt=(0, 0, 1, 0, 0, -1)[(f // 12) % 6])
+            if (f // 20) % 4 == 3:
+                pose.update(eyes='open', nod=0)
+        elif m == 'bath':                            # 泡澡
+            pose.update(prop='tub', by=2, eyes='happy' if (f // 25) % 3 else 'closed', cheeks=1,
+                        tilt=(0, 1, 0, -1)[(f // 10) % 4])
+            if f % 9 == 0:
+                self._spawn('steam', side=random.choice((-1, 1)), vy=-0.6, vx=0.05, life=1.4)
+        elif m == 'peck':                            # 小鸭啄啄 / 卡皮巴拉吃草
+            down = (f // 4) % 2
+            pose.update(nod=2 if down else 0, beak='open' if down else 'closed', eyes='happy' if down else 'open')
+        elif m == 'worried':                         # 着急（逾期、退回）
+            pose.update(eyes='worried', beak='open', bx=(-1, 0, 1, 0)[(f // 2) % 4], wings='out')
+            if f % 8 == 0:
+                self._spawn('drop', side=random.choice((-1, 1)), vy=0.3, life=0.9)
 
         if phones and m in ('idle', 'sit', 'walk', 'look', 'hop', 'wave'):
             pose['prop'] = 'phones'
+        if self.kind == 'capy':
+            pose['kind'] = 'capy'
+            pose['face'] = self.face
+            pose.pop('look', None)                   # 侧面的卡皮巴拉不用左右看
         self.lift = lift
         img = self._pose_image(pose)
         self.canvas.itemconfigure(self.pet_item, image=img)
@@ -708,6 +1196,9 @@ class DeskPet:
             self.open_panel()
         if mode == 'look':
             self.look = 0
+        if mode == 'yawn':
+            self.set_mode('sleep')
+            return
         self.set_mode('idle')
         self.next_act = now + random.uniform(4, 10)
 
@@ -722,11 +1213,16 @@ class DeskPet:
             self.say('喝口水吧，补充一下水分～', 4)
             return
         if now - self.last_touch > 300 and not self.panel_open:
-            self.set_mode('sleep')
+            self.set_mode('yawn', 1.8)
             return
-        options = [('look', 22), ('sit', 14), ('blinkonly', 18), ('quip', 8), ('dance', 6), ('wave', 5)]
+        capy = self.kind == 'capy'
+        options = [('look', 14 if not capy else 4), ('sit', 10 if not capy else 18), ('blinkonly', 16),
+                   ('quip', 12), ('dance', 5 if not capy else 2), ('wave', 4), ('stretch', 5), ('sneeze', 2),
+                   ('read', 5), ('bath', 3 if not capy else 9), ('peck', 6 if not capy else 9)]
+        if any((due_seconds(t) or 1) <= 0 for t in self.todos if t['due']):
+            options.append(('worry', 3))
         if self.v_wander.get() and not self.panel_open and not self.dragging:
-            options.append(('walk', 34))
+            options.append(('walk', 30 if not capy else 22))
         choice = random.choices([o[0] for o in options], [o[1] for o in options])[0]
         if choice == 'walk':
             self._start_walk()
@@ -735,11 +1231,36 @@ class DeskPet:
         elif choice == 'sit':
             self.set_mode('sit', random.uniform(5, 10))
         elif choice == 'quip' and not self.panel_open:
-            self.say(random.choice(QUIPS), 3.5)
-        elif choice == 'dance':
-            self.set_mode('dance', 3.0)
-        elif choice == 'wave':
-            self.set_mode('wave', 1.6)
+            self.say(pick_saying(self.kind, self.todos), 4)
+        elif choice in ('dance', 'wave', 'stretch', 'sneeze', 'read', 'bath', 'peck', 'worry'):
+            self.do(choice, by_user=False)
+
+    ACTIONS = {   # 动作：(时长, 小鸭说的话, 卡皮巴拉说的话)
+        'dance': (3.0, None, None),
+        'wave': (1.6, None, None),
+        'stretch': (2.2, '伸——个——懒腰～', '伸个懒腰，舒服～'),
+        'sneeze': (1.2, '阿嚏！', '阿……嚏！'),
+        'read': (6.0, '看看图纸……这根线对吗？', '慢慢看图纸，不着急'),
+        'bath': (8.0, '泡个澡，嘎～', '泡温泉是卡皮巴拉的本职工作'),
+        'peck': (2.4, '啄啄啄', '嚼嚼嚼，草真香'),
+        'worry': (2.6, None, None),
+    }
+
+    def do(self, action: str, by_user: bool = True) -> None:
+        """做一个动作（菜单「更多动作」和随机待机都走这里）。"""
+        if by_user:
+            self.touch()
+        if action == 'worry':
+            late = [t for t in self.todos if t['due'] and (due_seconds(t) or 1) <= 0]
+            self.set_mode('worried', 2.6)
+            if late:
+                self.say(f"{_title(late[0]['label'], 12)} 已经逾期了……", 4)
+            return
+        dur, duck_line, capy_line = self.ACTIONS.get(action, (2.0, None, None))
+        self.set_mode('dance' if action == 'dance' else action, dur)
+        line = capy_line if self.kind == 'capy' else duck_line
+        if line and not self.panel_open:
+            self.say(line, min(dur, 3.5))
 
     def _start_walk(self) -> None:
         left, _top, right, _bottom = self.work_area()
@@ -753,6 +1274,7 @@ class DeskPet:
         target = max(lo, min(hi, self.x + d * dist))
         if target != self.x:
             self.set_mode('walk', dir=1 if target > self.x else -1, to=int(target))
+            self.face = 1 if target > self.x else -1
 
     def _save_x(self) -> None:
         self.cfg['pet_x'] = int(self.x)
@@ -760,7 +1282,7 @@ class DeskPet:
 
     # ---- 叠加层：角标、「!」、专注计时 ----
     def head_top(self) -> int:
-        return self.pet_y0 + 2 * self.scale
+        return self.pet_y0 + HEAD_TOP.get(self.kind, 2) * self.scale
 
     def _overlays(self, now: float) -> None:
         c = self.canvas
@@ -784,8 +1306,9 @@ class DeskPet:
                               tags=('badge',))
                 self.badge_pos = (0, 0)
         if n:
-            bx = self.pet_x0 + 33 * self.scale
-            by = self.pet_y0 + 5 * self.scale - lift_px
+            gx, gy = badge_at(self.kind, self.face)
+            bx = self.pet_x0 + gx * self.scale
+            by = self.pet_y0 + gy * self.scale - lift_px
             ox, oy = self.badge_pos
             if (bx, by) != (ox, oy):
                 c.move('badge', bx - ox, by - oy)
@@ -809,6 +1332,8 @@ class DeskPet:
         if self.say_until and now >= self.say_until:
             self.say_until = 0.0
             c.delete('say')
+        if not self.say_until and self.say_queue and not self.panel_open and self.mode != 'alert':
+            self.say(self.say_queue.pop(0), 4)
 
     # ---- 特效粒子 ----
     def _spawn(self, name, side=1, dx=None, vx=None, vy=-1.2, life=1.3) -> None:
@@ -861,10 +1386,20 @@ class DeskPet:
         c.tag_bind('say', '<ButtonRelease-1>', lambda e: c.delete('say'))
         self.say_until = time.monotonic() + secs
 
+    def announce(self, text: str) -> None:
+        """要说的话排队：气泡正显示别的、或者面板开着时，等它结束再说。"""
+        if not text:
+            return
+        if self.say_until or self.panel_open or self.mode == 'alert':
+            if text not in self.say_queue and len(self.say_queue) < 6:
+                self.say_queue.append(text)
+        else:
+            self.say(text, 4)
+
     def quip(self) -> None:
         self.touch()
         self.set_mode('wave', 1.4)
-        self.say(random.choice(QUIPS), 3.5)
+        self.say(pick_saying(self.kind, self.todos), 4)
 
     # ---- 待办面板 ----
     def open_panel(self) -> None:
@@ -1014,38 +1549,49 @@ class DeskPet:
             return
         if not isinstance(st, dict) or not st.get('user'):
             return                      # 没登录 / 脏数据：别当成「待办全清空」，否则重新登录会误报一堆新待办
-        uid = st['user'].get('id')
-        if self.cfg.get('pet_user') != uid:   # 换了账号：重新建立基准，不把别人的旧待办当新的
-            self.cfg['pet_user'] = uid
-            self.known = None
-        todos = collect(st)
-        keys = [t['key'] for t in todos]
-        first = self.known is None
-        fresh = [] if first else [t for t in todos if t['key'] not in self.known]
-        if first or set(keys) != self.known:
-            self.known = set(keys)
-            self.cfg['pet_known'] = keys
-            self.on_save()
+        todos, events = self.tracker.update(st)
         self.todos = todos
         self.have_data = True
-        self.fresh = [k for k in self.fresh if k in self.known]
-        if fresh:
-            self.fresh = [t['key'] for t in fresh] + [k for k in self.fresh if k not in {t['key'] for t in fresh}]
-            self._alert(fresh)
-        elif self.panel_open:
+        keys = {t['key'] for t in todos}
+        self.fresh = [k for k in self.fresh if k in keys]
+        self.react(events)
+        if self.panel_open:
             self._draw_panel()
 
-    def _alert(self, fresh: list[dict]) -> None:
+    def react(self, events: list[dict]) -> None:
+        """平台动态 → 系统通知 + 小鸭反应。新待办最优先（跳 + 弹面板），其次着急、欢呼，其余说一句。"""
+        if not events:
+            return
+        news = [e for e in events if e['level'] == 'new']
+        bad = [e for e in events if e['level'] == 'bad']
+        good = [e for e in events if e['level'] == 'good']
+        for e in events:
+            if e.get('notify') and e['level'] != 'new':
+                self._call(self.on_notify, e['title'], e['body'])
+        if news:
+            self.fresh = [e['key'] for e in news] + [k for k in self.fresh if k not in {e['key'] for e in news}]
+            self._alert(news)
+        elif bad:
+            self.touch()
+            self.set_mode('worried', 2.6)
+        elif good:
+            self.touch()
+            self.set_mode('cheer', 2.6)
+        for e in events:
+            if e['level'] != 'new' or e['kind'] == 'returned':
+                self.announce(e.get('say'))
+
+    def _alert(self, news: list[dict]) -> None:
         self.touch()
         self.close_panel_keep_fresh()
         self.canvas.delete('say')
+        self.say_until = 0.0
         self.set_mode('alert', 2.4)
-        first = fresh[0]
-        title = f"新的{KIND_NAME.get(first['kind'], '')}待办"
-        if len(fresh) == 1:
-            body = first['label'] + (f" · {first['meta']}" if first['meta'] else '')
+        first = news[0]
+        if len(news) == 1:
+            title, body = first['title'], first['body']
         else:
-            body = f"{first['label']} 等 {len(fresh)} 项"
+            title, body = f'{len(news)} 条新的待办', f"{first['body']} 等 {len(news)} 项"
         self._call(self.on_notify, title, body)
 
     def close_panel_keep_fresh(self) -> None:
@@ -1137,6 +1683,14 @@ class DeskPet:
         m.add_separator()
         m.add_command(label='跳支舞', command=self.dance)
         m.add_command(label='说句话', command=self.quip)
+        more = tk.Menu(m, tearoff=0)
+        capy = self.kind == 'capy'
+        for label, action in (('伸个懒腰', 'stretch'), ('看看图纸', 'read'),
+                              ('泡个温泉' if capy else '泡个澡', 'bath'),
+                              ('吃口草' if capy else '啄啄', 'peck'), ('打个喷嚏', 'sneeze'),
+                              ('挥挥手', 'wave')):
+            more.add_command(label=label, command=lambda a=action: self.do(a))
+        m.add_cascade(label='更多动作', menu=more)
         if self.mode == 'sleep':
             m.add_command(label='叫醒它', command=lambda: (self.touch(), self.set_mode('wave', 1.4)))
         else:
@@ -1149,6 +1703,17 @@ class DeskPet:
         else:
             m.add_command(label=f'专注 {self.FOCUS_MIN} 分钟', command=self.start_focus)
         m.add_checkbutton(label='每小时提醒喝水', variable=self.v_water, command=self._toggle_water)
+        m.add_separator()
+        kinds = tk.Menu(m, tearoff=0)
+        for key, name in PETS.items():
+            kinds.add_radiobutton(label=name, value=key, variable=self.v_kind,
+                                  command=lambda k=key: self.set_kind(k))
+        m.add_cascade(label='换角色', menu=kinds)
+        sizes = tk.Menu(m, tearoff=0)
+        for key, (name, _) in SIZES.items():
+            sizes.add_radiobutton(label=name, value=key, variable=self.v_size,
+                                  command=lambda k=key: self.set_size(k))
+        m.add_cascade(label='大小', menu=sizes)
         m.add_separator()
         for label, fn in self.extra_menu:
             m.add_command(label=label, command=fn)
@@ -1214,15 +1779,15 @@ SHEET_POSES = [
     ('待机', {}),
     ('眨眼', {'eyes': 'blink'}),
     ('走路', {'feet': 'stepL', 'by': -1, 'tilt': 1, 'look': 1, 'wings': 'out'}),
-    ('走路', {'feet': 'stepR', 'tilt': 1, 'look': 1, 'wings': 'out'}),
     ('跳舞', {'bx': -1, 'tilt': -1, 'eyes': 'happy', 'wings': 'leftup', 'feet': 'stepL', 'beak': 'open', 'cheeks': 1}),
-    ('跳舞', {'bx': 1, 'tilt': 1, 'eyes': 'happy', 'wings': 'rightup', 'feet': 'stepR', 'cheeks': 1}),
     ('睡觉', {'feet': 'tuck', 'by': 2, 'eyes': 'closed'}),
     ('提醒', {'eyes': 'wide', 'beak': 'open', 'wings': 'up', 'hat': -1}),
     ('被拎起', {'feet': 'dangle', 'wings': 'up', 'eyes': 'worried', 'beak': 'open'}),
-    ('开心', {'eyes': 'happy', 'wings': 'leftup', 'beak': 'open', 'cheeks': 1}),
     ('喝水', {'prop': 'cup', 'wings': 'hold', 'eyes': 'happy', 'tilt': 1}),
     ('专注', {'prop': 'phones', 'eyes': 'happy'}),
+    ('伸懒腰', {'sq': -1, 'wings': 'up', 'eyes': 'closed', 'beak': 'open'}),
+    ('看图纸', {'prop': 'paper', 'wings': 'out', 'eyes': 'down', 'nod': 1}),
+    ('泡澡', {'prop': 'tub', 'by': 2, 'eyes': 'happy', 'cheeks': 1}),
 ]
 
 
@@ -1241,7 +1806,8 @@ def write_png(path: str, width: int, height: int, rgba_rows) -> None:
 
 
 def export_sheet(path: str, scale: int = 5) -> None:
-    grids = [render(p) for _, p in SHEET_POSES] + [fx_grid(n) for n in FX]
+    grids = ([render(p) for _, p in SHEET_POSES] + [render({**p, 'kind': 'capy'}) for _, p in SHEET_POSES]
+             + [render({'kind': 'capy', 'face': -1, 'feet': 'stepR', 'wings': 'out'})] + [fx_grid(n) for n in FX])
     cell = GW * scale + 10
     cols = 6
     rows_n = (len(grids) + cols - 1) // cols

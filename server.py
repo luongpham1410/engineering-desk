@@ -333,6 +333,17 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             path.unlink(missing_ok=True)
 
+    def changes(self):
+        """长轮询：数据一变就返回新的版本号，最多挂 25 秒。只给出一个计数，不含任何业务数据，所以不要求登录
+        （Windows 外壳的 Python 那边没有浏览器的登录 Cookie）。"""
+        query = parse_qs(urlsplit(self.path).query)
+        try:
+            since = int((query.get('since') or ['-1'])[0])
+        except ValueError:
+            since = -1
+        version = wf.wait_change(since, 25)
+        return self.respond({'version': version})
+
     def shell_version(self):
         """给桌面外壳比对版本用：业务和页面都在这台服务器上，改完刷新就生效；
         只有外壳自己（托盘、桌宠、提醒）变了才需要换客户端。"""
@@ -369,6 +380,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, (ROOT / filename).read_bytes(), mime)
             if method in ('GET', 'HEAD') and path == '/api/shell-version':
                 return self.shell_version()
+            if method == 'GET' and path == '/api/changes':
+                return self.changes()
             if method in ('GET', 'HEAD') and path.startswith('/pet-assets/'):
                 return self.pet_asset(path[len('/pet-assets/'):])
             wf.require(path.startswith('/api/') and method in ('GET','POST','PATCH'), '该地址不存在。', 404)
