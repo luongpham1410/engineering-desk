@@ -61,13 +61,28 @@ C = {
     'wood': '#c98a4b',   # 浴桶
     'wood2': '#a86b34',
     'water': '#8fd3ff',
-    'capy': '#b5835a',   # 卡皮巴拉
-    'capy2': '#8f6140',
-    'capy3': '#6e4a2f',
-    'capy4': '#cfa277',
-    'nose': '#3b2414',
+    'mline': '#121a33',  # 工程机甲·英雄型
+    'hblue': '#2f6fe0',
+    'hblue2': '#1f4fb5',
+    'hblue3': '#6f9cff',
+    'hnavy': '#152a5c',
+    'hnavy2': '#22407f',
+    'myellow': '#ffc83d',
+    'myellow2': '#e0a21a',
+    'msteel2': '#8b97aa',
+    'mvisor': '#14324a',
+    'mglow': '#5ef2ff',
+    'mdim': '#3b6b80',
+    'mred': '#ff3b30',
+    'mlaser': '#7df9ff',
+    'hglow2': '#b8fbff',
+    'sred': '#e63946',
+    'sred2': '#a4161a',
+    'sred3': '#ff8a93',
+    'mdark': '#3a4657',  # 挖掘机履带
+    'mbody': '#8b97aa',
+    'mbody2': '#4a5568',
     'yuzu': '#ffb703',
-    'leaf': '#52b788',
 }
 
 
@@ -282,135 +297,306 @@ def render_duck(pose: dict) -> Grid:
     return g
 
 
-def _capy_eye(g, kind, x0, y0):
-    e, w = C['eye'], C['white']
-    if kind in ('blink', 'closed'):
-        g.rect(x0, y0 + 1, x0 + 1, y0 + 1, e)
-    elif kind == 'happy':
-        for x, y in ((x0 - 1, y0 + 1), (x0, y0), (x0 + 1, y0), (x0 + 2, y0 + 1)):
-            g.set(x, y, e)
-    elif kind == 'wide':
-        g.rect(x0, y0 - 1, x0 + 1, y0 + 1, e)
-        g.set(x0 + 1, y0 - 1, w)
-    elif kind == 'down':
-        g.rect(x0, y0 + 1, x0 + 1, y0 + 1, e)
-        g.set(x0, y0, C['capy2'])
-    else:
-        g.rect(x0, y0, x0 + 1, y0 + 1, e)
-        g.set(x0 + 1, y0, w)
-        if kind == 'worried':
-            g.set(x0 - 1, y0 - 1, e)
-            g.set(x0, y0 - 2, e)
+def _line(g, x0, y0, x1, y1, color, r=0):
+    """粗线：沿线段每个点画 (2r+1)² 的方块（四舍五入用 floor(v+0.5)，和 JS 版一致）。"""
+    n = max(abs(x1 - x0), abs(y1 - y0), 1)
+    for i in range(int(n) + 1):
+        x = math.floor(x0 + (x1 - x0) * i / n + 0.5)
+        y = math.floor(y0 + (y1 - y0) * i / n + 0.5)
+        g.rect(x - r, y - r, x + r, y + r, color)
 
 
-def render_capy(pose: dict) -> Grid:
-    """按姿态参数画一帧卡皮巴拉（侧面，头顶柚子）。face=-1 时朝左。"""
+def _rows(g, rows, color, outline=None, mirror=None):
+    """按行画一块形状 rows=[(y, x0, x1)...]；outline 时先描一圈；mirror=cx 时同时画左右对称的另一块。"""
+    shapes = [rows]
+    if mirror is not None:
+        shapes.append([(y, 2 * mirror - 1 - x1, 2 * mirror - 1 - x0) for y, x0, x1 in rows])
+    for shape in shapes:
+        if outline:
+            for y, x0, x1 in shape:
+                g.rect(x0 - 1, y - 1, x1 + 1, y + 1, outline)
+    for shape in shapes:
+        for y, x0, x1 in shape:
+            g.rect(x0, y, x1, y, color)
+
+
+def _hazard(g, x0, y0, x1, y1):
+    """黄黑相间的警示斜条纹。"""
+    for y in range(int(y0), int(y1) + 1):
+        for x in range(int(x0), int(x1) + 1):
+            g.set(x, y, C['myellow'] if ((x + y) // 2) % 2 == 0 else C['mline'])
+
+
+# ======================= 工程机甲·英雄型（原创设计：蓝色战衣 + 安全黄护甲；睡觉时变挖掘机） =======================
+def _render_excavator(pose: dict) -> Grid:
+    """机甲睡觉时变成的小挖掘机（侧面朝右）。"""
     g = Grid()
-    L = C['line']
-    bx, by, sq = pose.get('bx', 0), pose.get('by', 0), pose.get('sq', 0)
-    tilt, nod = pose.get('tilt', 0), pose.get('nod', 0)
-    prop = pose.get('prop')
-    feet = 'tuck' if prop == 'tub' else pose.get('feet', 'stand')
-    wings = pose.get('wings', 'down')
-    bcx, bcy = 17 + bx, 29 + by
-    brx, bry = 12.5 + sq * 0.6, 7.5 - sq * 0.8
-    hx = 29 + bx + max(-1, min(1, tilt))
-    hy = 22 + by + nod + (1 if sq > 0 else -1 if sq < 0 else 0)
-    hat = pose.get('hat', 0)
-
-    # 四条小短腿：后腿两条、前腿两条；抬起的前爪单独画
-    top = int(bcy + 3)
-    xs = [bcx - 10, bcx - 6, bcx + 5, bcx + 8]
-    raised = {'up': {3}, 'out': {3}, 'leftup': {2}, 'rightup': {3}, 'hold': {3}}.get(wings, set())
-    legs, paws = [], []
-    if feet != 'tuck':
-        for i, x in enumerate(xs):
-            if i in raised:
-                paws.append((x + 3, bcy - 1, 1.6, 2.6))
-                continue
-            bottom = GH - 2
-            if feet == 'dangle':
-                bottom = top + 6
-            elif (feet == 'stepL' and i in (0, 3)) or (feet == 'stepR' and i in (1, 2)):
-                bottom -= 1
-            legs.append((x, top, x + 2, bottom))
-
-    for x0, y0, x1, y1 in legs:
-        g.rect(x0 - 1, y0, x1 + 1, y1 + 1, L)
-    for p in paws:
-        g.ellipse(*p, L, grow=1)
-    g.ellipse(bcx, bcy, brx, bry, L, grow=1)
-    g.ellipse(hx, hy, 7.2, 6.2, L, grow=1)
-    g.ellipse(hx + 4.5, hy + 2.5, 4.2, 4.2, L, grow=1)
-    g.ellipse(hx - 4, hy - 6, 1.7, 1.9, L, grow=1)
-    g.ellipse(hx - 1, hy - 8 + hat, 2.6, 2.4, L, grow=1)
-
-    for x0, y0, x1, y1 in legs:
-        g.rect(x0, y0, x1, y1, C['capy2'])
-        g.rect(x0, y1, x1, y1, C['capy3'])
-    g.ellipse(bcx, bcy, brx, bry, C['capy2'])
-    g.ellipse(bcx + 0.5, bcy - 1, brx - 0.8, bry - 1.2, C['capy'])
-    g.ellipse(bcx + 1, bcy + 3.8, brx * 0.55, 2.0, C['capy4'])
-    for dx, dy in ((-7, -3), (-3, -5), (2, -4), (-9, 1), (5, -2)):
-        g.set(bcx + dx, bcy + dy, C['capy2'])
-    for p in paws:
-        g.ellipse(*p, C['capy2'])
-    g.ellipse(hx, hy, 7.2, 6.2, C['capy'])
-    g.ellipse(hx + 4.5, hy + 2.5, 4.2, 4.2, C['capy'])
-    g.ellipse(hx - 4, hy - 6, 1.7, 1.9, C['capy2'])
-    g.set(hx - 4, hy - 6, C['capy3'])
-    g.rect(hx + 7, hy, hx + 8, hy + 1, C['nose'])          # 鼻子
-    g.set(hx + 6, hy + 1, C['nose'])
-    # 柚子
-    g.ellipse(hx - 1, hy - 8 + hat, 2.6, 2.4, C['yuzu'])
-    g.set(hx - 2, hy - 9 + hat, C['light'])
-    g.set(hx - 1, hy - 10 + hat, C['line'])
-    g.set(hx, hy - 11 + hat, C['leaf'])
-    g.set(hx + 1, hy - 11 + hat, C['leaf'])
-    g.set(hx + 1, hy - 10 + hat, C['leaf'])
-
-    _capy_eye(g, pose.get('eyes', 'open'), hx + 1, hy - 2)
-    if pose.get('beak') == 'open':
-        g.rect(hx + 5, hy + 5, hx + 7, hy + 6, C['eye'])
-        g.set(hx + 6, hy + 6, C['cheek'])
+    L = C['mline']
+    o = 1 if pose.get('sq', 0) > 0 else 0
+    awake = pose.get('eyes', 'closed') != 'closed'
+    g.rect(4, 32, 28, 38, L)
+    g.rect(5, 33, 27, 37, C['mdark'])
+    g.rect(5, 33, 27, 33, C['mbody2'])
+    for x in (7, 11, 15, 19, 23):
+        g.rect(x, 35, x + 1, 36, C['mbody'])
+    for x in range(5, 28, 2):
+        g.set(x, 37, L)
+    g.rect(3, 25 + o, 9, 32, L)
+    g.rect(6, 24 + o, 26, 32, L)
+    g.rect(4, 26 + o, 8, 31, C['mdark'])
+    g.rect(7, 25 + o, 25, 31, C['myellow'])
+    g.rect(7, 25 + o, 25, 25 + o, C['light'])
+    _hazard(g, 9, 30, 25, 31)
+    for x in (10, 12, 14):
+        g.rect(x, 27 + o, x, 28 + o, C['myellow2'])
+    _line(g, 24, 23 + o, 31, 12 + o, L, 1)
+    _line(g, 31, 12 + o, 34, 26 + o, L, 1)
+    g.rect(31, 26 + o, 37, 33, L)
+    _line(g, 24, 23 + o, 31, 12 + o, C['myellow'], 0)
+    _line(g, 31, 12 + o, 34, 26 + o, C['myellow'], 0)
+    g.rect(32, 27 + o, 36, 32, C['mdark'])
+    g.rect(32, 27 + o, 36, 27 + o, C['myellow2'])
+    for x in (32, 34, 36):
+        g.set(x, 33, C['mbody'])
+    g.set(31, 12 + o, C['mbody'])
+    g.set(24, 23 + o, C['mbody'])
+    g.rect(18, 12 + o, 21, 15 + o, L)
+    g.rect(19, 13 + o, 20, 15 + o, C['myellow'])
+    g.rect(15, 15 + o, 24, 25 + o, L)
+    g.rect(16, 16 + o, 23, 24 + o, C['myellow'])
+    g.rect(18, 17 + o, 23, 22 + o, C['mvisor'])
+    if awake:
+        g.rect(19, 19 + o, 22, 20 + o, C['mglow'])
     else:
-        g.rect(hx + 5, hy + 5, hx + 7, hy + 5, C['capy3'])
-    if pose.get('eyes') != 'closed' or pose.get('cheeks'):
-        g.set(hx + 1, hy + 2, C['cheek'])
-        g.set(hx + 2, hy + 2, C['cheek'])
-
-    if prop == 'cup':
-        g.rect(hx + 3, hy + 7, hx + 8, hy + 12, L)
-        g.rect(hx + 4, hy + 8, hx + 7, hy + 11, C['cup'])
-        g.rect(hx + 4, hy + 8, hx + 7, hy + 9, C['tea'])
-    if prop == 'paper':
-        _paper(g, bcx + 6, GH - 7, bcx + 19, GH - 3)
-    if prop == 'tub':
-        _tub(g, bcx - 14, bcx + 15, 30)
-    if prop == 'phones':
-        g.ring(hx, hy - 1, 8, 8.5, L, max_y=hy - 2)
-        g.ellipse(hx - 5.5, hy, 1.8, 2.6, L, grow=1)
-        g.ellipse(hx - 5.5, hy, 1.8, 2.6, C['hat2'])
-
-    if pose.get('face', 1) < 0:          # 朝左：整张图左右翻转
-        for row in g.px:
-            row.reverse()
+        g.rect(19, 21 + o, 22, 21 + o, C['mdim'])
     return g
 
 
-PETS = {'duck': '安全帽小鸭', 'capy': '柚子卡皮巴拉'}
-# 角标、头顶位置（格子坐标）：小鸭正面，卡皮巴拉侧面（朝左时左右翻转）
-BADGE_AT = {'duck': (33, 5), 'capy': (33, 13)}
-HEAD_TOP = {'duck': 2, 'capy': 10}
+_HERO_ARM = {   # 左臂各段 (x0, x1, y0, y1, 颜色)：x 相对 cx、y 相对上身偏移；右臂镜像
+    'down': [(-11, -9, 16, 21, 'hblue'), (-11, -9, 22, 23, 'myellow'), (-12, -9, 24, 26, 'hnavy')],
+    'up': [(-11, -9, 9, 14, 'hblue'), (-11, -9, 7, 8, 'myellow'), (-12, -9, 4, 6, 'hnavy')],
+    'out': [(-13, -10, 16, 18, 'hblue'), (-15, -13, 17, 19, 'myellow'), (-18, -15, 17, 20, 'hnavy')],
+    'guard': [(-11, -9, 16, 19, 'hblue'), (-9, -7, 17, 19, 'myellow'), (-8, -5, 14, 17, 'hnavy')],
+    'carry': [(-11, -9, 16, 21, 'hblue'), (-10, -8, 22, 23, 'myellow'), (-9, -6, 24, 26, 'hnavy')],
+}
+
+
+def _hero_arm(wings, side):
+    if wings == 'leftup':
+        wings = 'up' if side == 0 else 'down'
+    elif wings == 'rightup':
+        wings = 'up' if side == 1 else 'down'
+    elif wings == 'hold':
+        if side == 1:
+            return [(9, 11, 16, 19, 'hblue'), (6, 8, 19, 20, 'myellow'), (4, 7, 17, 20, 'hnavy')], False
+        wings = 'down'
+    return _HERO_ARM.get(wings, _HERO_ARM['down']), side == 1
+
+
+def render_mecha(pose: dict) -> Grid:
+    """工程机甲·英雄型（原创设计）：蓝色战衣 + 安全黄护甲，冠翼头盔、棱角发光眼、胸口发光六角螺母徽章。
+    form='dig' 时画成挖掘机（睡觉形态）；siren 让冠翼顶的灯红橙闪；scan 是扫描激光在图纸上的位置。"""
+    if pose.get('form') == 'dig':
+        return _render_excavator(pose)
+    g = Grid()
+    L = C['mline']
+    bx, sq = pose.get('bx', 0), pose.get('sq', 0)
+    tilt, look, nod = pose.get('tilt', 0), pose.get('look', 0), pose.get('nod', 0)
+    prop = pose.get('prop')
+    feet = 'tuck' if prop == 'tub' else pose.get('feet', 'stand')
+    hov = -3 if feet == 'dangle' else 0
+    eyes = pose.get('eyes', 'open')
+    alarm = eyes in ('wide', 'worried')
+    glow = C['mred'] if alarm else C['mglow']
+    jet = pose.get('jet', 0)
+    cx = 20 + bx
+    if feet == 'tuck':
+        up = hov + 2 + (1 if sq > 0 else 0)
+    else:
+        up = pose.get('by', 0) + hov + (1 if sq > 0 else -1 if sq < 0 else 0)
+    spread = 1 if feet == 'wide' else 0
+    m = lambda x: 2 * cx - 1 - x
+
+    # ---- 腿：大腿、护膝、小腿、靴子 ----
+    for side in (0, 1):
+        lift = 2 if (feet == 'stepL' and side == 0) or (feet == 'stepR' and side == 1) else 0
+        bottom = 38 + hov - lift
+        d = -spread if side == 0 else spread
+        def X(x0, x1):
+            return (x0 + d, x1 + d) if side == 0 else (m(x1) + d, m(x0) + d)
+        lx0, lx1 = X(cx - 5, cx - 2)
+        top = 27 + up
+        g.rect(lx0 - 1, top, lx1 + 1, bottom - 3, L)
+        g.rect(lx0, top + 1, lx1, bottom - 4, C['hblue'])
+        g.rect(lx0 if side == 0 else lx1, top + 1, lx0 if side == 0 else lx1, bottom - 4, C['hblue2'])
+        knee = (top + bottom) // 2 - 1
+        g.rect(lx0, knee, lx1, knee + 1, C['myellow'])
+        bx0, bx1 = X(cx - 6, cx - 2)
+        g.rect(bx0 - 1, bottom - 4, bx1 + 1, bottom, L)
+        g.rect(bx0, bottom - 3, bx1, bottom - 1, C['hnavy'])
+        g.rect(bx0, bottom - 3, bx1, bottom - 3, C['myellow'])
+        g.rect(bx0, bottom - 2, bx1, bottom - 2, C['hnavy2'])
+        g.set(bx0 + 1 if side == 0 else bx1 - 1, bottom - 3, C['light'])
+        if jet and hov:                                   # 靴底喷火
+            g.rect(bx0, bottom + 1, bx1, bottom + 1, C['white'])
+            g.rect(bx0, bottom + 2, bx1, bottom + 2, C['yuzu'])
+            g.rect(bx0 + 1, bottom + 3, bx1 - 1, bottom + 3, C['beak'])
+            if jet == 2:
+                g.rect(bx0 + 2, bottom + 4, bx1 - 2, bottom + 4, C['mred'])
+
+    # ---- 红色英雄围巾：从脖子往左后方飘（flap 让末端上下摆动） ----
+    flap = pose.get('flap', 0)
+    scarf = [(12, cx - 7, cx - 3), (13, cx - 7, cx - 4),
+             (11, cx - 11, cx - 6), (12, cx - 11, cx - 7),
+             (11 + flap, cx - 14, cx - 10), (12 + flap, cx - 14, cx - 11),
+             (12 + flap, cx - 17, cx - 13), (13 + flap, cx - 16, cx - 14),
+             (13 + flap, cx - 19, cx - 16), (14 + flap, cx - 18, cx - 17)]
+    _rows(g, [(y + up, a, b) for y, a, b in scarf], C['sred'], L)
+    for y, a, b in scarf[1::2]:                            # 每段下沿暗一点，像布料的褶
+        g.rect(a, y + up, b, y + up, C['sred2'])
+    g.set(cx - 10, 11 + up, C['sred3'])                    # 一点高光
+
+    # ---- 身体：宽肩窄腰的战衣 ----
+    torso = [(15, cx - 7, cx + 6)] + [(y, cx - 8, cx + 7) for y in range(16, 20)] + \
+            [(y, cx - 6, cx + 5) for y in range(20, 25)] + [(y, cx - 5, cx + 4) for y in range(25, 28)]
+    _rows(g, [(y + up, a, b) for y, a, b in torso], C['hblue'], L)
+    g.rect(cx - 8, 16 + up, cx - 8, 19 + up, C['hblue3'])          # 左侧受光
+    g.rect(cx - 6, 20 + up, cx - 6, 24 + up, C['hblue3'])
+    g.rect(cx + 7, 16 + up, cx + 7, 19 + up, C['hblue2'])          # 右侧背光
+    g.rect(cx + 5, 20 + up, cx + 5, 24 + up, C['hblue2'])
+    g.rect(cx - 6, 15 + up, cx + 5, 15 + up, C['myellow'])         # 黄色领口
+    g.rect(cx - 4, 14 + up, cx + 3, 14 + up, C['sred'])            # 围巾在脖子前面打的结
+    g.rect(cx - 2, 15 + up, cx + 1, 16 + up, C['sred'])
+    g.set(cx - 2, 16 + up, C['sred2'])
+    g.set(cx + 1, 16 + up, C['sred2'])
+    _rows(g, [(17 + up, cx - 7, cx - 4), (18 + up, cx - 7, cx - 4)], C['hblue3'], mirror=cx)   # 胸甲受光面
+    g.rect(cx + 3, 17 + up, cx + 6, 18 + up, C['hblue'])
+    g.rect(cx - 3, 23 + up, cx + 2, 23 + up, C['hblue2'])          # 腹部线条
+    g.rect(cx - 5, 25 + up, cx + 4, 26 + up, C['myellow'])         # 腰带
+    g.rect(cx - 1, 25 + up, cx, 26 + up, C['hnavy'])
+    # 胸口六角螺母徽章
+    hexa = [(17, cx - 1, cx), (18, cx - 2, cx + 1), (19, cx - 2, cx + 1), (20, cx - 2, cx + 1), (21, cx - 1, cx)]
+    _rows(g, [(y + up, a, b) for y, a, b in hexa], C['myellow'], L)
+    g.rect(cx - 1, 18 + up, cx, 20 + up, glow)
+    g.set(cx - 1, 18 + up, C['white'])
+    for x, y in ((cx - 3, 19), (cx + 2, 19)):                       # 徽章两侧的光晕
+        g.set(x, y + up, C['hglow2'] if not alarm else C['mred'])
+
+    # ---- 手臂 ----
+    wings = 'carry' if prop == 'paper' else pose.get('wings', 'down')
+    for side in (0, 1):
+        segs, mirror = _hero_arm(wings, side)
+        boxes = []
+        for x0, x1, y0, y1, col in segs:
+            x0, x1 = (m(cx + x1), m(cx + x0)) if mirror else (cx + x0, cx + x1)
+            boxes.append((x0, x1, y0 + up, y1 + up, col))
+        for x0, x1, y0, y1, _c in boxes:
+            g.rect(x0 - 1, y0 - 1, x1 + 1, y1 + 1, L)
+        for x0, x1, y0, y1, col in boxes:
+            g.rect(x0, y0, x1, y1, C[col])
+            if col == 'hnavy':
+                g.rect(x0, y0, x1, y0, C['hnavy2'])                 # 拳头上沿的反光
+            elif col == 'hblue':
+                g.rect(x0, y0, x0, y1, C['hblue3'])
+    for sx in (cx - 9, cx + 9):                                     # 黄色护肩（上亮下暗）
+        g.ellipse(sx, 16 + up, 3, 2.4, L, grow=1)
+        g.ellipse(sx, 16 + up, 3, 2.4, C['myellow2'])
+        g.ellipse(sx, 15.6 + up, 2.6, 1.8, C['myellow'])
+        g.rect(sx - 2 if sx < cx else sx, 15 + up, sx - 1 if sx < cx else sx + 1, 15 + up, C['light'])
+    if prop == 'cup':                                     # 一罐能量饮料
+        g.rect(cx + 3, 12 + up, cx + 8, 18 + up, L)
+        g.rect(cx + 4, 13 + up, cx + 7, 17 + up, C['msteel2'])
+        g.rect(cx + 4, 15 + up, cx + 7, 15 + up, C['myellow'])
+
+    # ---- 头盔：冠翼、侧翼、棱角发光眼 ----
+    hy, hx = up + nod, cx + tilt
+    hat = pose.get('hat', 0)
+    g.rect(hx - 2, 0 + hy + hat, hx + 1, 5 + hy, L)                # 冠翼
+    g.rect(hx - 1, 1 + hy + hat, hx, 5 + hy, C['myellow'])
+    g.rect(hx - 1, 1 + hy + hat, hx - 1, 5 + hy, C['light'])
+    for fx in (hx - 8, m(hx - 7)):                                  # 两侧小翼
+        g.rect(fx - 1, 6 + hy, fx + 2, 10 + hy, L)
+        g.rect(fx, 7 + hy, fx + 1, 9 + hy, C['myellow'])
+    head = [(3, hx - 4, hx + 3), (4, hx - 5, hx + 4)] + [(y, hx - 6, hx + 5) for y in range(5, 12)] + \
+           [(12, hx - 5, hx + 4), (13, hx - 4, hx + 3)]
+    _rows(g, [(y + hy, a, b) for y, a, b in head], C['hblue'], L)
+    g.rect(hx - 6, 5 + hy, hx - 6, 10 + hy, C['hblue3'])
+    g.rect(hx + 5, 5 + hy, hx + 5, 10 + hy, C['hblue2'])
+    g.rect(hx - 1, 3 + hy, hx, 5 + hy, C['myellow'])                # 冠翼延伸到额头
+    g.rect(hx - 4, 4 + hy, hx - 3, 4 + hy, C['hblue3'])             # 头盔高光
+    g.set(hx - 5, 5 + hy, C['hblue3'])
+    g.set(hx - 4, 5 + hy, C['white'])
+    face = [(6, hx - 4, hx + 3)] + [(y, hx - 5, hx + 4) for y in range(7, 12)] + [(12, hx - 4, hx + 3)]
+    _rows(g, [(y + hy, a, b) for y, a, b in face], C['hnavy'])
+    eye_l = [(hx - 4, 7), (hx - 3, 7), (hx - 2, 7), (hx - 4, 8), (hx - 3, 8), (hx - 2, 8), (hx - 1, 8),
+             (hx - 3, 9), (hx - 2, 9), (hx - 1, 9)]
+    for x, y in eye_l:                                     # 先画一个暗一点的眼眶，表情只改亮的部分
+        g.set(x + look, y + hy, C['hnavy2'])
+        g.set(m(x) + look, y + hy, C['hnavy2'])
+    if eyes == 'wide':
+        lit = eye_l + [(hx - 4, 6), (hx - 3, 6)]
+    elif eyes == 'blink':
+        lit = [(hx - 4, 8), (hx - 3, 8), (hx - 2, 8), (hx - 1, 8)]
+    elif eyes == 'happy':
+        lit = [(hx - 4, 9), (hx - 3, 8), (hx - 2, 8), (hx - 1, 9)]
+    elif eyes == 'closed':
+        lit = []
+        for x in range(hx - 4, hx):
+            g.set(x + look, 9 + hy, C['mdim'])
+            g.set(m(x) + look, 9 + hy, C['mdim'])
+    elif eyes == 'down':
+        lit = [(hx - 3, 9), (hx - 2, 9), (hx - 1, 9), (hx - 4, 8), (hx - 3, 8)]
+    elif eyes == 'worried':
+        lit = [(hx - 3, 8), (hx - 2, 8), (hx - 1, 8), (hx - 1, 7), (hx - 3, 9), (hx - 2, 9), (hx - 1, 9)]
+    else:
+        lit = eye_l
+    for x, y in lit:
+        c = C['hglow2'] if (not alarm and y == 7) else glow       # 眼睛上沿更亮 → 有发光的层次
+        g.set(x + look, y + hy, c)
+        g.set(m(x) + look, y + hy, c)
+    if eyes in ('open', 'wide', 'down'):                   # 眼睛高光
+        g.set(hx - 4 + look, 7 + hy, C['white'])
+        g.set(m(hx - 4) + look, 7 + hy, C['white'])
+    g.rect(hx - 1, 11 + hy, hx, 11 + hy, glow if pose.get('beak') == 'open' else C['hblue2'])   # 嘴部
+    if eyes != 'closed' or pose.get('cheeks'):
+        g.set(hx - 5, 10 + hy, C['cheek'])
+        g.set(hx + 4, 10 + hy, C['cheek'])
+    siren = pose.get('siren', 0)
+    if siren:                                             # 红色警报：冠翼顶上的灯红橙闪
+        lamp = C['mred'] if siren == 1 else C['beak']
+        g.rect(hx - 1, 0 + hy + hat, hx, 1 + hy + hat, lamp)
+        rays = ((hx - 3, 0), (hx + 2, 0), (hx - 4, 2), (hx + 3, 2)) if siren == 1 else \
+               ((hx - 3, 1), (hx + 2, 1), (hx - 2, 0), (hx + 1, 0))
+        for x, y in rays:
+            g.set(x, y + hy + hat, lamp)
+
+    if prop == 'phones':
+        g.ring(hx, 8 + hy, 8.5, 7, L, max_y=4 + hy)
+        for sx in (hx - 8, hx + 7):
+            g.rect(sx, 7 + hy, sx + 1, 9 + hy, C['mglow'])
+    if prop == 'paper':                                   # 双眼射出激光，在图纸上来回扫
+        _paper(g, cx - 8, 24 + up, cx + 7, 28 + up)
+        tx = cx - 7 + 2 * (pose.get('scan', 0) % 8)
+        _line(g, hx - 2, 9 + hy, tx, 23 + up, C['mlaser'], 0)
+        _line(g, hx + 1, 9 + hy, tx, 23 + up, C['mlaser'], 0)
+        g.rect(tx, 24 + up, tx, 28 + up, C['white'])
+    if prop == 'tub':
+        _tub(g, cx - 13, cx + 12, 31)
+    return g
+
+
+PETS = {'duck': '安全帽小鸭', 'mecha': '工程机甲'}
+# 角标、头顶位置（格子坐标）
+BADGE_AT = {'duck': (33, 5), 'mecha': (27, 4)}
+HEAD_TOP = {'duck': 2, 'mecha': 0}
 
 
 def badge_at(kind: str, face: int = 1) -> tuple[int, int]:
-    x, y = BADGE_AT.get(kind, BADGE_AT['duck'])
-    return (GW - 1 - x, y) if kind == 'capy' and face < 0 else (x, y)
+    return BADGE_AT.get(kind, BADGE_AT['duck'])
 
 
 def render(pose: dict) -> Grid:
-    return render_capy(pose) if pose.get('kind') == 'capy' else render_duck(pose)
+    return render_mecha(pose) if pose.get('kind') == 'mecha' else render_duck(pose)
 
 
 # ------------------------------------------------------------------ 小特效图案
@@ -422,6 +608,7 @@ FX = {
     'spark': (['..X..', '..X..', 'XX.XX', '..X..', '..X..'], '#ffd43b'),
     'drop': (['.X.', 'XXX', 'XXX', '.X.'], '#7cc8ff'),
     'steam': (['X.', '.X', 'X.', '.X'], '#ffffff'),
+    'dust': (['.XX.', 'XXXX', '.XX.'], '#c7ced8'),
 }
 
 
@@ -501,9 +688,27 @@ QUIPS = [                 # 两只都会说
 PET_QUIPS = {
     'duck': ['嘎！', '嘎嘎，帽子戴好了', '鸭鸭今天也在认真上班', '我的安全帽是不是很帅', '想去池塘边画图……',
              '嘎嘎嘎，有点无聊', '我会游泳，也会催进度', '你画图，我放哨'],
-    'capy': ['慢慢来，比较快', '泡个温泉再干活～', '柚子就是我的安全帽', '卡皮巴拉从来不着急', '和谁都能做朋友',
-             '心平气和，图纸不慌', '咕噜咕噜……', '今天也很佛系', '嚼嚼嚼……', '天塌下来也要先晒会儿太阳'],
+    'mecha': ['工程机甲，随时待命！', '系统自检：一切正常', '动力核心 100%，干活！', '图纸扫描完毕，没发现错误',
+              '收到！待办已锁定', '推进器预热中……开玩笑的，我在上班', '钢铁之躯，也要按时下班',
+              '能量满格，随时出击', '检测到你很努力，奖励 +1', '我负责拧螺丝和催进度', '雷达显示：附近没有逾期待办……吧？'],
 }
+
+
+# 动作表：动作 -> (时长秒, 各角色台词, 各角色在「更多动作」菜单里的名字)。Mac 版通过 ready() 拿同一份。
+PET_ACTIONS = {
+    'stretch': (2.2, {'duck': '伸——个——懒腰～', 'mecha': '关节润滑中……咔咔'}, {'duck': '伸个懒腰', 'mecha': '活动关节'}),
+    'read': (6.0, {'duck': '看看图纸……这根线对吗？', 'mecha': '激光扫描图纸中……'}, {'duck': '看看图纸', 'mecha': '扫描图纸'}),
+    'bath': (8.0, {'duck': '泡个澡，嘎～', 'mecha': '冷却系统保养中～'}, {'duck': '泡个澡', 'mecha': '冷却保养'}),
+    'peck': (2.4, {'duck': '啄啄啄', 'mecha': '补充能量块，嘎吱嘎吱'}, {'duck': '啄啄', 'mecha': '补充能量'}),
+    'sneeze': (1.2, {'duck': '阿嚏！', 'mecha': '系统排气！噗——'}, {'duck': '打个喷嚏', 'mecha': '系统排气'}),
+    'boost': (2.4, {'mecha': '火箭推进，起飞！'}, {'mecha': '火箭推进'}),
+    'wave': (1.6, {}, {'duck': '挥挥手', 'mecha': '挥挥手'}),
+    'dance': (3.0, {}, {}),
+    'worry': (2.6, {}, {}),
+}
+DRINK_LINE = {'duck': '喝口水吧，补充一下水分～', 'mecha': '补充一点机油～你也喝口水吧'}
+HELLO_LINE = {'duck': '嘎！我回来啦', 'mecha': '工程机甲，报到！'}
+ALERT_LINE = {'mecha': '警报！新待办到达！'}
 
 
 def time_saying() -> str | None:
@@ -947,7 +1152,7 @@ class DeskPet:
         self.badge_n = -1
         self.touch()
         self.set_mode('wave', 1.6)
-        self.say('嘎！我回来啦' if kind == 'duck' else '卡皮巴拉来上班了～', 3)
+        self.say(HELLO_LINE.get(kind, ''), 3)
 
     def ground_y(self) -> int:
         _left, _top, _right, bottom = self.work_area()
@@ -1063,15 +1268,24 @@ class DeskPet:
             d = self.mode_kw['dir']
             target = self.mode_kw['to']
             self.face = d
-            speed = 1 if self.kind == 'capy' else 2         # 卡皮巴拉慢悠悠
+            speed = 2
             nx = self.x + d * max(1, round(speed * self.scale / 4 * self.u))
             if (d > 0 and nx >= target) or (d < 0 and nx <= target):
                 nx = target
             self.x = nx
             self._place()
-            step = (f // 2) % 2
-            pose.update(feet='stepL' if step else 'stepR', by=-1 if step else 0,
-                        tilt=d, look=d, wings='out')
+            if self.kind == 'mecha':                   # 重踏步：每一步落地身体一震，脚下扬起尘土
+                step = (f // 3) % 2
+                landing = f % 3 == 0
+                pose.update(feet='stepL' if step else 'stepR', by=1 if landing else 0, tilt=d, look=0, wings='down')
+                if landing:
+                    foot = 1 if step else -1
+                    self._spawn('dust', side=foot, dx=5 * self.scale, vy=-0.3, vx=foot * 0.5, life=0.5,
+                                y=self.pet_y0 + 37 * self.scale)
+            else:
+                step = (f // 2) % 2
+                pose.update(feet='stepL' if step else 'stepR', by=-1 if step else 0,
+                            tilt=d, look=d, wings='out')
             if nx == target:
                 self._save_x()
                 self.set_mode('idle')
@@ -1093,10 +1307,17 @@ class DeskPet:
                 self._spawn('spark', side=random.choice((-1, 1)))
         elif m == 'sleep':
             pose.update(feet='tuck', by=2, eyes='closed', sq=1 if (f // 15) % 2 else 0)
+            if self.kind == 'mecha':
+                pose['form'] = 'dig'                     # 睡觉时是挖掘机
             if f % 18 == 0:
                 self._spawn('zed', side=1, vy=-0.6, vx=0.5, life=2.2)
             if now - self.last_touch < 1:
-                self.set_mode('idle')
+                self._wake()
+        elif m == 'alert' and self.kind == 'mecha':  # 红色警报：警灯闪、双眼变红、摆出战斗姿态
+            pose.update(feet='wide', wings='guard', eyes='wide', siren=1 + (f // 2) % 2,
+                        beak='open' if (f // 3) % 2 else 'closed', by=1 if t < 0.25 else 0)
+            if f % 5 == 0:
+                self._spawn('spark', side=random.choice((-1, 1)), vy=-0.4, life=0.5)
         elif m == 'alert':
             period = 0.6
             p = (t % period) / period
@@ -1142,6 +1363,24 @@ class DeskPet:
             up = t < self.mode_dur * 0.7
             pose.update(sq=-1 if up else 1, wings='up' if up else 'down',
                         eyes='closed' if up else 'happy', beak='open' if up else 'closed')
+        elif m == 'yawn' and self.kind == 'mecha':   # 变形：蹲下 → 火花 → 挖掘机
+            if t < 0.6:
+                pose.update(feet='tuck', eyes='blink' if t < 0.3 else 'closed', sq=1)
+            else:
+                pose.update(form='dig', eyes='open', sq=0)
+                if not self.mode_kw.get('burst'):
+                    self.mode_kw['burst'] = True
+                    for _ in range(6):
+                        self._spawn('spark', side=random.choice((-1, 1)), vy=random.uniform(-1.4, -0.4), life=0.7)
+        elif m == 'unfold':                          # 挖掘机变回机甲
+            if t < 0.35:
+                pose.update(form='dig', eyes='open')
+                if not self.mode_kw.get('burst'):
+                    self.mode_kw['burst'] = True
+                    for _ in range(6):
+                        self._spawn('spark', side=random.choice((-1, 1)), vy=random.uniform(-1.4, -0.4), life=0.7)
+            else:
+                pose.update(feet='tuck', eyes='happy', sq=1)
         elif m == 'yawn':                            # 打哈欠，然后睡觉
             pose.update(eyes='closed', beak='open' if t < 1.0 else 'closed', sq=1 if t > 0.5 else 0,
                         feet='tuck' if t > 1.0 else 'stand', by=2 if t > 1.0 else 0)
@@ -1155,8 +1394,11 @@ class DeskPet:
         elif m == 'read':                            # 看图纸
             pose.update(prop='paper', eyes='down', nod=1, wings='out' if self.kind == 'duck' else 'down',
                         tilt=(0, 0, 1, 0, 0, -1)[(f // 12) % 6])
-            if (f // 20) % 4 == 3:
+            if (f // 20) % 4 == 3 and self.kind != 'mecha':
                 pose.update(eyes='open', nod=0)
+            if self.kind == 'mecha':                   # 激光来回扫过图纸
+                k = (f // 2) % 14
+                pose.update(scan=k if k < 8 else 14 - k, nod=0, tilt=0)
         elif m == 'bath':                            # 泡澡
             pose.update(prop='tub', by=2, eyes='happy' if (f // 25) % 3 else 'closed', cheeks=1,
                         tilt=(0, 1, 0, -1)[(f // 10) % 4])
@@ -1165,6 +1407,12 @@ class DeskPet:
         elif m == 'peck':                            # 小鸭啄啄 / 卡皮巴拉吃草
             down = (f // 4) % 2
             pose.update(nod=2 if down else 0, beak='open' if down else 'closed', eyes='happy' if down else 'open')
+        elif m == 'boost':                           # 火箭推进：飞起来再落下
+            lift = int(round(10 * math.sin(math.pi * min(1.0, t / self.mode_dur))))
+            pose.update(feet='dangle' if lift > 1 else 'stand', wings='up', beak='open',
+                        eyes='happy' if lift > 4 else 'open')
+            if f % 3 == 0 and lift > 1:
+                self._spawn('spark', side=random.choice((-1, 1)), vy=0.8, life=0.6)
         elif m == 'worried':                         # 着急（逾期、退回）
             pose.update(eyes='worried', beak='open', bx=(-1, 0, 1, 0)[(f // 2) % 4], wings='out')
             if f % 8 == 0:
@@ -1172,10 +1420,12 @@ class DeskPet:
 
         if phones and m in ('idle', 'sit', 'walk', 'look', 'hop', 'wave'):
             pose['prop'] = 'phones'
-        if self.kind == 'capy':
-            pose['kind'] = 'capy'
-            pose['face'] = self.face
-            pose.pop('look', None)                   # 侧面的卡皮巴拉不用左右看
+        if self.kind == 'mecha':
+            pose['kind'] = 'mecha'
+            if pose.get('feet') == 'dangle':
+                pose['jet'] = 1 + f % 2               # 悬空时脚底喷火，两帧交替闪
+            fast = m in ('walk', 'drag', 'fall', 'boost', 'alert', 'dance')
+            pose['flap'] = (f // (2 if fast else 5)) % 2   # 围巾飘动：跑动 / 飞起来时更快
         self.lift = lift
         img = self._pose_image(pose)
         self.canvas.itemconfigure(self.pet_item, image=img)
@@ -1189,6 +1439,13 @@ class DeskPet:
                 pose['eyes'] = 'blink'
         elif random.random() < 0.025:
             self.blink_until = now + 0.16
+
+    def _wake(self, line: str | None = None) -> None:
+        """从睡觉中醒来：机甲先从挖掘机变回来，其余直接挥手。"""
+        self.touch()
+        self.set_mode('unfold' if self.kind == 'mecha' else 'wave', 0.8 if self.kind == 'mecha' else 1.4)
+        if line:
+            self.say(line, 2.5)
 
     def _mode_done(self, mode: str) -> None:
         now = time.monotonic()
@@ -1210,19 +1467,18 @@ class DeskPet:
         if self.v_water.get() and now >= self.water_next:
             self.water_next = now + 3600
             self.set_mode('drink', 4.0)
-            self.say('喝口水吧，补充一下水分～', 4)
+            self.say(DRINK_LINE.get(self.kind, DRINK_LINE['duck']), 4)
             return
         if now - self.last_touch > 300 and not self.panel_open:
             self.set_mode('yawn', 1.8)
             return
-        capy = self.kind == 'capy'
-        options = [('look', 14 if not capy else 4), ('sit', 10 if not capy else 18), ('blinkonly', 16),
-                   ('quip', 12), ('dance', 5 if not capy else 2), ('wave', 4), ('stretch', 5), ('sneeze', 2),
-                   ('read', 5), ('bath', 3 if not capy else 9), ('peck', 6 if not capy else 9)]
+        weights = {k: v for k, v in PET_WEIGHTS[self.kind].items() if k != 'walk'}
+        options = list(weights.items())
+        walk_weight = PET_WEIGHTS[self.kind]['walk']
         if any((due_seconds(t) or 1) <= 0 for t in self.todos if t['due']):
             options.append(('worry', 3))
         if self.v_wander.get() and not self.panel_open and not self.dragging:
-            options.append(('walk', 30 if not capy else 22))
+            options.append(('walk', walk_weight))
         choice = random.choices([o[0] for o in options], [o[1] for o in options])[0]
         if choice == 'walk':
             self._start_walk()
@@ -1232,19 +1488,8 @@ class DeskPet:
             self.set_mode('sit', random.uniform(5, 10))
         elif choice == 'quip' and not self.panel_open:
             self.say(pick_saying(self.kind, self.todos), 4)
-        elif choice in ('dance', 'wave', 'stretch', 'sneeze', 'read', 'bath', 'peck', 'worry'):
+        elif choice in PET_ACTIONS:
             self.do(choice, by_user=False)
-
-    ACTIONS = {   # 动作：(时长, 小鸭说的话, 卡皮巴拉说的话)
-        'dance': (3.0, None, None),
-        'wave': (1.6, None, None),
-        'stretch': (2.2, '伸——个——懒腰～', '伸个懒腰，舒服～'),
-        'sneeze': (1.2, '阿嚏！', '阿……嚏！'),
-        'read': (6.0, '看看图纸……这根线对吗？', '慢慢看图纸，不着急'),
-        'bath': (8.0, '泡个澡，嘎～', '泡温泉是卡皮巴拉的本职工作'),
-        'peck': (2.4, '啄啄啄', '嚼嚼嚼，草真香'),
-        'worry': (2.6, None, None),
-    }
 
     def do(self, action: str, by_user: bool = True) -> None:
         """做一个动作（菜单「更多动作」和随机待机都走这里）。"""
@@ -1256,9 +1501,9 @@ class DeskPet:
             if late:
                 self.say(f"{_title(late[0]['label'], 12)} 已经逾期了……", 4)
             return
-        dur, duck_line, capy_line = self.ACTIONS.get(action, (2.0, None, None))
-        self.set_mode('dance' if action == 'dance' else action, dur)
-        line = capy_line if self.kind == 'capy' else duck_line
+        dur, lines, _labels = PET_ACTIONS.get(action, (2.0, {}, {}))
+        self.set_mode(action, dur)
+        line = lines.get(self.kind)
         if line and not self.panel_open:
             self.say(line, min(dur, 3.5))
 
@@ -1336,10 +1581,11 @@ class DeskPet:
             self.say(self.say_queue.pop(0), 4)
 
     # ---- 特效粒子 ----
-    def _spawn(self, name, side=1, dx=None, vx=None, vy=-1.2, life=1.3) -> None:
+    def _spawn(self, name, side=1, dx=None, vx=None, vy=-1.2, life=1.3, y=None) -> None:
         hx = self.W // 2
         x = hx + side * (dx if dx is not None else random.randint(self.S(18), self.S(42)))
-        y = self.head_top() - self.lift * self.scale + random.randint(self.S(4), self.S(24))
+        if y is None:
+            y = self.head_top() - self.lift * self.scale + random.randint(self.S(4), self.S(24))
         item = self.canvas.create_image(x, y, image=self.fx_img[name], tags=('fx',))
         self.effects.append({'item': item, 'vx': (vx if vx is not None else side * 0.4) * self.scale,
                              'vy': vy * self.scale, 'end': time.monotonic() + life})
@@ -1587,6 +1833,8 @@ class DeskPet:
         self.canvas.delete('say')
         self.say_until = 0.0
         self.set_mode('alert', 2.4)
+        if self.kind in ALERT_LINE:
+            self.say(ALERT_LINE[self.kind], 2.3)
         first = news[0]
         if len(news) == 1:
             title, body = first['title'], first['body']
@@ -1648,8 +1896,7 @@ class DeskPet:
         self.click_job = None
         self.touch()
         if self.mode == 'sleep':
-            self.set_mode('wave', 1.4)
-            self.say('嗯…醒啦！', 2.5)
+            self._wake('变形！机甲模式启动' if self.kind == 'mecha' else '嗯…醒啦！')
             return
         if self.mode in ('idle', 'sit', 'look', 'walk', 'wave'):
             if self.mode == 'walk':
@@ -1669,6 +1916,9 @@ class DeskPet:
         self.hover_at = (event.x, event.y)
         if self.pet_dist > self.S(260) and self.mode not in ('drag', 'fall', 'alert', 'happy'):
             self.pet_dist, self.pet_t0 = 0.0, now
+            if self.mode == 'sleep' and self.kind == 'mecha':
+                self._wake('收到摸摸，机甲模式启动！')
+                return
             woke = self.mode == 'sleep'
             self.touch()
             self.set_mode('happy', 1.8)
@@ -1684,15 +1934,12 @@ class DeskPet:
         m.add_command(label='跳支舞', command=self.dance)
         m.add_command(label='说句话', command=self.quip)
         more = tk.Menu(m, tearoff=0)
-        capy = self.kind == 'capy'
-        for label, action in (('伸个懒腰', 'stretch'), ('看看图纸', 'read'),
-                              ('泡个温泉' if capy else '泡个澡', 'bath'),
-                              ('吃口草' if capy else '啄啄', 'peck'), ('打个喷嚏', 'sneeze'),
-                              ('挥挥手', 'wave')):
-            more.add_command(label=label, command=lambda a=action: self.do(a))
+        for action, (_dur, _lines, labels) in PET_ACTIONS.items():
+            if self.kind in labels:
+                more.add_command(label=labels[self.kind], command=lambda a=action: self.do(a))
         m.add_cascade(label='更多动作', menu=more)
         if self.mode == 'sleep':
-            m.add_command(label='叫醒它', command=lambda: (self.touch(), self.set_mode('wave', 1.4)))
+            m.add_command(label='叫醒它', command=lambda: self._wake())
         else:
             m.add_command(label='睡一会儿', command=self.nap)
         m.add_checkbutton(label='到处溜达', variable=self.v_wander, command=self._toggle_wander)
@@ -1805,9 +2052,29 @@ def write_png(path: str, width: int, height: int, rgba_rows) -> None:
                  + chunk(b'IDAT', zlib.compress(raw, 9)) + chunk(b'IEND', b''))
 
 
+PET_WEIGHTS = {   # 每个角色的「性格」：待机时各种动作出现的比例（walk 只在「到处溜达」打开时才参与）
+    'duck': dict(look=14, sit=10, blinkonly=16, quip=12, dance=5, wave=4, stretch=5, sneeze=2, read=5, bath=3, peck=6, walk=30),
+    'mecha': dict(look=10, sit=6, blinkonly=14, quip=12, dance=6, wave=4, stretch=4, sneeze=2, read=7, bath=3, peck=5,
+                  boost=5, walk=26),
+}
+
+
+def export_lines(path: str) -> None:
+    """把台词、动作表、性格权重导出成 pet_lines.js，给 Mac 版和预览页用（改了这里的台词后重新导出一次）。"""
+    data = {'pets': PETS, 'quips': QUIPS, 'pet_quips': PET_QUIPS, 'actions': PET_ACTIONS,
+            'drink': DRINK_LINE, 'hello': HELLO_LINE, 'weights': PET_WEIGHTS}
+    with open(path, 'w', encoding='utf-8') as fh:
+        fh.write('/* 自动生成，不要手改：python desktop/desk_pet.py --lines desktop/pet_lines.js */\n')
+        fh.write('window.PetLines = ' + json.dumps(data, ensure_ascii=False, indent=1) + ';\n')
+
+
 def export_sheet(path: str, scale: int = 5) -> None:
-    grids = ([render(p) for _, p in SHEET_POSES] + [render({**p, 'kind': 'capy'}) for _, p in SHEET_POSES]
-             + [render({'kind': 'capy', 'face': -1, 'feet': 'stepR', 'wings': 'out'})] + [fx_grid(n) for n in FX])
+    grids = ([render(p) for _, p in SHEET_POSES] + [render({**p, 'kind': 'mecha'}) for _, p in SHEET_POSES]
+             + [render({'kind': 'mecha', 'feet': 'dangle', 'jet': 2, 'wings': 'up', 'eyes': 'happy'}),
+                render({'kind': 'mecha', 'feet': 'wide', 'wings': 'guard', 'eyes': 'wide', 'siren': 1, 'beak': 'open'}),
+                render({'kind': 'mecha', 'prop': 'paper', 'eyes': 'down', 'scan': 5}),
+                render({'kind': 'mecha', 'form': 'dig', 'eyes': 'closed'})]
+             + [fx_grid(n) for n in FX])
     cell = GW * scale + 10
     cols = 6
     rows_n = (len(grids) + cols - 1) // cols
@@ -1862,7 +2129,10 @@ if __name__ == '__main__':
         sys.stdout.reconfigure(errors='replace')
     except (AttributeError, ValueError):
         pass
-    if len(sys.argv) > 2 and sys.argv[1] == '--sheet':
+    if len(sys.argv) > 2 and sys.argv[1] == '--lines':
+        export_lines(sys.argv[2])
+        print('已导出', sys.argv[2])
+    elif len(sys.argv) > 2 and sys.argv[1] == '--sheet':
         export_sheet(sys.argv[2])
         print('已导出', sys.argv[2])
     elif len(sys.argv) > 1 and sys.argv[1] == '--demo':

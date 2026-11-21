@@ -73,6 +73,7 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;user-selec
   </form>
 </div>
 <script src="pet_sprites.js"></script>
+<script src="pet_lines.js"></script>
 <script>
 (() => {
 const {GW, GH, render, fxGrid, PETS, HEAD_TOP, badgeAt} = window.PetSprites;
@@ -121,7 +122,7 @@ function fxEl(name){
 const KIND = {task:'任务', set:'图纸包', drawing:'图纸'};
 const ICON = {task:['#eaf1ff','#1c55cb','任'], set:['#fff3df','#8c4e12','包'], drawing:['#e6f6f0','#146650','图']};
 let todos = [], fresh = [], haveData = false;
-let QUIPS = ['安全第一，帽子戴好～'], PET_QUIPS = {duck:['嘎！'], capy:['慢慢来，比较快']};
+let QUIPS = (window.PetLines || {}).quips || ['安全第一，帽子戴好～'], PET_QUIPS = (window.PetLines || {}).pet_quips || {duck:['嘎！']};
 function dueSeconds(t){
   const s = String(t.due || '').replace('T', ' ');
   if (!s) return null;
@@ -167,12 +168,9 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 const st = { mode:'wave', t0:now(), dur:2, kw:{}, frame:0, blinkUntil:0, look:0, nextAct:now()+6, lastTouch:now(), face:1,
   x:0, y:0, vy:0, lift:0, wander:true, focusEnd:null, waterOn:false, waterNext:now()+3600, sayUntil:0, panelOpen:false, grid:null, box:null };
 const SLEEP_AFTER = 300, FOCUS_MIN = 25;
-const ACTIONS = {   // 动作：[时长, 小鸭的话, 卡皮巴拉的话]
-  dance:[3.6, null, null], wave:[1.6, null, null],
-  stretch:[2.2, '伸——个——懒腰～', '伸个懒腰，舒服～'], sneeze:[1.2, '阿嚏！', '阿……嚏！'],
-  read:[6, '看看图纸……这根线对吗？', '慢慢看图纸，不着急'], bath:[8, '泡个澡，嘎～', '泡温泉是卡皮巴拉的本职工作'],
-  peck:[2.4, '啄啄啄', '嚼嚼嚼，草真香'],
-};
+const LINES = window.PetLines || {};                 // 台词、动作表、性格：desk_pet.py 导出的 pet_lines.js
+let ACTIONS = LINES.actions || {};                     // 动作 -> [时长, {角色: 台词}, {角色: 菜单名}]
+let WEIGHTS = LINES.weights || {};
 let sayQueue = [];
 function setMode(m, dur = null, kw = {}){ Object.assign(st, {mode:m, t0:now(), dur, kw}); }
 const touch = () => { st.lastTouch = now(); };
@@ -193,10 +191,17 @@ function tick(){
   else if (m === 'sit'){ Object.assign(p, {feet:'tuck', by:2, sq:(f/14|0)%2 ? 1 : 0, look:st.look}); blink(p, n); }
   else if (m === 'walk'){
     const d = st.kw.dir, target = st.kw.to; st.face = d;
-    let nx = st.x + d*Math.max(1, Math.round((kind === 'capy' ? 1 : 2) * S / 4));
+    let nx = st.x + d*Math.max(1, Math.round(2 * S / 4));
     if ((d > 0 && nx >= target) || (d < 0 && nx <= target)) nx = target;
-    st.x = nx; const step = (f/2|0) % 2;
-    Object.assign(p, {feet: step ? 'stepL' : 'stepR', by: step ? -1 : 0, tilt:d, look:d, wings:'out'});
+    st.x = nx;
+    if (kind === 'mecha'){                                   // 重踏步：落地一震，脚下扬尘
+      const step = (f/3|0) % 2, landing = f % 3 === 0;
+      Object.assign(p, {feet: step ? 'stepL' : 'stepR', by: landing ? 1 : 0, tilt:d, look:d, wings:'down'});
+      if (landing){ const foot = step ? 1 : -1; spawn('dust', foot, {dx:20, vy:-.3, vx:foot*.5, life:.5, y: st.y + 37*S}); }
+    } else {
+      const step = (f/2|0) % 2;
+      Object.assign(p, {feet: step ? 'stepL' : 'stepR', by: step ? -1 : 0, tilt:d, look:d, wings:'out'});
+    }
     if (nx === target){ save(); setMode('idle'); st.nextAct = n + rand(4, 9); }
   } else if (m === 'dance'){
     const b = (f/3|0) % 4;
@@ -208,8 +213,12 @@ function tick(){
     lift = b ? 2 : 0; if (f % 4 === 0) spawn('spark', pick([-1,1]));
   } else if (m === 'sleep'){
     Object.assign(p, {feet:'tuck', by:2, eyes:'closed', sq:(f/15|0)%2 ? 1 : 0});
+    if (kind === 'mecha') p.form = 'dig';                    // 睡觉时是挖掘机
     if (f % 18 === 0) spawn('zed', 1, {vy:-.6, vx:.5, life:2.2});
-    if (n - st.lastTouch < 1) setMode('idle');
+    if (n - st.lastTouch < 1) wake();
+  } else if (m === 'alert' && kind === 'mecha'){        // 红色警报：警灯闪、眼睛变红、战斗姿态
+    Object.assign(p, {feet:'wide', wings:'guard', eyes:'wide', siren: 1 + (f/2|0) % 2, beak: (f/3|0) % 2 ? 'open' : 'closed', by: t < .25 ? 1 : 0});
+    if (f % 5 === 0) spawn('spark', pick([-1,1]), {vy:-.4, life:.5});
   } else if (m === 'alert'){
     const q = (t % .6) / .6, air = q > .12 && q < .88;
     lift = air ? Math.round(8*4*q*(1-q)) : 0;
@@ -236,6 +245,12 @@ function tick(){
   else if (m === 'stretch'){
     const up = t < st.dur*.7;
     Object.assign(p, {sq: up ? -1 : 1, wings: up ? 'up' : 'down', eyes: up ? 'closed' : 'happy', beak: up ? 'open' : 'closed'});
+  } else if (m === 'yawn' && kind === 'mecha'){         // 变形：蹲下 → 火花 → 挖掘机
+    if (t < .6) Object.assign(p, {feet:'tuck', eyes: t < .3 ? 'blink' : 'closed', sq:1});
+    else { Object.assign(p, {form:'dig', eyes:'open', sq:0}); burst(); }
+  } else if (m === 'unfold'){                              // 挖掘机变回机甲
+    if (t < .35){ Object.assign(p, {form:'dig', eyes:'open'}); burst(); }
+    else Object.assign(p, {feet:'tuck', eyes:'happy', sq:1});
   } else if (m === 'yawn'){
     Object.assign(p, {eyes:'closed', beak: t < 1 ? 'open' : 'closed', sq: t > .5 ? 1 : 0, feet: t > 1 ? 'tuck' : 'stand', by: t > 1 ? 2 : 0});
   } else if (m === 'sneeze'){
@@ -244,18 +259,27 @@ function tick(){
       if (f % 3 === 0) spawn('drop', st.face, {dx:16, vy:.4, vx:st.face*1.2, life:.6}); }
   } else if (m === 'read'){
     Object.assign(p, {prop:'paper', eyes:'down', nod:1, wings: kind === 'duck' ? 'out' : 'down', tilt:[0,0,1,0,0,-1][(f/12|0) % 6]});
-    if ((f/20|0) % 4 === 3) Object.assign(p, {eyes:'open', nod:0});
+    if ((f/20|0) % 4 === 3 && kind !== 'mecha') Object.assign(p, {eyes:'open', nod:0});
+    if (kind === 'mecha'){ const k = (f/2|0) % 14; Object.assign(p, {scan: k < 8 ? k : 14 - k, nod:0, tilt:0}); }   // 激光来回扫
   } else if (m === 'bath'){
     Object.assign(p, {prop:'tub', by:2, eyes: (f/25|0) % 3 ? 'happy' : 'closed', cheeks:1, tilt:[0,1,0,-1][(f/10|0) % 4]});
     if (f % 9 === 0) spawn('steam', pick([-1,1]), {vy:-.6, vx:.05, life:1.4});
   } else if (m === 'peck'){
     const down = (f/4|0) % 2; Object.assign(p, {nod: down ? 2 : 0, beak: down ? 'open' : 'closed', eyes: down ? 'happy' : 'open'});
+  } else if (m === 'boost'){                                     // 火箭推进：飞起来再落下
+    lift = Math.round(10*Math.sin(Math.PI*Math.min(1, t/st.dur)));
+    Object.assign(p, {feet: lift > 1 ? 'dangle' : 'stand', wings:'up', beak:'open', eyes: lift > 4 ? 'happy' : 'open'});
+    if (f % 3 === 0 && lift > 1) spawn('spark', pick([-1,1]), {vy:.8, life:.6});
   } else if (m === 'worried'){
     Object.assign(p, {eyes:'worried', beak:'open', bx:[-1,0,1,0][(f/2|0) % 4], wings:'out'});
     if (f % 8 === 0) spawn('drop', pick([-1,1]), {vy:.3, life:.9});
   }
   if (phones && ['idle','sit','walk','look','hop','wave'].includes(m)) p.prop = 'phones';
-  if (kind === 'capy'){ p.kind = 'capy'; p.face = st.face; delete p.look; }
+  if (kind === 'mecha'){
+    p.kind = 'mecha'; if (p.feet === 'dangle') p.jet = 1 + f % 2;                      // 悬空时脚底喷火
+    const fast = ['walk','drag','fall','boost','alert','dance'].includes(m);
+    p.flap = Math.floor(f / (fast ? 2 : 5)) % 2;                                       // 围巾飘动
+  }
   st.lift = lift;
   const img = poseImage(p); st.grid = img.g; st.box = img.box;
   dctx.clearRect(0, 0, duck.width, duck.height); dctx.drawImage(img.c, 0, 0);
@@ -275,13 +299,12 @@ function modeDone(m){
 function decide(n){
   st.nextAct = n + rand(5, 12);
   if (st.focusEnd) return;
-  if (st.waterOn && n >= st.waterNext){ st.waterNext = n + 3600; setMode('drink', 4); say('喝口水吧，补充一下水分～', 4); return; }
+  if (st.waterOn && n >= st.waterNext){ st.waterNext = n + 3600; setMode('drink', 4); say((LINES.drink || {})[kind] || '喝口水吧，补充一下水分～', 4); return; }
   if (n - st.lastTouch > SLEEP_AFTER && !st.panelOpen){ setMode('yawn', 1.8); return; }
-  const capy = kind === 'capy';
-  const opts = [['look', capy ? 4 : 14], ['sit', capy ? 18 : 10], ['blinkonly',16], ['quip',12], ['dance', capy ? 2 : 5],
-    ['wave',4], ['stretch',5], ['sneeze',2], ['read',5], ['bath', capy ? 9 : 3], ['peck', capy ? 9 : 6]];
+  const w = WEIGHTS[kind] || WEIGHTS.duck || {quip:1};
+  const opts = Object.entries(w).filter(([k]) => k !== 'walk');
   if (todos.some(isLate)) opts.push(['worry', 3]);
-  if (st.wander && !st.panelOpen && !drag) opts.push(['walk', capy ? 22 : 30]);
+  if (st.wander && !st.panelOpen && !drag) opts.push(['walk', w.walk || 25]);
   const total = opts.reduce((a, o) => a + o[1], 0); let r = Math.random()*total, choice = opts[0][0];
   for (const [k, w] of opts){ if ((r -= w) < 0){ choice = k; break; } }
   if (choice === 'walk') startWalk();
@@ -297,9 +320,9 @@ function doAction(action, byUser = true){
     if (late.length) say(`${title(late[0].label)} 已经逾期了……`, 4);
     return;
   }
-  const [dur, duckLine, capyLine] = ACTIONS[action] || [2, null, null];
+  const [dur, lines] = ACTIONS[action] || [2, {}];
   setMode(action, dur);
-  const line = kind === 'capy' ? capyLine : duckLine;
+  const line = (lines || {})[kind];
   if (line && !st.panelOpen) say(line, Math.min(dur, 3.5));
 }
 function startWalk(){
@@ -341,7 +364,7 @@ function spawn(name, side = 1, o = {}){
   stage.appendChild(el);
   const w = el.offsetWidth, h = el.offsetHeight, k = S / 4;
   const x = st.x + W/2 + side*(o.dx !== undefined ? o.dx*k : rand(18, 42)*k) - w/2;
-  const y = headTop() + rand(4, 24)*k - h/2;
+  const y = o.y !== undefined ? o.y - h/2 : headTop() + rand(4, 24)*k - h/2;
   el.style.left = x + 'px'; el.style.top = y + 'px';
   effects.push({el, x, y, vx:(o.vx !== undefined ? o.vx : side*.4)*S, vy:(o.vy !== undefined ? o.vy : -1.2)*S, end: now() + (o.life || 1.3)});
 }
@@ -407,7 +430,14 @@ panel.addEventListener('click', e => {
 function dance(){ doAction('dance'); sayEl.hidden = true; }
 function quip(){ touch(); setMode('wave', 1.4); say(pickSaying(), 4); }
 function nap(){ closePanel(); setMode('yawn', 1.8); st.lastTouch = now() - 2; }
-function wake(){ touch(); setMode('wave', 1.4); }
+function wake(line){                                       // 醒来：机甲先从挖掘机变回来
+  touch(); setMode(kind === 'mecha' ? 'unfold' : 'wave', kind === 'mecha' ? .8 : 1.4);
+  if (line) say(line, 2.5);
+}
+function burst(){                                          // 变形时迸一圈火花（每次变形只一次）
+  if (st.kw.burst) return; st.kw.burst = true;
+  for (let i = 0; i < 6; i++) spawn('spark', pick([-1,1]), {vy: rand(-1.4, -.4), life:.7});
+}
 function startFocus(){
   touch(); closePanel(); st.focusEnd = Date.now()/1000 + FOCUS_MIN*60;
   if (st.mode === 'walk') save();
@@ -427,7 +457,7 @@ function toggleWater(){
 function setKind(k){
   if (!PETS[k] || k === kind) return;
   kind = k; save(); touch(); setMode('wave', 1.6);
-  say(k === 'duck' ? '嘎！我回来啦' : '卡皮巴拉来上班了～', 3);
+  say((LINES.hello || {})[k] || '我来啦', 3);
 }
 function setSize(z){
   if (!SIZES[z] || z === size) return;
@@ -458,7 +488,6 @@ duck.addEventListener('pointermove', e => {
       drag = true; touch(); sayEl.hidden = true; st.sayUntil = 0; closePanel(); setMode('drag'); duck.classList.add('grab'); reportHits();
     }
     if (drag){
-      if (kind === 'capy' && Math.abs(dx) > 2) st.face = dx > 0 ? 1 : -1;
       st.x = Math.max(-W/2, Math.min(innerWidth - W/2, press.ox + dx));
       st.y = Math.max(-H/3, Math.min(groundY(), press.oy + dy));
       duck.style.left = st.x + 'px'; duck.style.top = st.y + 'px';
@@ -470,6 +499,7 @@ duck.addEventListener('pointermove', e => {
   if (!rub.at || n - rub.t0 > 1.4){ rub = {d:0, t0:n, at:[e.clientX, e.clientY]}; return; }
   rub.d += Math.abs(e.clientX - rub.at[0]) + Math.abs(e.clientY - rub.at[1]); rub.at = [e.clientX, e.clientY];
   if (rub.d > 260 && !['drag','fall','alert','happy'].includes(st.mode)){
+    if (st.mode === 'sleep' && kind === 'mecha'){ rub = {d:0, t0:n, at:null}; wake('收到摸摸，机甲模式启动！'); return; }
     const woke = st.mode === 'sleep'; rub = {d:0, t0:n, at:null}; touch(); setMode('happy', 1.8);
     if (woke) say('被摸醒了～嘿嘿', 2.5);
   }
@@ -493,7 +523,7 @@ duck.addEventListener('pointerup', () => {
 duck.addEventListener('pointercancel', endPress);
 function singleClick(){
   clickTimer = 0; touch();
-  if (st.mode === 'sleep' || st.mode === 'yawn'){ setMode('wave', 1.4); say('嗯…醒啦！', 2.5); return; }
+  if (st.mode === 'sleep' || st.mode === 'yawn'){ wake(kind === 'mecha' ? '变形！机甲模式启动' : '嗯…醒啦！'); return; }
   if (['idle','sit','look','walk','wave'].includes(st.mode)){ if (st.mode === 'walk') save(); setMode('hop', .35); }
   togglePanel();
 }
@@ -530,15 +560,12 @@ function openSub(btn, items){
 function showMenu(x, y){
   touch();
   const left = st.focusEnd ? Math.max(1, Math.ceil((st.focusEnd - Date.now()/1000) / 60)) : 0;
-  const capy = kind === 'capy';
   fill(menu, [
     {label:`我的待办（${todos.length}）`, run:togglePanel}, {label:'打开工程协同台', run:() => api.open('', 0)}, '-',
     {label:'跳支舞', run:dance}, {label:'说句话', run:quip},
-    {label:'更多动作', sub:() => [
-      {label:'伸个懒腰', run:() => doAction('stretch')}, {label:'看看图纸', run:() => doAction('read')},
-      {label: capy ? '泡个温泉' : '泡个澡', run:() => doAction('bath')}, {label: capy ? '吃口草' : '啄啄', run:() => doAction('peck')},
-      {label:'打个喷嚏', run:() => doAction('sneeze')}, {label:'挥挥手', run:() => doAction('wave')}]},
-    st.mode === 'sleep' ? {label:'叫醒它', run:wake} : {label:'睡一会儿', run:nap},
+    {label:'更多动作', sub:() => Object.entries(ACTIONS).filter(([, a]) => (a[2] || {})[kind])
+      .map(([name, a]) => ({label:a[2][kind], run:() => doAction(name)}))},
+    st.mode === 'sleep' ? {label:'叫醒它', run:() => wake()} : {label:'睡一会儿', run:nap},
     {label:'到处溜达', on:st.wander, run:() => setWander(!st.wander)}, '-',
     st.focusEnd ? {label:`结束专注（还剩 ${left} 分钟）`, run:stopFocus} : {label:`专注 ${FOCUS_MIN} 分钟`, run:startFocus},
     {label:'每小时提醒喝水', on:st.waterOn, run:toggleWater}, '-',
@@ -611,6 +638,7 @@ window.duckFeed = (payload) => {
     fresh = [...news.map(e => e.key), ...fresh.filter(k => !news.some(e => e.key === k))];
     touch(); sayEl.hidden = true; st.sayUntil = 0; st.panelOpen = false; panel.hidden = true; hideMenu();
     setMode('alert', 2.4);
+    if (kind === 'mecha') say('警报！新待办到达！', 2.3);
   } else if (bad.length){ touch(); setMode('worried', 2.6); }
   else if (good.length){ touch(); setMode('cheer', 2.6); }
   events.forEach(e => { if (e.level !== 'new' || e.kind === 'returned') announce(e.say); });
@@ -628,6 +656,8 @@ function start(cfg){
   cfg = cfg || {};
   if (Array.isArray(cfg.quips)) QUIPS = cfg.quips;
   if (cfg.pet_quips) PET_QUIPS = cfg.pet_quips;
+  if (cfg.pet_actions) ACTIONS = cfg.pet_actions;
+  if (cfg.pet_weights) WEIGHTS = cfg.pet_weights;
   kind = PETS[cfg.pet_kind] ? cfg.pet_kind : 'duck';
   size = SIZES[cfg.pet_size] ? cfg.pet_size : 'l';
   measure();

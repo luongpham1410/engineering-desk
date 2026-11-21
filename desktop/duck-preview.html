@@ -71,7 +71,7 @@ aside h3{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(
 <div class="wrap">
   <header>
     <h1>Desk <span>Pets</span></h1>
-    <p>Preview of the Engineering Desk (工程协同台) desk pets: the hard-hat duck and the yuzu capybara. This is the real Mac pet page running in a pretend desktop. Click, double-click, drag, rub, or right-click the pet; use the buttons to simulate activity on the platform.</p>
+    <p>Preview of the Engineering Desk (工程协同台) desk pets: the hard-hat duck and the engineering mecha. This is the real Mac pet page running in a pretend desktop. Click, double-click, drag, rub, or right-click the pet; use the buttons to simulate activity on the platform.</p>
   </header>
   <div class="layout">
     <div class="stage" id="stage">
@@ -91,7 +91,7 @@ aside h3{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(
       <div>
         <h3>Pet</h3>
         <div class="seg" role="group" aria-label="Character">
-          <button id="k-duck" aria-pressed="true">Duck</button><button id="k-capy" aria-pressed="false">Capybara</button>
+          <button id="k-duck" aria-pressed="true">Duck</button><button id="k-mecha" aria-pressed="false">Mecha</button>
         </div>
       </div>
       <div>
@@ -118,6 +118,7 @@ aside h3{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(
           <button class="btn" data-act="read">Read plans</button><button class="btn" data-act="bath">Hot bath</button>
           <button class="btn" data-act="peck">Snack</button><button class="btn" data-act="sneeze">Sneeze</button>
           <button class="btn" data-act="quip">Say something</button><button class="btn" data-act="nap">Nap</button>
+          <button class="btn" data-act="boost">Rocket boost</button><button class="btn" data-act="wave">Wave</button>
         </div>
       </div>
       <div>
@@ -178,7 +179,7 @@ document.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click',
 }));
 function pressed(group, btn){ group.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === btn))); }
 document.getElementById('k-duck').onclick = e => { P()?.setKind('duck'); pressed(e.target.parentNode, e.target); };
-document.getElementById('k-capy').onclick = e => { P()?.setKind('capy'); pressed(e.target.parentNode, e.target); };
+document.getElementById('k-mecha').onclick = e => { P()?.setKind('mecha'); pressed(e.target.parentNode, e.target); };
 document.querySelectorAll('[data-size]').forEach(b => b.onclick = () => { P()?.setSize(b.dataset.size); pressed(b.parentNode, b); });
 const stage = document.getElementById('stage');
 document.getElementById('w-light').onclick = e => { stage.classList.remove('dark'); pressed(e.target.parentNode, e.target); };

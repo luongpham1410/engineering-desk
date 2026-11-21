@@ -33,7 +33,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from desk_pet import PET_QUIPS, QUIPS, ActivityTracker  # noqa: E402  (只用数据口径和台词，不用 Tk)
+from desk_pet import PET_ACTIONS, PET_QUIPS, PET_WEIGHTS, QUIPS, ActivityTracker  # noqa: E402  (只用数据口径和台词，不用 Tk)
 
 CONF_DIR = Path.home() / 'Library' / 'Application Support' / 'EngineeringDesk'
 CONF_FILE = CONF_DIR / 'mac-duck.json'
@@ -195,7 +195,8 @@ class Api:
         self._host.page_ready.set()
         cfg = self._host.cfg
         data = {k: cfg.get(k) for k in ('pet_x', 'pet_wander', 'pet_water', 'pet_kind', 'pet_size')}
-        data.update(quips=QUIPS, pet_quips=PET_QUIPS)     # 台词只在 desk_pet.py 里维护一份
+        data.update(quips=QUIPS, pet_quips=PET_QUIPS,     # 台词、动作、性格只在 desk_pet.py 里维护一份
+                    pet_actions=PET_ACTIONS, pet_weights=PET_WEIGHTS)
         return data
 
     def hit(self, rects=None):
