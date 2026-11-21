@@ -237,7 +237,10 @@ class Api:
         self._host.focus_window(False)
 
     def quit(self):
-        self._host.quit()
+        # 不能在页面的调用里同步关窗：pywebview 会一直等窗口关完，而那一刻主循环已经停了 → 进程卡死、
+        # 全屏透明窗口还停在「接收点击」状态，整个屏幕点不动（2026-11-22 复现）。所以先返回，再在后台退出。
+        threading.Thread(target=self._host.quit, name='duck-quit', daemon=True).start()
+        return True
 
 
 # ---------------------------------------------------------------- 小鸭外壳
@@ -270,6 +273,7 @@ class MacDuck:
         webview.start(self._started, private_mode=True)
         drop_lock()
         log('桌宠退出')
+        os._exit(0)          # 主循环结束就立刻退出，不等任何后台线程（否则可能卡住、窗口不消失）
 
     @staticmethod
     def _patch_first_click(cocoa) -> None:
@@ -444,10 +448,25 @@ class MacDuck:
         webbrowser.open(url)
 
     def quit(self) -> None:
+        """退出：先让窗口不再拦截点击并立刻藏起来，再关窗；3 秒内没退干净就强制结束。"""
+        if self.quitting:
+            return
         self.quitting = True
         drop_lock()
+        log('收到退出')
+        threading.Timer(3.0, lambda: os._exit(0)).start()   # 兜底：无论如何 3 秒内结束
+
+        def hide_and_exit():                              # 在主线程里：先放开点击、藏起窗口，然后直接结束进程
+            try:
+                win = self.window.native
+                win.setIgnoresMouseEvents_(True)
+                win.orderOut_(None)
+            except Exception:  # noqa: BLE001
+                pass
+            log('桌宠退出')
+            os._exit(0)
         try:
-            self.window.destroy()
+            self._main(hide_and_exit)
         except Exception:  # noqa: BLE001
             os._exit(0)
 
