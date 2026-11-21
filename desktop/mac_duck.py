@@ -75,13 +75,29 @@ def save_cfg(cfg: dict) -> None:
 
 
 def already_running() -> bool:
-    """只留一只小鸭：pid 文件里的进程还活着就不再开第二只。"""
+    """只留一只桌宠：pid 文件里记的进程还活着、并且确实是桌宠，才不再开第二只。
+
+    只看「进程还活着」不够：电脑重启后，旧 pid 常被分给别的程序（实测是 Chrome 的子进程），
+    那样桌宠会以为自己已经在运行、悄悄退出，再也不出来。"""
     try:
         pid = int(LOCK_FILE.read_text().strip())
-        os.kill(pid, 0)
-        return pid != os.getpid()
     except (OSError, ValueError):
         return False
+    if pid == os.getpid():
+        return False
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False                      # 进程早没了
+    try:
+        command = subprocess.run(['ps', '-o', 'command=', '-p', str(pid)], capture_output=True,
+                                 text=True, timeout=3).stdout
+    except Exception:  # noqa: BLE001 - 查不到就当它是桌宠，宁可少开一只
+        return True
+    if 'mac_duck.py' in command:
+        return True
+    log(f'pid 文件过期（{pid} 现在是别的程序），忽略它')
+    return False
 
 
 def take_lock() -> None:
@@ -446,7 +462,8 @@ def main() -> None:
     except ImportError:
         sys.exit('缺少 pywebview：请运行  python3 -m pip install --user pywebview')
     if already_running():
-        print('小鸭已经在桌面上了。')
+        log('桌宠已经在运行，这次不再开第二只')
+        print('桌宠已经在桌面上了。')
         return
     take_lock()
     cfg = load_cfg()
