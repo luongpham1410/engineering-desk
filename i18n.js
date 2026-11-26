@@ -208,6 +208,10 @@
       else record.addedNodes.forEach(walk);
     }
   }).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS.concat('value') });
+  // 手机宽度下顶栏放不下语言按钮：收起它，设置里仍然可以切换。
+  const style = document.createElement('style');
+  style.textContent = '@media (max-width:560px){.workspace-tools [data-lang-switch]{display:none}}';
+  (document.head || document.documentElement).appendChild(style);
   refresh();
   document.addEventListener('DOMContentLoaded', refresh);
   document.addEventListener('click', event => {
