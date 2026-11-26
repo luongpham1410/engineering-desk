@@ -19,7 +19,7 @@ env:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     defaults:
       run:
         shell: pwsh
@@ -60,9 +60,12 @@ jobs:
           Get-ChildItem $root | Select-Object Name
 
       - name: Start the host with one click and check the sign-in page
+        timeout-minutes: 8
         run: |
           $exe = Join-Path $env:ROOT 'Engineering Desk.exe'
-          $run = Start-Process $exe -ArgumentList '--host-only' -Wait -PassThru
+          # Wait for the launcher itself only: the host it starts keeps running afterwards.
+          $run = [System.Diagnostics.Process]::Start($exe, '--host-only')
+          if (-not $run.WaitForExit(300000)) { $run.Kill(); throw 'The launcher did not return within 5 minutes.' }
           if ($run.ExitCode -ne 0) {
             Get-Content (Join-Path $env:ROOT 'logs\launcher-error.txt') -ErrorAction SilentlyContinue
             Get-Content (Join-Path $env:ROOT 'logs\host-start.log') -Tail 30 -ErrorAction SilentlyContinue
@@ -82,11 +85,20 @@ jobs:
           "Host answers on $base; demo mode: $($session.demo); password-free trial: $($session.passwordless)"
 
       - name: Render the sign-in page in Edge and look for the English button
+        timeout-minutes: 5
         run: |
           $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
           if (-not (Test-Path $edge)) { $edge = "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe" }
           $edgeData = Join-Path $env:RUNNER_TEMP 'edge-profile'
-          $dom = & $edge --headless=new --disable-gpu --no-first-run --user-data-dir=$edgeData --virtual-time-budget=15000 --dump-dom "$env:BASE/" 2>$null | Out-String
+          $info = New-Object System.Diagnostics.ProcessStartInfo $edge
+          $info.Arguments = "--headless=new --disable-gpu --no-first-run --user-data-dir=`"$edgeData`" --virtual-time-budget=15000 --dump-dom $env:BASE/"
+          $info.UseShellExecute = $false
+          $info.RedirectStandardOutput = $true
+          $info.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+          $browser = [System.Diagnostics.Process]::Start($info)
+          $reading = $browser.StandardOutput.ReadToEndAsync()
+          if (-not $browser.WaitForExit(120000)) { $browser.Kill() }
+          $dom = if ($reading.Wait(15000)) { $reading.Result } else { '' }
           $hasButton = $dom -match '<button[^>]*data-lang-switch[^>]*>English</button>'
           $hasCard = $dom -match 'auth-card'
           "Sign-in card rendered: $hasCard"
@@ -99,6 +111,7 @@ jobs:
 
       - name: Open the desktop client with one click (smoke test)
         continue-on-error: true
+        timeout-minutes: 4
         run: |
           Start-Process (Join-Path $env:ROOT 'Engineering Desk.exe')
           Start-Sleep -Seconds 25
@@ -115,7 +128,8 @@ jobs:
         run: |
           Get-Process EngineeringDesk, msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           if ($env:ROOT) {
-            $stop = Start-Process (Join-Path $env:ROOT 'Engineering Desk.exe') -ArgumentList '--stop' -Wait -PassThru
+            $stop = [System.Diagnostics.Process]::Start((Join-Path $env:ROOT 'Engineering Desk.exe'), '--stop')
+            $null = $stop.WaitForExit(60000)
             Start-Sleep -Seconds 3
             foreach ($name in '业务数据', 'client-data', 'logs', '.service.lock', '.host.pid') {
               $path = Join-Path $env:ROOT $name
