@@ -1,0 +1,141 @@
+# Builds the one-click Windows app from the host package and tests it on a real Windows machine.
+# 在 GitHub 的 Windows 机器上给主机包加上一键启动程序，实际启动一次并检查英文按钮，再发布到 Releases。
+name: Build one-click Windows app
+
+on:
+  push:
+    branches: [host-1.3.10]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  TAG: host-v1.3.10-en
+  APP: EngineeringDesk-1.3.10-EN
+  PYTHONUTF8: '1'
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Compile the launcher
+        run: |
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          New-Item -ItemType Directory -Force out | Out-Null
+          & $csc /nologo /target:winexe /optimize+ /platform:x64 /codepage:65001 `
+            /win32icon:desktop\icon.ico /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll `
+            "/out:out\Engineering Desk.exe" packaging\DeskStart.cs
+          if ($LASTEXITCODE -ne 0) { throw 'The launcher did not compile.' }
+          Get-Item "out\Engineering Desk.exe" | Select-Object Name, Length
+
+      - name: Download the host package from the release
+        run: |
+          gh release download $env:TAG -R $env:GITHUB_REPOSITORY -p 'EngineeringDesk-Host-*-EN.zip' -D dl
+          Get-ChildItem dl | Select-Object Name, Length
+
+      - name: Extract and add the launcher
+        run: |
+          7z x (Get-ChildItem dl\*.zip).FullName -opkg -y | Select-Object -Last 3
+          $top = (Get-ChildItem pkg -Directory)[0]
+          Rename-Item $top.FullName $env:APP
+          $root = (Resolve-Path "pkg\$env:APP").Path
+          $src = (Get-ChildItem $root -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'server.py') })[0].FullName
+          # The branch is the source of truth for the pages and the server code.
+          robocopy . $src /E /XD .git .github packaging out dl pkg /XF .gitattributes /NFL /NDL /NJH /NP | Select-Object -Last 8
+          if ($LASTEXITCODE -ge 8) { throw 'Copying the source files failed.' }
+          $global:LASTEXITCODE = 0
+          Copy-Item "out\Engineering Desk.exe" $root
+          Copy-Item "packaging\Stop Engineering Desk.cmd" $root
+          Copy-Item "packaging\READ ME FIRST.txt" $root
+          "ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "SRC=$src" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Get-ChildItem $root | Select-Object Name
+
+      - name: Start the host with one click and check the sign-in page
+        run: |
+          $exe = Join-Path $env:ROOT 'Engineering Desk.exe'
+          $run = Start-Process $exe -ArgumentList '--host-only' -Wait -PassThru
+          if ($run.ExitCode -ne 0) {
+            Get-Content (Join-Path $env:ROOT 'logs\launcher-error.txt') -ErrorAction SilentlyContinue
+            Get-Content (Join-Path $env:ROOT 'logs\host-start.log') -Tail 30 -ErrorAction SilentlyContinue
+            throw 'The launcher could not start the host.'
+          }
+          $port = Get-Content (Join-Path $env:ROOT 'logs\host-port.txt')
+          $base = "http://127.0.0.1:$port"
+          "BASE=$base" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $page = (Invoke-WebRequest "$base/" -UseBasicParsing).Content
+          $script = (Invoke-WebRequest "$base/i18n.js" -UseBasicParsing).StatusCode
+          $dict = (Invoke-WebRequest "$base/i18n-en.js" -UseBasicParsing).StatusCode
+          $app = (Invoke-WebRequest "$base/app.js" -UseBasicParsing).Content
+          $session = (Invoke-WebRequest "$base/api/session" -UseBasicParsing).Content | ConvertFrom-Json
+          if ($page -notmatch 'i18n\.js') { throw 'The sign-in page does not load the language script.' }
+          if ($script -ne 200 -or $dict -ne 200) { throw 'The language files are not served.' }
+          if ($app -notmatch 'data-lang-switch') { throw 'app.js has no language button.' }
+          "Host answers on $base; demo mode: $($session.demo); password-free trial: $($session.passwordless)"
+
+      - name: Render the sign-in page in Edge and look for the English button
+        run: |
+          $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+          if (-not (Test-Path $edge)) { $edge = "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe" }
+          $edgeData = Join-Path $env:RUNNER_TEMP 'edge-profile'
+          $dom = & $edge --headless=new --disable-gpu --no-first-run --user-data-dir=$edgeData --virtual-time-budget=15000 --dump-dom "$env:BASE/" 2>$null | Out-String
+          $hasButton = $dom -match '<button[^>]*data-lang-switch[^>]*>English</button>'
+          $hasCard = $dom -match 'auth-card'
+          "Sign-in card rendered: $hasCard"
+          "English button rendered: $hasButton"
+          "## Windows render test`n- Sign-in card rendered: $hasCard`n- English button rendered: $hasButton" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          if (-not $hasButton) {
+            $dom.Substring(0, [Math]::Min(1500, $dom.Length))
+            throw 'Edge did not render the English button on the sign-in page.'
+          }
+
+      - name: Open the desktop client with one click (smoke test)
+        continue-on-error: true
+        run: |
+          Start-Process (Join-Path $env:ROOT 'Engineering Desk.exe')
+          Start-Sleep -Seconds 25
+          $client = Get-Process EngineeringDesk -ErrorAction SilentlyContinue
+          $log = Join-Path $env:ROOT 'client-data\EngineeringDesk\app.log'
+          $alive = [bool]$client
+          "Desktop client running after 25 s: $alive"
+          if (Test-Path $log) { Get-Content $log -Tail 8 -Encoding utf8 }
+          Get-Content (Join-Path $env:ROOT 'client-data\EngineeringDesk\settings.json') -ErrorAction SilentlyContinue
+          "- Desktop client running after 25 s: $alive" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Stop everything and remove the test data
+        if: always()
+        run: |
+          Get-Process EngineeringDesk, msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          if ($env:ROOT) {
+            $stop = Start-Process (Join-Path $env:ROOT 'Engineering Desk.exe') -ArgumentList '--stop' -Wait -PassThru
+            Start-Sleep -Seconds 3
+            foreach ($name in '业务数据', 'client-data', 'logs', '.service.lock', '.host.pid') {
+              $path = Join-Path $env:ROOT $name
+              if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
+            }
+            Get-ChildItem $env:ROOT -Recurse -Directory -Filter '__pycache__' | Remove-Item -Recurse -Force
+            foreach ($name in '业务数据', 'client-data', 'logs') {
+              if (Test-Path -LiteralPath (Join-Path $env:ROOT $name)) { throw "$name was not removed." }
+            }
+          }
+
+      - name: Package and publish
+        run: |
+          & (Join-Path $env:ROOT 'runtime\python.exe') -E -s -B -X utf8 packaging\refresh_manifest.py $env:ROOT
+          $zip = Join-Path $PWD "$env:APP-windows.zip"
+          Push-Location pkg
+          7z a -tzip -mx=5 -mcu=on $zip $env:APP | Select-Object -Last 4
+          Pop-Location
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  $env:APP-windows.zip" | Out-File -FilePath "$env:APP-windows.sha256" -Encoding ascii
+          gh release upload $env:TAG -R $env:GITHUB_REPOSITORY $zip "$env:APP-windows.sha256" --clobber
+          $size = [Math]::Round((Get-Item $zip).Length / 1MB)
+          "## Published`n- $env:APP-windows.zip ($size MB)`n- SHA-256 $hash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
