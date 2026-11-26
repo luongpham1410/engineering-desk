@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6fa">
+  <title>同事入口 · 工程协同台</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./i18n-en.js?v=20261126-i18n"></script>
+  <script src="./i18n.js?v=20261126-i18n"></script>
+  <style>
+    .join-wrap{max-width:920px;margin:0 auto;padding:34px 20px 56px}
+    .join-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:20px}
+    .join-head h1{font-size:24px}
+    .join-head p{color:var(--muted);margin-top:6px;line-height:1.65;max-width:56ch}
+    .join-cred{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:24px}
+    .join-cred strong{display:block;margin-bottom:6px}
+    .join-cred p{color:var(--muted);font-size:13px;line-height:1.7;margin:0}
+    .join-cred code{background:var(--gray-light);border-radius:5px;padding:1px 6px;font-family:Consolas,"SFMono-Regular",monospace}
+    .join-group{margin-bottom:22px}
+    .join-group h2{font-size:14px;color:var(--muted);font-weight:650;letter-spacing:.02em;margin-bottom:10px}
+    .join-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:10px}
+    .join-card{display:flex;align-items:center;gap:10px;text-align:left;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 13px;color:inherit}
+    .join-card:hover{border-color:#b9c8e4;background:#fbfcff}
+    .join-card .grow{flex:1;min-width:0}
+    .join-card strong{display:block;font-size:14px}
+    .join-card small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+    .join-card .go{color:var(--blue);font-size:12px;font-weight:650;white-space:nowrap}
+    .join-foot{color:var(--muted);font-size:12px;line-height:1.8;margin-top:6px}
+    .join-error{background:var(--red-light);color:var(--red);border:1px solid #f0c9ce;border-radius:8px;padding:10px 12px;margin-bottom:16px;font-size:13px}
+    @media(max-width:520px){.join-wrap{padding:22px 13px 40px}.join-head h1{font-size:20px}.join-grid{grid-template-columns:minmax(0,1fr)}}
+  </style>
+  <style>
+    :root{color-scheme:light dark;--bg:#f1f2f6;--surface:#fff;--text:#191b21;--muted:#515966;--line:#d9dce3;--blue:#185f9d;--gray-light:#eceff4;font-family:-apple-system,"Segoe UI","Microsoft YaHei UI",system-ui,sans-serif}
+    @media(prefers-color-scheme:dark){:root{--bg:#15161a;--surface:#25282e;--text:#f5f5f7;--muted:#b6bdc7;--line:#41464e;--blue:#a7d9ff;--gray-light:#333941}}
+    .join-head{margin-block:12px 24px}.join-head h1{font-size:28px}.join-cred,.join-card{border-radius:16px}.join-card{min-height:48px;box-shadow:0 2px 10px color-mix(in srgb,var(--text) 5%,transparent)}.join-card:hover{background:var(--gray-light);border-color:var(--line);box-shadow:0 6px 18px color-mix(in srgb,var(--text) 9%,transparent)}.join-card:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+    @supports(backdrop-filter:blur(1px)){@media not (prefers-reduced-transparency:reduce){.join-cred{background:color-mix(in srgb,var(--surface) 82%,transparent);backdrop-filter:blur(14px)}}}
+    @media(prefers-reduced-motion:no-preference){.join-card{transition:background .16s,box-shadow .2s,transform .16s cubic-bezier(.2,.75,.25,1)}.join-card:active{transform:scale(.985)}}
+    @media(prefers-reduced-motion:reduce){.join-card{transition:none!important}}
+    @media(prefers-contrast:more){.join-card,.join-cred{border-color:currentColor}}
+  </style>
+</head>
+<body>
+  <main class="join-wrap" id="main">
+    <header class="join-head">
+      <div>
+        <h1>工程协同台 · 同事入口</h1>
+        <p>用浏览器打开这个地址，输入自己的账号或姓名就能进（测试阶段不用密码）。大家看到的是同一批项目、任务和图纸。</p>
+        <p><button type="button" class="text-button" data-lang-switch></button></p>
+      </div>
+    </header>
+    <section class="join-cred" aria-label="登录说明">
+      <strong>账号规则</strong>
+      <p>账号是姓名拼音或英文名（如 <code>lily.tian</code>），记不住就直接填姓名，例如「陈桂珍」。<strong>测试阶段不需要密码</strong>，上线前会恢复密码登录。</p>
+    </section>
+    <div id="people" aria-live="polite">
+      <p class="join-foot">正在读取入口信息…</p>
+    </div>
+    <p class="join-foot">提示：手机、平板也能用，连的是同一个局域网就行。图纸建议在电脑上看。</p>
+  </main>
+  <script src="./join.js" defer></script>
+</body>
+</html>
