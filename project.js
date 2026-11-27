@@ -75,6 +75,21 @@ function projectPage(){
     <header class="page-head pp-head"><div><h1>${esc(p.name)}</h1>${tag(projectStatus,p.status)}</div><div class="page-actions">${projectMenu(p)}</div></header>
     ${p.description ? `<p class="pp-desc">${esc(p.description)}</p>` : ''}${projectFacts(p)}${tabsHtml}${body}</div>`;
 }
+/* 项目列表：一行一个项目。成员用头像，任务和图纸各是一个数加一条进度，「在审」写等得最久的环节和天数。 */
+function projectListTable(items){
+  return table(['项目',['成员','pl-h'],['任务','pl-h'],['图纸','pl-h'],['在审','pl-h'],'状态','项目截止日期',['','action-col']],items.map(p=>{
+    const st = p.stats || {}, counts = sheetCounts(p), total = SHEET_ORDER.reduce((sum,key)=>sum+counts[key],0);
+    const people = [...new Set((p.assignments || []).map(a=>a.assignee_id))].map(member).filter(Boolean);
+    const faces = people.length ? `<span class="pc-faces">${people.slice(0,4).map(m=>`<span class="pc-face" title="${esc(m.name)}">${avatar(m)}</span>`).join('')}${people.length > 4 ? `<span class="pc-more">+${people.length-4}</span>` : ''}</span>` : '<span class="muted">尚未派发</span>';
+    const taskBar = `<span class="dv-bar" aria-hidden="true">${st.tasks_done ? `<i class="f-stamped" style="flex:${st.tasks_done}"></i>` : ''}${st.tasks > st.tasks_done ? `<i class="f-rest" style="flex:${st.tasks-st.tasks_done}"></i>` : ''}</span>`;
+    const sheetBar = `<span class="dv-bar" aria-hidden="true">${SHEET_ORDER.filter(key=>counts[key]).map(key=>`<i class="f-${key}" style="flex:${counts[key]}"></i>`).join('')}</span>`;
+    const days = st.waiting_since ? Math.max(0,dayGap(dayOf(st.waiting_since),dayOf(todayDate()))) : 0;
+    const flight = counts.checking+counts.reviewing+counts.approving+counts.awaiting_stamp;
+    const stuck = flight ? `<span class="pl-stuck"><span>${FLOW_LABEL[st.waiting_status] || ''}</span><span class="wait${days >= STALL_DAYS ? ' stall' : ''}">${days ? `等待 ${days} 天` : '今天'}</span></span>` : '<span class="muted">—</span>';
+    const meter = (done,all,bar,extra='') => `<span class="pl-meter"><span class="pl-num"><b>${done}</b>/${all}${extra}</span>${bar}</span>`;
+    return `<tr class="row-link" data-action="project" data-id="${p.id}"><td class="wrap">${actionText(p.name,'project',p.id)}<span class="subline mono">${esc(p.code)}</span></td><td>${faces}</td><td>${meter(st.tasks_done || 0,st.tasks || 0,taskBar,st.tasks_late ? `<span class="wait stall">逾期 ${st.tasks_late}</span>` : '')}</td><td>${meter(counts.stamped,total,sheetBar)}</td><td>${stuck}</td><td>${tag(projectStatus,p.status)}</td><td class="nowrap">${p.status==='closed' ? (p.due_at ? time(p.due_at) : '—') : dueFact(p.due_at)}</td><td class="action-col">${actionText('派发记录','local-flow',p.id)}</td></tr>`;
+  }),'项目列表');
+}
 function projectTaskTable(items){
   const adding = canAddTask('ptasks');
   if(!items.length) return empty('暂无任务','',adding ? `<button type="button" class="button primary" data-action="new-task"${addAttrs('ptasks')}>${icon('plus')}派发任务</button>` : '');

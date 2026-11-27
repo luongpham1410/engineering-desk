@@ -1785,4 +1785,5 @@ window.I18N_EN = {
   "前两周": "Previous two weeks",
   "后两周": "Next two weeks",
   "收起或展开导航": "Collapse or expand the navigation",
+  "已盖 {}": "{} sealed",
 };

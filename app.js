@@ -1003,15 +1003,18 @@ function assignmentSummary(p){
   return groups.length ? `<dl class="assignment-list">${groups.map(([title,people])=>`<div><dt>${esc(title)}</dt><dd>${esc(people)}</dd></div>`).join('')}</dl>` : '<span class="muted">尚未派发</span>';
 }
 function projectTable(items,overviewPage=false){
+  if(!overviewPage && typeof projectListTable==='function') return projectListTable(items);
   const teams = !overviewPage && canRootTask() ? projectDesignTeams() : null;
   const scoped = state.user.role === 'lead' ? '（可见）' : '';
   const designHeaders = teams ? ['主要设计人'+scoped,'设计人数进度'+scoped] : [];
   const hdr = ['项目 / 编号',...(!overviewPage?['任务与负责人',...designHeaders]:[]),'交付','状态','项目截止日期',['操作','action-col']];
   return table(hdr,items.map(p => `<tr><td class="wrap">${actionText(p.name,'project',p.id)}<span class="subline mono">${esc(p.code)}</span></td>${overviewPage?'':`<td>${assignmentSummary(p)}</td>`}${teams ? designTeamCells(teams.get(p.id)) : ''}<td class="progress-cell">${progressBar(p)}</td><td>${tag(projectStatus,p.status)}</td><td class="nowrap">${p.due_at ? time(p.due_at) : '未设置'}</td><td class="action-col">${actionText('详情','project',p.id)} ${overviewPage?'':actionText('派发记录','local-flow',p.id)}</td></tr>`),'项目列表');
 }
+// 表格里一行就是一条记录：点行的任何位置都打开它，名称仍是可以用键盘聚焦的按钮。人用头像加姓名表示。
+function personCell(id){return typeof who==='function' ? who(id) : esc(memberName(id));}
 function taskTable(items,compact=false){
-  const hdr = compact ? ['任务','负责人','截止日期','状态',['操作','action-col']] : ['任务 / 项目','负责人','派发人','截止日期','状态',['操作','action-col']];
-  return table(hdr,items.map(t => `<tr><td>${actionText(t.title,'task',t.id)}${!compact ? `<span class="subline">${esc(projectName(t.project_id))}${t.parent_id != null ? ' · 子任务' : ''}</span>` : ''}</td><td class="wrap">${esc(memberName(t.assignee_id))}</td>${compact ? '' : `<td class="wrap">${esc(memberName(t.created_by))}</td>`}<td class="${isLate(t) ? 'late' : ''}">${time(t.due_at)}${isLate(t) ? '<span class="subline late">已逾期</span>' : ''}</td><td>${tag(taskStatus,t.status)}</td><td class="action-col">${actionText('详情','task',t.id)}</td></tr>`),'任务列表');
+  const hdr = compact ? ['任务','负责人','截止日期','状态'] : ['任务','项目','负责人','派发人','截止日期','状态'];
+  return table(hdr,items.map(t => `<tr class="row-link" data-action="task" data-id="${t.id}"><td class="wrap">${actionText(t.title,'task',t.id)}${t.parent_id != null && !compact && typeof chip==='function' ? ` ${chip('子任务')}` : ''}</td>${compact ? '' : `<td class="wrap">${typeof chip==='function' ? chip(projectName(t.project_id)) : esc(projectName(t.project_id))}</td>`}<td>${personCell(t.assignee_id)}</td>${compact ? '' : `<td>${personCell(t.created_by)}</td>`}<td class="nowrap">${isLate(t) && typeof dueLabel==='function' ? dueLabel(t) : time(t.due_at)}</td><td>${tag(taskStatus,t.status)}</td></tr>`),'任务列表');
 }
 function versionCell(d){
   const bits = [];
@@ -1021,13 +1024,14 @@ function versionCell(d){
   if(d.pdf_state === 'failed') bits.push('<span class="subline late">预览失败</span>');
   return bits.join('') || '—';
 }
+function holderCell(e){return typeof holderHtml==='function' && e.status!=='stamped' ? holderHtml(e) : waitingNames(e);}
 function packageTable(items){
-  return table(['图纸包 / 项目','图纸数','当前处理人','状态','更新时间',['操作','action-col']],
-    items.map(s => `<tr class="package-row"><td><div class="row"><span class="package-mark" aria-hidden="true">${icon('folder')}</span><div>${actionText(s.name,'package',s.id)}<span class="subline">${esc(projectName(s.project_id))} · ${s.count} 张图纸${s.stamped_count ? ` · 已盖 ${s.stamped_count}` : ''}</span></div></div></td><td>${s.count} 张</td><td class="wrap">${waitingNames(s)}</td><td>${tag(drawingStatus,s.status)}</td><td>${time(s.updated_at)}</td><td class="action-col">${actionText('详情','package',s.id)}</td></tr>`),'图纸包列表');
+  return table(['图纸包','项目','图纸数','当前处理人','状态','更新时间'],
+    items.map(s => `<tr class="row-link package-row" data-action="package" data-id="${s.id}"><td class="wrap"><div class="row"><span class="type pack" aria-hidden="true">${icon('folder')}</span><div>${actionText(s.name,'package',s.id)}</div></div></td><td class="wrap">${typeof chip==='function' ? chip(projectName(s.project_id)) : esc(projectName(s.project_id))}</td><td class="nowrap">${s.count} 张${s.stamped_count ? `<span class="subline">已盖 ${s.stamped_count}</span>` : ''}</td><td>${holderCell(s)}</td><td>${tag(drawingStatus,s.status)}</td><td class="nowrap">${time(s.updated_at)}</td></tr>`),'图纸包列表');
 }
 function drawingTable(items,compact=false){
-  const hdr = compact ? ['编号 / 图纸','版本','状态',['操作','action-col']] : ['编号 / 图纸','项目','版本','当前处理人','状态','更新时间',['操作','action-col']];
-  return table(hdr,items.map(d => `<tr><td><span class="mono secondary">${esc(d.code)}</span><br>${actionText(d.title,'drawing',d.id)}</td>${compact ? '' : `<td class="wrap">${esc(projectName(d.project_id))}</td>`}<td>${versionCell(d)}</td>${compact ? '' : `<td class="wrap">${waitingNames(d)}</td>`}<td>${tag(drawingStatus,d.status)}</td>${compact ? '' : `<td>${time(d.updated_at)}</td>`}<td class="action-col">${actionText('详情','drawing',d.id)}</td></tr>`),'图纸列表');
+  const hdr = compact ? ['图纸','版本','当前处理人','状态'] : ['图纸','项目','版本','当前处理人','状态','更新时间'];
+  return table(hdr,items.map(d => `<tr class="row-link" data-action="drawing" data-id="${d.id}"><td class="wrap">${actionText(d.title,'drawing',d.id)}<span class="subline mono">${esc(d.code)}</span></td>${compact ? '' : `<td class="wrap">${typeof chip==='function' ? chip(projectName(d.project_id)) : esc(projectName(d.project_id))}</td>`}<td>${versionCell(d)}</td><td>${holderCell(d)}</td><td>${tag(drawingStatus,d.status)}</td>${compact ? '' : `<td class="nowrap">${time(d.updated_at)}</td>`}</tr>`),'图纸列表');
 }
 function memberTable(items){
   return table(['姓名 / 账号','角色','分组','直属上级',...(isAdmin() ? [['操作','action-col']] : [])],items.map(m => { const editable = canEditMember(m); return `<tr><td><div class="row">${avatar(m)}<div>${isAdmin() ? actionText(m.name,'member',m.id) : `<strong class="wrap">${esc(m.name)}</strong>`}<span class="subline">${m.pending ? '账号待开通' : esc(m.username)}</span></div></div></td><td>${tag(roles,m.role)}</td><td class="wrap">${esc(m.team || '—')}</td><td class="wrap">${m.manager_id == null ? '—' : esc(memberName(m.manager_id))}</td>${isAdmin() ? `<td class="action-col">${editable ? actionText('编辑','edit-member',m.id) : '<span class="secondary">—</span>'}</td>` : ''}</tr>`; }),'成员列表');
