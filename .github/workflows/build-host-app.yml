@@ -82,6 +82,10 @@ jobs:
           if ($page -notmatch 'i18n\.js') { throw 'The sign-in page does not load the language script.' }
           if ($script -ne 200 -or $dict -ne 200) { throw 'The language files are not served.' }
           if ($app -notmatch 'data-lang-switch') { throw 'app.js has no language button.' }
+          $views = (Invoke-WebRequest "$base/views.js" -UseBasicParsing).StatusCode
+          $style = (Invoke-WebRequest "$base/refine.css" -UseBasicParsing).StatusCode
+          if ($views -ne 200 -or $style -ne 200) { throw 'The view script or the style sheet of the redesigned interface is not served.' }
+          if ($app -notmatch 'lk-top' -or $page -notmatch 'views\.js') { throw 'The pages are not the redesigned interface.' }
           "Host answers on $base; demo mode: $($session.demo); password-free trial: $($session.passwordless)"
 
       - name: Render the sign-in page in Edge and look for the English button

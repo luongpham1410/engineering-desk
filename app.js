@@ -34,17 +34,21 @@ const icons = {
   upload:'<path d="M12 16V4m-4 4 4-4 4 4M5 16v4h14v-4"/>',
   edit:'<path d="m16 5 3 3m-12 8 3-.5L20 5a2.12 2.12 0 0 0-3-3L6.5 12.5 6 16Zm5 4H4V8"/>',
   logout:'<path d="M10 17l5-5-5-5m5 5H3m11-8h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5"/>',
-  refresh:'<path d="M20 7v5h-5M4 17v-5h5m10.4-1a7.5 7.5 0 0 0-12.6-4M4.6 13a7.5 7.5 0 0 0 12.6 4"/>'
+  refresh:'<path d="M20 7v5h-5M4 17v-5h5m10.4-1a7.5 7.5 0 0 0-12.6-4M4.6 13a7.5 7.5 0 0 0 12.6 4"/>',
+  list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+  board:'<rect x="3" y="3" width="5" height="18" rx="1"/><rect x="9.5" y="3" width="5" height="11" rx="1"/><rect x="16" y="3" width="5" height="15" rx="1"/>',
+  gantt:'<path d="M3 5h9M7 10h11M5 15h8M11 20h10"/>',
+  calendar:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4m8-4v4"/>'
 };
 const nav = {
-  overview:['工作概览','grid'], projects:['项目管理','folder'], members:['成员目录','users'],
+  overview:['我的工作','inbox'], tasks:['任务','task'], drawings:['图纸','file'], projects:['项目管理','folder'], members:['成员目录','users'],
   general:['通用图检索','search'],
   attendance:['考勤','clock'], contracts:['协议','contract'], bom:['BOM','package']
 };
 // 通用图共享页面的编号，改这里就能换一台/一份共享库
 const GENERAL_DRAWINGS = 'TYwqWDIMbXwDktodU1CG6Hk1';
-const projectStatus = {active:['进行中','green'],closed:['已关闭','gray']};
-const taskStatus = {pending:['待开始','amber'],progress:['进行中','blue'],done:['已完成','green']};
+const projectStatus = {active:['进行中','amber'],closed:['已关闭','gray']};
+const taskStatus = {pending:['待开始','blue'],progress:['进行中','amber'],done:['已完成','green']};
 const drawingStatus = {draft:['草稿','gray'],checking:['待标准化','blue'],reviewing:['待审核','blue'],approving:['待批准','blue'],returned:['待修改','red'],awaiting_stamp:['待盖章','amber'],stamped:['已盖章','green']};
 const roles = {developer:['开发者','purple'],owner:['超级管理员','purple'],admin:['一级管理员','blue'],lead:['二级管理员','green'],member:['成员','gray']};
 const disciplines = ['机械设计','电气设计','暖通设计'];
@@ -149,7 +153,7 @@ function navRoute(){
   let raw = location.hash.slice(1);
   try{raw = decodeURIComponent(raw);}catch{/* 非法编码就按原样 */ }
   let [page,...rest] = raw.split('/');
-  if(['tasks','drawings'].includes(page) || page === 'members' && !canViewDirectory() || page === 'general' && !canSearchGeneral()){
+  if(page === 'members' && !canViewDirectory() || page === 'general' && !canSearchGeneral()){
     history.replaceState(null,'',`${location.pathname}${location.search}#overview`);
     page = 'overview';
     rest = [];
@@ -320,6 +324,7 @@ function scheduleRefresh(){
 function resetAccountContext(){
   localDesk.tab='dispatch';localDesk.info=null;localDesk.ticket='';localDesk.bridgeState='unknown';localDesk.client=null;localDesk.error='';
   if(typeof resetOverview==='function') resetOverview();
+  if(typeof resetViews==='function') resetViews();
   for(const f of Object.values(filters)) Object.assign(f,{q:'',status:''});
   Object.assign(filters.tasks,{project:'',scope:'open'});
   Object.assign(filters.drawings,{project:'',scope:'all'});
@@ -344,7 +349,7 @@ async function init(){
 }
 function brand(link=false){
   const inner = `<span class="brand-mark">${icon('layers')}</span><span>工程协同台<small>项目与图纸工作台</small></span>`;
-  return link ? `<a class="brand" href="#overview" title="回到工作概览" aria-label="回到工作概览">${inner}</a>` : `<div class="brand">${inner}</div>`;
+  return link ? `<a class="brand" href="#overview" title="回到我的工作" aria-label="回到我的工作">${inner}</a>` : `<div class="brand">${inner}</div>`;
 }
 function accountList(){
   if(!session.demo || !session.demoUsers?.length) return '';
@@ -354,41 +359,29 @@ function auth(){
   const form = session.passwordless
     ? `<form data-form="login"><p class="form-error" role="alert" hidden></p><p class="notice">测试阶段不用密码：填账号（例如 <code>serena.chen</code>）或直接填姓名都能进。</p>${field('username','账号或姓名','',{required:true,attrs:'autocomplete="username" maxlength="40"'})}<button type="submit" class="button primary">进入工作台</button></form>`
     : `<form data-form="login"><p class="form-error" role="alert" hidden></p>${field('username','用户名','',{required:true,attrs:'autocomplete="username" maxlength="80"'})}${field('password','密码','',{type:'password',required:true,attrs:'autocomplete="current-password"'})}<button type="submit" class="button primary">登录</button></form>`;
-  return `<main class="auth" id="main" tabindex="-1"><section class="auth-card" aria-labelledby="auth-title">${window.I18N ? `<div class="lang-row" style="display:flex;justify-content:flex-end;margin-bottom:-6px"><button type="button" class="button compact" data-lang-switch></button></div>` : ''}${brand()}<h1 id="auth-title">${session.passwordless ? '进入工作台' : '登录工作台'}</h1>${initialError ? `<p class="notice" role="alert">${esc(initialError)}</p>${btn('重新连接','reload',{icon:'refresh'})}` : `${form}${session.demo && session.demoUsers?.length ? `<details open><summary>使用演示身份</summary>${accountList()}</details>` : ''}`}${window.I18N ? `<p class="lang-row"><button type="button" class="text-button" data-lang-switch></button></p>` : ''}</section></main>`;
+  return `<main class="auth" id="main" tabindex="-1"><section class="auth-card" aria-labelledby="auth-title">${window.I18N ? `<div class="lang-row" style="display:flex;justify-content:flex-end;margin-bottom:-6px"><button type="button" class="button compact" data-lang-switch></button></div>` : ''}${brand()}<h1 id="auth-title">${session.passwordless ? '进入工作台' : '登录工作台'}</h1>${initialError ? `<p class="notice" role="alert">${esc(initialError)}</p>${btn('重新连接','reload',{icon:'refresh'})}` : `${form}${session.demo && session.demoUsers?.length ? `<details open><summary>使用演示身份</summary>${accountList()}</details>` : ''}`}</section></main>`;
 }
 function render(){
   syncAppearance();
   if(!state?.user){ root.innerHTML = auth(); document.title = '登录 · 工程协同台'; return; }
   const page = navPage();
   const user = state.user;
-  const previousNav = root.querySelector('.workspace-nav');
-  const previousScroll = previousNav?.scrollLeft || 0;
-  const previousPage = previousNav?.querySelector('[aria-current]')?.hash;
-  const previousSelection = previousNav?.querySelector('[aria-current]')?.getBoundingClientRect();
-  const link = name => `<a class="nav-link" href="#${name}"${page === name ? ' aria-current="page"' : ''}${['attendance','bom'].includes(name) ? ` title="${nav[name][0]}（预留模块）"` : ''}>${icon(nav[name][1])}<span>${nav[name][0]}</span></a>`;
+  const previousSide = root.querySelector('.lk-side')?.scrollTop || 0;
+  const todoCount = todoMap(state).size;
+  const link = name => `<a class="lk-link tone-${name}" href="#${name}"${page === name ? ' aria-current="page"' : ''}>${icon(nav[name][1])}<span>${nav[name][0]}</span>${name === 'overview' && todoCount ? `<b class="nav-badge" aria-label="${todoCount} 项待办">${todoCount}</b>` : ''}</a>`;
   let content;
-  try { content = page === 'overview' ? (typeof overview==='function' && state.overview_prefs ? overview() : empty('工作概览等待后台升级','请在主机重启工作台后台，再刷新此页。','<a href="#projects">进入项目管理</a>')) : page === 'general' ? generalPage() : page === 'contracts' ? agreementsPage() : ['projects','members'].includes(page) ? listPage(page) : extension(page); }
-  catch(error){ content=empty('此页面暂时不可用',error.message,'<a href="#overview">返回工作概览</a>'); }
-  const workNav = ['overview','projects',...(canViewDirectory() ? ['members'] : []),...(canSearchGeneral() ? ['general'] : []),'contracts','attendance','bom'];
-  root.innerHTML = `<div class="shell"><header class="topbar"><div class="workspace-bar">
-    <div class="workspace-id"><span class="workspace-mark" aria-hidden="true">${icon('layers')}</span><div><strong>国际技术部</strong><small><i class="live-dot"></i>${session.demo ? '演示环境' : '工程协同'}</small></div></div>
-    <nav class="workspace-nav" aria-label="主导航">${workNav.map(link).join('')}</nav>
-    <div class="workspace-tools">${window.I18N ? `<button type="button" class="button compact" data-lang-switch></button>` : ''}<button type="button" class="button icon" data-action="refresh" aria-label="同步最新数据" title="同步最新数据">${icon('refresh')}</button><button type="button" class="button icon" data-action="settings" aria-label="设置" title="设置" aria-haspopup="dialog">${icon('settings')}</button><button type="button" class="identity" data-action="account" title="当前账号" aria-haspopup="dialog">${avatar(user)}<span><strong>${esc(user.name)}</strong><small>${roles[user.role][0]}</small></span>${icon('down')}</button></div>
-  </div></header><main class="main" id="main" tabindex="-1">${content}</main></div>`;
-  const menu=root.querySelector('.workspace-nav'), active=menu.querySelector('[aria-current]');
-  menu.scrollLeft=previousScroll;
-  const a=active.getBoundingClientRect(), m=menu.getBoundingClientRect();
-  if(a.left<m.left || a.right>m.right) menu.scrollLeft+=a.left-m.left-(m.width-a.width)/2;
-  if(previousPage && previousPage!==active.hash && !matchMedia('(prefers-reduced-motion: reduce)').matches){
-    const transition={duration:240,easing:'cubic-bezier(.2,.75,.25,1)'};
-    const now=active.getBoundingClientRect();
-    if(previousSelection && Math.abs(previousSelection.top-now.top)<2){
-      const pill=document.createElement('i');pill.className='nav-slide';pill.setAttribute('aria-hidden','true');active.prepend(pill);
-      const slide=pill.animate([{transform:`translateX(${previousSelection.left-now.left}px) scaleX(${previousSelection.width/now.width})`},{transform:'none'}],transition);
-      slide.onfinish=()=>pill.remove();
-    }
-    root.querySelector('.main').animate([{opacity:.72,transform:'translateY(5px)'},{opacity:1,transform:'none'}],transition);
-  }
+  try { content = page === 'overview' ? (typeof overview==='function' && state.overview_prefs ? overview() : empty('我的工作等待后台升级','请在主机重启工作台后台，再刷新此页。','<a href="#projects">进入项目管理</a>')) : page === 'general' ? generalPage() : page === 'contracts' ? agreementsPage() : ['tasks','drawings'].includes(page) && typeof workPage==='function' ? workPage(page) : ['projects','members','tasks','drawings'].includes(page) ? listPage(page) : extension(page); }
+  catch(error){ content=empty('此页面暂时不可用',error.message,'<a href="#overview">返回我的工作</a>'); }
+  const workNav = ['overview','tasks','drawings','projects',...(canViewDirectory() ? ['members'] : []),...(canSearchGeneral() ? ['general'] : []),'contracts'];
+  // 侧栏「新建」：四个发起动作在任何页面都够得着，页面标题区只留本页的主操作。
+  const hasActive = state.projects.some(p => p.status !== 'closed');
+  const create = [canRootTask() && hasActive ? ['派发任务','new-task','task'] : null, canDraw() && hasActive ? ['提交图纸包','drawing-batch','folder'] : null, canDraw() && hasActive ? ['发起单图审签','new-drawing','file'] : null, ['新建临时任务','new-personal','clock']].filter(Boolean);
+  root.innerHTML = `<div class="shell lk"><header class="lk-top">
+    <a class="lk-brand" href="#overview" title="回到我的工作"><span class="lk-mark" aria-hidden="true">${icon('layers')}</span><span class="lk-brand-text"><strong>国际技术部</strong><small><span>工程协同台</span>${session.demo ? ' · <span>演示环境</span>' : ''}</small></span></a>
+    <div class="lk-tools">${window.I18N ? `<button type="button" class="button compact" data-lang-switch></button>` : ''}<button type="button" class="button icon" data-action="refresh" aria-label="同步最新数据" title="同步最新数据">${icon('refresh')}</button><button type="button" class="button icon" data-action="settings" aria-label="设置" title="设置" aria-haspopup="dialog">${icon('settings')}</button><button type="button" class="identity" data-action="account" title="当前账号" aria-haspopup="dialog">${avatar(user)}<span><strong>${esc(user.name)}</strong><small>${roles[user.role][0]}</small></span>${icon('down')}</button></div>
+  </header><aside class="lk-side"><nav class="lk-nav" aria-label="主导航">${workNav.map(link).join('')}</nav><section class="lk-new" aria-label="新建"><h2>新建</h2>${create.map(([text,action,symbol]) => `<button type="button" class="lk-link" data-action="${action}">${icon(symbol)}<span>${text}</span></button>`).join('')}</section></aside><main class="main" id="main" tabindex="-1">${content}</main></div>`;
+  const side = root.querySelector('.lk-side');
+  if(side) side.scrollTop = previousSide;
   document.title = `${nav[page][0]} · 工程协同台`;
   if(page === 'projects' && typeof openProjectRoute==='function') openProjectRoute();
   if(page === 'overview' && typeof tickOverviewClock==='function') tickOverviewClock();
@@ -660,7 +653,7 @@ function personalForm(t){
   dialogForm(t?'编辑临时任务':'新建临时任务',field('title','任务名称',t?.title,{required:true,attrs:'maxlength="120"'})+area('description','任务说明',t?.description,{max:2000})+field('due_at','截止日期',t?.due_at,{type:'date'})+(t?selectField('status','状态',mapOptions(statuses,t.status),true):''),{form:'personal',id:t?.id,commit:t?'保存修改':'创建临时任务'});
 }
 function extension(page){
-  return `${pageHead(nav[page][0])}<section class="extension">${empty('此模块暂未启用','',btn('返回工作概览','go-overview',{icon:'back'}))}</section>`;
+  return `${pageHead(nav[page][0])}<section class="extension">${empty('此模块暂未启用','',btn('返回我的工作','go-overview',{icon:'back'}))}</section>`;
 }
 /* 通用图检索：把共享版页面整页嵌进来。
    那个服务自己带 X-Frame-Options: DENY，直连会被浏览器拒绝，所以走 /tools 的只读转发。 */
@@ -1023,6 +1016,7 @@ function memberTable(items){
 }
 function results(page, includeHtml=true){
   const f = filters[page];
+  if(['tasks','drawings'].includes(page) && typeof viewResults==='function'){const shown = viewResults(page,includeHtml);if(shown) return shown;}
   if(page==='tasks' && f.scope==='dispatch'){
     const items=(state.dispatch_requests || []).filter(r=>(!f.status || r.status===f.status) && (!f.project || String(r.project_id)===f.project) && matches(f.q,r.title,r.project_name,memberName(r.assignee_id),memberName(r.requester_id)));
     return {count:`共 ${items.length} 条申请`, html: includeHtml ? dispatchTable(items) : ''};
@@ -1085,6 +1079,24 @@ function recordLink(kind,id){
   if(kind === 'project' && project(id)) return actionText(projectName(id),kind,id);
   if(kind === 'member' && canViewDirectory() && state.org?.nodes.some(n => n.id === id)) return actionText(memberName(id),kind,id);
   return esc(kind === 'project' ? projectName(id) : memberName(id));
+}
+// 详情弹窗的两栏版式（参照 Jira 工作项与 Lark 记录详情）：左栏是内容，右栏是状态、审签记录和各项属性。
+function detailLayout(main,side){return `<div class="dl"><div class="dl-main">${main}</div><aside class="dl-side" aria-label="详情">${side}</aside></div>`;}
+function sideStatus(tagHtml){return `<p class="dl-status"><span>状态</span>${tagHtml}</p>`;}
+function fieldRows(rows){return `<dl class="fr">${rows.map(([key,value]) => `<div><dt>${esc(key)}</dt><dd>${value}</dd></div>`).join('')}</dl>`;}
+// 审签记录（参照 Lark 审批详情）：每个环节一行，写明处理人、是否完成以及完成时间。
+function approvalRecord(d,events=[]){
+  const step = {draft:'draft',returned:'draft',checking:'checking',reviewing:'reviewing',approving:'approving',awaiting_stamp:'awaiting_stamp',stamped:'awaiting_stamp'}[d.status];
+  const stages = [['draft','设计',d.author_id,'submitted'],['checking','标准化',d.checker_id,'checked'],['reviewing','审核',d.reviewer_id,'reviewed'],...(d.approver_id == null ? [] : [['approving','批准',d.approver_id,'approved']]),['awaiting_stamp','盖章',d.stamper_id,'stamped']];
+  const at = d.status === 'stamped' ? stages.length : stages.findIndex(([status]) => status === step);
+  const last = action => (events || []).filter(e => e.action === action && (!e.version || !d.version || e.version === d.version)).pop();
+  const person = id => { const m = member(id); return id == null ? '<span class="muted">未指定</span>' : `<span class="who">${m ? avatar(m) : ''}<span>${esc(memberName(id))}</span></span>`; };
+  return `<ol class="approval" aria-label="审签记录">${stages.map(([status,label,id,action],index) => {
+    const phase = index < at ? 'done' : index === at ? 'current' : 'todo';
+    const hit = phase === 'done' ? last(action) : null;
+    const note = phase === 'done' ? `<span>已完成</span>${hit ? ` · ${time(hit.created_at,true)}` : ''}` : phase === 'todo' ? '<span>未开始</span>' : `<span>${d.status === 'returned' ? '待修改' : d.status === 'draft' ? '草稿' : '处理中'}</span>`;
+    return `<li class="${phase}"${phase === 'current' ? ' aria-current="step"' : ''}><strong>${label}</strong>${person(id)}<small>${note}</small></li>`;
+  }).join('')}</ol>`;
 }
 function openDialog(title, content, {wide=false, footer='', form='', id=null, projectId=null, version=null, stage=null, back=false}={}){
   const backButton = back ? `<button type="button" class="button icon dialog-back" data-action="dialog-back" aria-label="返回上一级" title="返回上一级">${icon('back')}</button>` : '';
@@ -1287,8 +1299,8 @@ function showProject(p){
   const ready = state.drawings.filter(d => d.project_id === p.id && d.status === 'awaiting_stamp' && d.can_stamp);
   const converting = ready.filter(d => d.pdf_state === 'pending' || d.pdf_state === 'running').length;
   const all = state.drawings.filter(d => d.project_id === p.id && d.version > 0);
-  const controls = `${canProject() ? btn('编辑项目','edit-project',{icon:'edit',id:p.id}) : ''}${canProject() ? btn('删除项目','delete-project',{id:p.id,icon:'close'}) : ''}${p.status !== 'closed' && canRootTask() ? btn('派发任务','new-task',{icon:'plus',project:p.id}) : ''}${p.status !== 'closed' && canDraw() ? `${btn('文件夹上传','drawing-batch',{icon:'folder',project:p.id})}${btn('新建图纸','new-drawing',{icon:'plus',project:p.id})}` : ''}${all.length ? btn(`连续翻图（${all.length} 张）`,'viewer-project',{id:p.id,icon:'layers'}) : ''}${ready.length ? btn(converting ? `整项目盖章（${ready.length} 张）· 转换中` : `整项目盖章（${ready.length} 张）`,'project-stamp',{id:p.id,icon:'stamp',disabled:!!converting}) : ''}`;
-  openDialog(p.name,`${kv([['项目编号',`<span class="mono">${esc(p.code)}</span>`],['状态',tag(projectStatus,p.status)],['进度',progressBar(p)],['项目截止日期',p.due_at ? time(p.due_at) : '未设置'],['创建人',recordLink('member',p.created_by)],['创建时间',time(p.created_at,true)],['更新时间',time(p.updated_at,true)]])}${description(p.description)}${detail('项目分工',assignmentSummary(p))}${progressPicker(p)}${controls ? `<div class="detail-actions">${controls}</div>` : ''}${detail(`待办任务（${tasks.length}）`,tasks.length ? taskTable(tasks,true) : empty('暂无可见任务'))}${detail(`图纸包（${packs.length}）`,packs.length ? packageTable(packs) : empty('暂无图纸包','文件夹上传的整包图纸会出现在这里。'))}${detail(`单张图纸（${drawings.length}）`,drawings.length ? drawingTable(drawings,true) : empty('暂无可见图纸'))}`,{wide:true});
+  const controls = `${p.status !== 'closed' && canRootTask() ? btn('派发任务','new-task',{icon:'plus',project:p.id,primary:true}) : ''}${p.status !== 'closed' && canDraw() ? `${btn('文件夹上传','drawing-batch',{icon:'folder',project:p.id})}${btn('新建图纸','new-drawing',{icon:'plus',project:p.id})}` : ''}${all.length ? btn(`连续翻图（${all.length} 张）`,'viewer-project',{id:p.id,icon:'layers'}) : ''}${ready.length ? btn(converting ? `整项目盖章（${ready.length} 张）· 转换中` : `整项目盖章（${ready.length} 张）`,'project-stamp',{id:p.id,icon:'stamp',disabled:!!converting}) : ''}${canProject() ? btn('编辑项目','edit-project',{icon:'edit',id:p.id})+btn('删除项目','delete-project',{id:p.id,icon:'close'}) : ''}`;
+  openDialog(p.name,detailLayout(`${controls ? `<div class="detail-actions">${controls}</div>` : ''}${description(p.description)}${detail('项目分工',assignmentSummary(p))}${detail(`待办任务（${tasks.length}）`,tasks.length ? taskTable(tasks,true) : empty('暂无可见任务'))}${detail(`图纸包（${packs.length}）`,packs.length ? packageTable(packs) : empty('暂无图纸包','文件夹上传的整包图纸会出现在这里。'))}${detail(`单张图纸（${drawings.length}）`,drawings.length ? drawingTable(drawings,true) : empty('暂无可见图纸'))}`,`${sideStatus(tag(projectStatus,p.status))}${progressPicker(p)}${fieldRows([['项目编号',`<span class="mono">${esc(p.code)}</span>`],['项目截止日期',p.due_at ? time(p.due_at) : '未设置'],['创建人',recordLink('member',p.created_by)],['创建时间',time(p.created_at,true)],['更新时间',time(p.updated_at,true)]])}`),{wide:true});
 }
 function projectForm(p){
   dialogForm(p ? '编辑项目' : '新建项目',`<div class="form-grid">${field('code','项目编号',p?.code,{required:true,attrs:'maxlength="40"'})}${field('name','项目名称',p?.name,{required:true,attrs:'maxlength="120"'})}${selectField('status','状态',mapOptions(projectStatus,p?.status || 'active'),true)}${field('due_at','项目截止日期',p?.due_at,{type:'date'})}</div>${area('description','项目说明',p?.description)}`,{form:'project',id:p?.id,returnTo:p ? 'project' : '',commit:p ? '保存修改' : '创建项目'});
@@ -1315,13 +1327,13 @@ function taskChain(t){
 function showTask(t){
   const descendants = state.tasks.filter(item => item.parent_id === t.id && item.project_id === t.project_id).sort(byDue);
   const controls = `${t.can_update ? btn('更新状态','task-status',{id:t.id,icon:'edit',primary:true}) : ''}${t.can_delegate && t.status !== 'done' ? btn('下派子任务','new-task',{id:t.id,project:t.project_id,icon:'plus'}) : ''}`;
-  openDialog(t.title,`${kv([['所属项目',recordLink('project',t.project_id)],['状态',tag(taskStatus,t.status)],['负责人',recordLink('member',t.assignee_id)],['派发人',recordLink('member',t.created_by)],['截止日期',`<span class="${isLate(t) ? 'late' : ''}">${time(t.due_at)}${isLate(t) ? ' · 已逾期' : ''}</span>`],['更新时间',time(t.updated_at,true)]])}${description(t.description)}${controls ? `<div class="detail-actions">${controls}</div>` : ''}${detail('派发链',taskChain(t))}${descendants.length ? detail(`直属子任务（${descendants.length}）`,taskTable(descendants,true)) : ''}`,{wide:true});
-  const receipt = document.createElement('p');
+  openDialog(t.title,detailLayout(`${controls ? `<div class="detail-actions">${controls}</div>` : ''}${description(t.description)}${detail('派发链',taskChain(t))}${descendants.length ? detail(`直属子任务（${descendants.length}）`,taskTable(descendants,true)) : ''}`,`${sideStatus(tag(taskStatus,t.status))}${fieldRows([['所属项目',recordLink('project',t.project_id)],['负责人',recordLink('member',t.assignee_id)],['派发人',recordLink('member',t.created_by)],['截止日期',`<span class="${isLate(t) ? 'late' : ''}">${time(t.due_at)}${isLate(t) ? ' · 已逾期' : ''}</span>`],['完成进度',`<span class="mw-pct"><span><i style="width:${Number(t.progress) || 0}%"></i></span><b>${Number(t.progress) || 0}%</b></span>`],['签收','<span id="task-receipt"></span>'],['更新时间',time(t.updated_at,true)]])}`),{wide:true});
+  const receipt = document.createElement('span');
   receipt.innerHTML = t.received_at ? `签收时间 ${time(t.received_at,true)}` : '尚未签收';
-  dialog.querySelector('.dialog-body').append(receipt);
+  (dialog.querySelector('#task-receipt') || dialog.querySelector('.dialog-body')).append(receipt);
   if(!t.received_at && t.assignee_id === state.user.id){
     const button = document.createElement('button');
-    button.className = 'button';
+    button.className = 'button compact';
     button.textContent = '签收任务';
     receipt.append(' ',button);
     button.onclick = async () => {
@@ -1334,7 +1346,7 @@ function showTask(t){
     };
   }
 }
-const dispatchStatus={pending:['待审批','amber'],approved:['已派发','green'],rejected:['已退回','red'],cancelled:['已撤回','gray']};
+const dispatchStatus={pending:['待审批','blue'],approved:['已派发','green'],rejected:['已退回','red'],cancelled:['已撤回','gray']};
 function dispatchTable(items){
   if(!items.length) return empty('暂无跨组派工申请');
   return table(['任务 / 项目','负责人','与我相关','状态'],items.map(r=>`<tr><td>${actionText(r.title,'dispatch',r.id)}<small class="subline">${esc(r.project_name)}</small></td><td>${esc(memberName(r.assignee_id))}</td><td>${[r.approver_id===state.user.id?'审批':'',r.cc_id===state.user.id?'抄送':'',r.requester_id===state.user.id?'发起':''].filter(Boolean).join(' / ')}</td><td>${tag(dispatchStatus,r.status)}</td></tr>`),'跨组派工');
@@ -1577,7 +1589,8 @@ function schedulePreview(id){
 function drawingWorkflow(d){
   const step = {draft:'draft',returned:'draft',checking:'checking',reviewing:'reviewing',approving:'approving',awaiting_stamp:'awaiting_stamp',stamped:'awaiting_stamp'}[d.status];
   const stages = [['draft','设计',d.author_id],['checking','标准化',d.checker_id],['reviewing','审核',d.reviewer_id],...(d.approver_id == null ? [] : [['approving','批准',d.approver_id]]),['awaiting_stamp','盖章',d.stamper_id]];
-  return `<ol class="workflow" aria-label="图纸流程">${stages.map(([status,label,id]) => `<li${step === status && d.status !== 'stamped' ? ' class="current" aria-current="step"' : ''}><strong>${label}</strong><small>${esc(memberName(id))}</small></li>`).join('')}</ol>`;
+  const at = d.status === 'stamped' ? stages.length : stages.findIndex(([status]) => status === step);
+  return `<ol class="workflow" aria-label="图纸流程">${stages.map(([status,label,id],index) => `<li${index === at ? ' class="current" aria-current="step"' : index < at ? ' class="done"' : ''}><strong>${label}</strong><small>${esc(memberName(id))}</small></li>`).join('')}</ol>`;
 }
 function drawingEvents(events){
   return events?.length ? `<ol class="timeline">${events.slice().reverse().map(e => `<li><strong>${actions[e.action] || '处理图纸'}</strong> <small class="muted">${e.version ? `V${esc(e.version)} · ` : ''}${esc(memberName(e.actor_id))} · ${time(e.created_at,true)}</small>${description(e.note)}</li>`).join('')}</ol>` : empty('暂无流转记录');
@@ -1631,7 +1644,7 @@ function renderDrawing({drawing:d,events,versions,preview,preview_state,package:
     return `<tr><td>${label}</td><td>${hit ? `<strong>${esc(hit.name)}</strong>` : '<span class="muted">未签</span>'}</td><td>${hit ? time(hit.created_at,true) : '—'}</td></tr>`;
   });
   const signNote = '审批人选定位置并签字后，可在 PDF 中查看签名。';
-  openDialog(d.title,`${kv([['图纸编号',`<span class="mono">${esc(d.code)}</span>`],['所属项目',recordLink('project',d.project_id)],...(pkg ? [['所属图纸包',actionText(pkg.name,'package',pkg.id)]] : []),...(d.folder ? [['来源目录',esc(d.folder)]] : []),['当前状态',tag(drawingStatus,d.status)],['当前版本',d.version ? `V${esc(d.version)}` : '未提交'],['当前处理人',d.current_assignee_id == null ? '—' : recordLink('member',d.current_assignee_id)],['更新时间',time(d.updated_at,true)],...(d.stamp_reference ? [['盖章凭据',esc(d.stamp_reference)]] : []),...(d.has_stamped_pdf ? [['印章位置',`第 ${Number(d.stamp_page) + 1} 页`]] : [])])}${description(d.description)}${controls ? `<div class="detail-actions">${controls}</div>` : ''}${packageNote}${detail('图纸审阅',reviewHtml(d,preview,preview_state))}${detail('标题栏签名',`${table(['签字栏','签名','时间'],signRows,'标题栏签名')}<p class="subline">${signNote}</p>`)}${detail(d.approver_id == null ? '三级审签 · 独立盖章' : '四级审签 · 独立盖章',drawingWorkflow(d))}${detail('版本与文件',drawingVersions(d,versions))}${detail('流转记录',drawingEvents(events))}`,{wide:true,back:Boolean(detailBack)});
+  openDialog(d.title,detailLayout(`${controls ? `<div class="detail-actions">${controls}</div>` : ''}${packageNote}${description(d.description)}${detail('图纸审阅',reviewHtml(d,preview,preview_state))}${detail('标题栏签名',`${table(['签字栏','签名','时间'],signRows,'标题栏签名')}<p class="subline">${signNote}</p>`)}${detail('版本与文件',drawingVersions(d,versions))}${detail('流转记录',drawingEvents(events))}`,`${sideStatus(tag(drawingStatus,d.status))}<h3 class="dl-title">${d.approver_id == null ? '三级审签 · 独立盖章' : '四级审签 · 独立盖章'}</h3>${approvalRecord(d,events)}${fieldRows([['图纸编号',`<span class="mono">${esc(d.code)}</span>`],['所属项目',recordLink('project',d.project_id)],...(pkg ? [['所属图纸包',actionText(pkg.name,'package',pkg.id)]] : []),...(d.folder ? [['来源目录',esc(d.folder)]] : []),['当前版本',d.version ? `V${esc(d.version)}` : '未提交'],['当前处理人',d.current_assignee_id == null ? '—' : recordLink('member',d.current_assignee_id)],['更新时间',time(d.updated_at,true)],...(d.stamp_reference ? [['盖章凭据',esc(d.stamp_reference)]] : []),...(d.has_stamped_pdf ? [['印章位置',`第 ${Number(d.stamp_page) + 1} 页`]] : [])])}`),{wide:true,back:Boolean(detailBack)});
   const body=dialog.querySelector('.dialog-body'), section=body.querySelector('.detail-section');
   if(preview || revising){
     dialog.classList.add('review-dialog');
@@ -1889,13 +1902,7 @@ function renderPackage({set:s,drawings,events,bundle=null}){
       ? `<p class="notice">包内还有 ${s.converting_count} 张正在转换，整包盖章需等待全部 PDF 就绪。</p>`
       : sealed
         ? `<p class="notice">整包带章 PDF 是按图号顺序合并的一份文件，带封面，可直接打印或存档${bundle ? `（${bundle.pages} 页 · ${size(bundle.size)} · ${time(bundle.created_at,true)} 生成）` : '，第一次下载时会现场合并，页数多需要等几秒'}。</p>` : '';
-  openDialog(s.name,`${kv([['所属项目',recordLink('project',s.project_id)],['包状态',tag(drawingStatus,s.status)],
-    ['图纸数量',`${s.count} 张${s.stamped_count ? ` · 已盖 ${s.stamped_count} 张` : ''}`],
-    ['当前处理人',s.current_assignee_id == null ? '—' : recordLink('member',s.current_assignee_id)],
-    ['审签流程',esc(flow)],['创建时间',time(s.created_at,true)],['更新时间',time(s.updated_at,true)]])}
-    ${controls ? `<div class="detail-actions">${controls}</div>` : ''}${hint}
-    ${detail(`包内图纸（${drawings.length}）`,drawings.length ? drawingTable(drawings,true) : empty('包内暂无图纸'))}
-    ${detail('流转记录',packageEvents(events))}`,{wide:true});
+  openDialog(s.name,detailLayout(`${controls ? `<div class="detail-actions">${controls}</div>` : ''}${hint}${detail(`包内图纸（${drawings.length}）`,drawings.length ? drawingTable(drawings,true) : empty('包内暂无图纸'))}${detail('流转记录',packageEvents(events))}`,`${sideStatus(tag(drawingStatus,s.status))}<h3 class="dl-title">${s.approver_id == null ? '三级审签 · 独立盖章' : '四级审签 · 独立盖章'}</h3>${approvalRecord(s,events)}${fieldRows([['所属项目',recordLink('project',s.project_id)],['图纸数量',`${s.count} 张${s.stamped_count ? ` · 已盖 ${s.stamped_count} 张` : ''}`],['当前处理人',s.current_assignee_id == null ? '—' : recordLink('member',s.current_assignee_id)],['创建时间',time(s.created_at,true)],['更新时间',time(s.updated_at,true)]])}`),{wide:true});
   deliveryControls(s,true,bundle);
 }
 
@@ -2378,11 +2385,11 @@ function syncManagerOptions(form){
 const appearanceModes={dark:'深色',light:'浅色',system:'跟随系统'};
 const systemDark=window.matchMedia('(prefers-color-scheme: dark)');
 function materialLabel(level){return level===0?'通透':level===50?'标准':level===100?'不透明':`${level}%`;}
-let appearanceKey, appearanceMode='dark', materialLevel=50, lastFrame='';
+let appearanceKey, appearanceMode='light', materialLevel=50, lastFrame='';
 function syncAppearance(){
   const key=state?.user ? `engineering.appearance.${state.user.id}` : '';
   if(appearanceKey!==key){
-    appearanceKey=key; appearanceMode='dark';materialLevel=50;
+    appearanceKey=key; appearanceMode='light';materialLevel=50;
     try{
       const saved=key && localStorage.getItem(key), material=key && localStorage.getItem(key+'.material');
       if(Object.hasOwn(appearanceModes,saved)) appearanceMode=saved;
@@ -2394,7 +2401,7 @@ function syncAppearance(){
   document.documentElement.dataset.material=materialLevel===100?'opaque':'glass';
   document.documentElement.style.setProperty('--glass-alpha',String(.55+.0045*materialLevel));
   document.documentElement.style.setProperty('--card-alpha',String(.47+.0042*materialLevel));
-  document.querySelector('meta[name="theme-color"]').content=theme==='dark'?'#191a20':'#f6f7f9';
+  document.querySelector('meta[name="theme-color"]').content=theme==='dark'?'#0b1220':'#101b2d';
   if(window.pywebview?.api?.window_theme && lastFrame!==theme){
     lastFrame=theme; Promise.resolve(window.pywebview.api.window_theme(theme)).catch(()=>{lastFrame='';});
   }
@@ -2555,6 +2562,7 @@ async function changeAccount(kind,userId,button){
 async function clickAction(button){
   const {action,id,project:selectedProject} = button.dataset;
   if(action.startsWith('local-')) return localAction(button,action.slice(6),id);
+  if(action.startsWith('view-')) return typeof viewAction==='function' ? viewAction(button,action.slice(5),id) : undefined;
   if(action.startsWith('board-')){
     if(typeof boardAction==='function') return boardAction(action,id);
     if(action==='board-dispatch') return openDialog('跨组派工',dispatchTable(state.dispatch_requests),{wide:true});
@@ -2639,7 +2647,7 @@ async function clickAction(button){
     case 'drawing-batch': return drawingBatch(selectedProject);
     case 'batch-stop': batchState.stop = true; return;
     case 'batch-failures': return openDialog('未入库的文件',`<p class="notice">这些文件没有创建图纸或新版本，需要你确认后单独处理。</p><ul class="failure-list">${batchFailures.map(item => `<li><strong class="wrap">${esc(item.name)}</strong><span class="late">${esc(item.message)}</span></li>`).join('')}</ul>`);
-    case 'go-drawings': closeDialog(); return go('projects');
+    case 'go-drawings': closeDialog(); return go('drawings');
     case 'drawing-reconvert': {
       button.disabled = true;
       try{

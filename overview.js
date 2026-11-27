@@ -1,9 +1,9 @@
 'use strict';
 
-const boardColors = ['#bca8fa','#86dec3','#ffc37d','#f99ca8','#94c9ff','#def18a','#faadce','#88deed'];
+const boardColors = ['#3370FF','#2EA121','#DE7802','#7F3BF5','#078372','#D83931','#4954E6','#D99904'];
 const boardShortcuts = ['attendance','bom'];
-const board = {project:null, month:null, day:'', wheelAt:0};
-function resetOverview(){Object.assign(board,{project:null,month:null,day:'',wheelAt:0});}
+const board = {project:null, month:null, day:'', wheelAt:0, filter:'all'};
+function resetOverview(){Object.assign(board,{project:null,month:null,day:'',wheelAt:0,filter:'all'});}
 function boardKey(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
 function boardLink(kind,id){return `#projects/${kind}/${encodeURIComponent(id)}`;}
 function openProjectRoute(){
@@ -23,16 +23,53 @@ function boardButton(action,id,label,symbol,extra=''){
 function boardHeading(label,title,controls=''){
   return `<header class="op-head"><div><small>${label}</small><h2>${title}</h2></div>${controls}</header>`;
 }
+function homeRow(e){
+  // 一行 = 一件事：类型图标、名称、所属项目、状态、时间。
+  const symbol = {task:'task',personal:'clock',dispatch:'users',set:'folder',drawing:'file'}[e.type];
+  const inner = `<span class="type ${e.type}">${icon(symbol)}</span><span class="mw-title">${esc(e.title)}</span><span class="mw-proj">${e.project ? chip(e.project) : ''}</span><span class="mw-state">${e.state}</span><span class="mw-when">${e.when}</span>`;
+  // 都在当前页直接打开详情，关掉以后仍然留在「我的工作」。
+  const action = {task:'task',personal:'personal',dispatch:'dispatch',set:'inbox-set',drawing:'drawing'}[e.type];
+  return `<li><button type="button" class="mw-row" data-action="${action}" data-id="${e.id}">${inner}</button></li>`;
+}
 function boardInbox(){
-  const tasks = state.tasks.filter(t=>taskMine(t) && t.status==='progress').sort(byDue);
-  const reqs = (state.dispatch_requests || []).filter(r=>r.needs_ack || r.status==='pending' && r.approver_id===state.user.id);
-  const workflow=[...todoMap(state).values()].filter(({kind,item})=>['drawing','set'].includes(kind)&&project(item.project_id)?.status!=='closed').map(({kind,item})=>({type:kind,id:item.id,title:item.title||item.name,project:projectName(item.project_id),note:drawingStatus[item.status]?.[0]||'待处理'}));
-  const entries = [...workflow,...reqs.map(r=>({type:'dispatch',id:r.id,title:r.title,project:r.project_name,note:r.needs_ack?'派工退回':'待审批'})),
-    ...myPersonalTasks().filter(t=>t.status==='progress').map(t=>({type:'personal',id:t.id,title:t.title,project:'个人临时任务',note:t.due_at?`${isLate(t)?'逾期':'截止'} ${t.due_at.slice(5)}`:'进行中'})),
-    ...tasks.map(t=>({type:'task',id:t.id,title:t.title,project:projectName(t.project_id),note:`${isLate(t)?'逾期':'截止'} ${t.due_at.slice(5)} · ${t.progress || 0}%`}))];
-  const controls=`<div class="op-controls">${canDraw()&&state.projects.some(p=>p.status!=='closed')?`<button type="button" class="op-btn" data-action="new-drawing" title="发起单图审签" aria-label="发起单图审签">${icon('file')}</button><button type="button" class="op-btn" data-action="drawing-batch" title="提交图纸包" aria-label="提交图纸包">${icon('upload')}</button>`:''}<button type="button" class="op-btn" data-action="new-personal" title="新建临时任务" aria-label="新建临时任务">${icon('plus')}</button><a href="#projects" class="op-btn" title="进入项目管理" aria-label="进入项目管理">${icon('arrow')}</a></div>`;
-  const row=e=>{const contents=`<span class="op-item-dot${e.type==='personal'?' dot-personal':''}"></span><span><b>${esc(e.title)}</b><small>${esc(e.project)}</small></span><em>${esc(e.note)}</em>`;return ['set','drawing'].includes(e.type)?`<button class="op-work-item" data-action="${e.type==='set'?'inbox-set':'drawing'}" data-id="${e.id}">${contents}</button>`:`<a href="${boardLink(e.type,e.id)}">${contents}</a>`;};
-  return `<section class="op-inbox" id="overview-tasks">${boardHeading('01 / INBOX','待办任务',controls)}<div class="op-total">${String(entries.length).padStart(2,'0')}<small>项待办</small></div>${entries.length ? `<ul class="op-todos">${entries.map(e=>`<li>${row(e)}</li>`).join('')}</ul>` : '<p class="op-quiet">当前没有需要处理的任务</p>'}</section>`;
+  // 我的工作回答两个问题（参照 Jira「For you」与 Lark 审批中心的「待办 / 我发起的」）：
+  // 现在有什么等我处理；我交上去的图纸走到哪一步、在谁手里。
+  const uid = state.user.id;
+  const open = item => project(item.project_id)?.status!=='closed';
+  const soon = boardKey(new Date(Date.now()+7*864e5));
+  const dueOf = t => {
+    const due = t.due_at ? String(t.due_at).slice(0,10) : '';
+    return {due, late:Boolean(due) && isLate(t), week:Boolean(due) && !isLate(t) && due<=soon, when:dueLabel(t)};
+  };
+  const waiting = [...todoMap(state).values()].filter(({kind,item})=>['drawing','set'].includes(kind) && open(item))
+    .map(({kind,item})=>({type:kind,id:item.id,title:item.title || item.name,project:projectName(item.project_id),state:tag(drawingStatus,item.status),when:`<span class="due none">${updatedAgo(item.updated_at)}</span>`}));
+  const approvals = (state.dispatch_requests || []).filter(r=>r.needs_ack || r.status==='pending' && r.approver_id===uid)
+    .map(r=>({type:'dispatch',id:r.id,title:r.title,project:r.project_name,state:`<span class="tag ${r.needs_ack ? 'red' : 'blue'}">${r.needs_ack ? '派工退回' : '待审批'}</span>`,when:''}));
+  const mine = [...state.tasks.filter(t=>taskMine(t) && t.status==='progress').sort(byDue).map(t=>({type:'task',id:t.id,title:t.title,project:projectName(t.project_id),state:`<span class="mw-pct"><span><i style="width:${Number(t.progress) || 0}%"></i></span><b>${Number(t.progress) || 0}%</b></span>`,...dueOf(t)})),
+    ...myPersonalTasks().filter(t=>t.status==='progress').map(t=>({type:'personal',id:t.id,title:t.title,project:'',state:chip('临时任务'),...dueOf(t)}))];
+  const all = [...waiting,...approvals,...mine];
+  const counts = {all:all.length, late:all.filter(e=>e.late).length, week:all.filter(e=>e.week).length};
+  if(!counts[board.filter]) board.filter = 'all';
+  const keep = e => board.filter==='all' || e[board.filter];
+  const group = (title,items) => {
+    const list = items.filter(keep);
+    return list.length ? `<section class="mw-group"><h3>${title}<b>${list.length}</b></h3><ul class="mw-list">${list.map(homeRow).join('')}</ul></section>` : '';
+  };
+  const chips = `<div class="seg" role="group" aria-label="筛选">${[['all','全部'],['late','已逾期'],['week','7 天内到期']].map(([id,label])=>`<button type="button" data-action="board-filter" data-id="${id}" aria-pressed="${board.filter===id}"${id!=='all' && !counts[id] ? ' disabled' : ''}><span>${label}</span><b>${counts[id]}</b></button>`).join('')}</div>`;
+  const todo = group('待我处理的图纸',waiting)+group('待我审批的派工',approvals)+group('我的任务',mine);
+  const moving = ['checking','reviewing','approving','awaiting_stamp'];
+  const sentRow = (type,item,title) => ({type,id:item.id,title,project:projectName(item.project_id),state:tag(drawingStatus,item.status),when:item.current_assignee_id == null ? '' : who(item.current_assignee_id)});
+  const sent = [...packages().filter(s=>s.author_id===uid && moving.includes(s.status) && open(s)).map(s=>sentRow('set',s,s.name)),
+    ...state.drawings.filter(d=>!d.set_id && d.author_id===uid && moving.includes(d.status) && open(d)).map(d=>sentRow('drawing',d,d.title))];
+  const columns = last => `<div class="mw-cols" aria-hidden="true"><span></span><span>事项</span><span>项目</span><span>状态</span><span>${last}</span></div>`;
+  return `<section class="home-panel" id="overview-tasks" aria-label="需要我处理"><header class="home-head"><h2>需要我处理</h2>${chips}</header>${todo ? columns('截止日期')+todo : `<p class="home-empty">${all.length ? '没有符合筛选条件的事项' : '当前没有需要处理的事项'}</p>`}</section>${sent.length ? `<section class="home-panel mw-sent" aria-label="我提交的图纸"><header class="home-head"><h2>我提交的图纸</h2><span class="home-count">${sent.length}</span></header>${columns('当前处理人')}<ul class="mw-list">${sent.map(homeRow).join('')}</ul></section>` : ''}`;
+}
+function boardProjects(){
+  // 我能看到的进行中项目：按截止日期排序，一行给出编号、截止日期和进度，点开看详情。
+  const items = state.projects.filter(p=>p.status!=='closed').sort((x,y)=>String(x.due_at||'9999').localeCompare(String(y.due_at||'9999')) || byRecent(x,y));
+  const shown = items.slice(0,8);
+  const row = p => `<li><button type="button" class="pj-row" data-action="project" data-id="${p.id}"><span class="pj-main"><b>${esc(p.name)}</b><small><span class="mono">${esc(p.code)}</span>${p.due_at ? ` · <span>截止 ${esc(p.due_at.slice(0,10))}</span>` : ''}</small></span>${progressBar(p)}</button></li>`;
+  return `<section class="home-panel" id="home-projects" aria-label="我的项目"><header class="home-head"><h2>我的项目</h2><span class="home-count">${items.length}</span><a class="text-button" href="#projects">全部项目</a></header>${shown.length ? `<ul class="mw-list">${shown.map(row).join('')}</ul>` : '<p class="home-empty">暂无进行中的项目</p>'}</section>`;
 }
 function deckProjects(){return [...state.projects].sort((a,b)=>Number(a.status==='closed')-Number(b.status==='closed') || byRecent(a,b) || b.id-a.id);}
 function deckContents(){
@@ -153,6 +190,7 @@ function shortcutBar(){const keys=state.overview_prefs?.shortcuts || [];
   return `<section class="op-shortcuts">${boardHeading('06 / LAUNCHER','快捷指令')}<div>${keys.filter(k=>boardShortcuts.includes(k)).map(k=>`<a href="#${k}">${icon(nav[k][1])}${esc(nav[k][0])}</a>`).join('')}${boardButton('shortcuts','','设置快捷指令','plus')}</div></section>`;
 }
 function boardAction(action,id){
+  if(action==='board-filter'){board.filter=id;return render();}
   if(action==='board-flip') return flipProject(Number(id));
   if(action==='board-project') return flipProject(0,Number(id));
   if(action==='board-month'){const date=board.month || new Date(); board.month=Number(id)?new Date(date.getFullYear(),date.getMonth()+Number(id),1):null; board.day=''; return renderCalendar();}
@@ -166,5 +204,5 @@ function overview(){
   const dateParts=longDayFormat.formatToParts(date);
   const weekday=dateParts.find(part=>part.type==='weekday')?.value || '';
   const monthDay=dateParts.filter(part=>part.type!=='weekday').map(part=>part.value).join('').trim();
-  return `<div id="ops-board"><header class="op-title"><h1>工作概览</h1><time datetime="${boardKey(date)}"><span>${date.getFullYear()} 年 ${esc(monthDay)}</span> <span>${esc(weekday)}</span></time></header><div class="op-grid">${boardInbox()}${clockCard()}<section id="op-deck" tabindex="0" aria-label="项目卡片">${deckContents()}</section><section id="op-calendar">${calendarContents()}</section>${shareCard()}</div>${shortcutBar()}</div>`;
+  return `<div id="ops-board" class="home"><header class="page-head"><div><h1>我的工作</h1><p><time datetime="${boardKey(date)}"><span>${date.getFullYear()} 年 ${esc(monthDay)}</span> <span>${esc(weekday)}</span></time></p></div></header><div class="home-grid"><div class="home-main">${boardInbox()}</div><aside class="home-side">${boardProjects()}${shareCard()}</aside></div></div>`;
 }

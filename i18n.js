@@ -11,7 +11,7 @@
   const KEY = 'engineering.lang';
   const CJK = /[\u3400-\u9fff]/;
   const ATTRS = ['title', 'aria-label', 'placeholder', 'alt', 'aria-valuetext', 'label'];
-  const CONTEXTS = [['@button ', 'button, .button'], ['@weekday ', '.op-days > small']];
+  const CONTEXTS = [['@nav ', '.lk-nav a, .page-head h1'], ['@weekday ', '.op-days > small, .cal-week > span'], ['@button ', 'button, .button']];
   const SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, NOSCRIPT: 1 };
   const exact = new Map(), patterns = [], cache = new Map(), missing = new Set();
   const textMemo = new WeakMap(), attrMemo = new WeakMap();
