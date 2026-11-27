@@ -48,6 +48,21 @@ with wf.database(path, write=True) as db:
     check('overdue counts in the workload match the project total', all(sum(r['late'] for r in p['stats']['load']) == p['stats']['tasks_late'] for p in projects))
     check('a member only sees activity on drawings they author or sign', all(e['mine'] for e in wf.state(db, worker)['feed']))
     check('the activity feed is capped', len(wf.state(db, m(1))['feed']) <= wf.FEED_LIMIT)
+    # 提醒：派发人提醒负责人签收，一天一次
+    db.execute("UPDATE tasks SET status='pending',received_at=NULL WHERE id=4")
+    check('the assigner can remind the assignee', wf.nudge(db, lead, 'tasks', 4)['to'] == [worker['id']])
+    fails('a second reminder on the same day is refused', lambda: wf.nudge(db, lead, 'tasks', 4), 409)
+    fails('the assignee cannot remind themself', lambda: wf.nudge(db, worker, 'tasks', 4))
+    check('the reminder reaches the assignee', any(n['kind'] == 'task' and n['ref_id'] == 4 and n['to_id'] == worker['id'] for n in wf.state(db, worker)['nudges']))
+    check('the sender sees the reminder sent today', any(n['from_id'] == lead['id'] and n['ref_id'] == 4 for n in wf.state(db, lead)['nudges']))
+    # 任务名下的图纸全部盖章后，任务自动完成
+    sheet = db.execute('SELECT id FROM drawings WHERE set_id IS NULL ORDER BY id LIMIT 1').fetchone()['id']
+    db.execute("UPDATE tasks SET status='progress' WHERE id=4")
+    db.execute("UPDATE drawings SET task_id=4,status='reviewing' WHERE id=?", (sheet,))
+    check('a task stays open while a linked drawing is in sign-off', not wf.complete_sealed_task(db, 4) and wf.one(db, 'tasks', 4)['status'] == 'progress')
+    db.execute("UPDATE drawings SET status='stamped' WHERE id=?", (sheet,))
+    check('sealing the last linked drawing completes the task', wf.complete_sealed_task(db, 4) and wf.one(db, 'tasks', 4)['status'] == 'done')
+    check('a task without linked drawings is left alone', not wf.complete_sealed_task(db, 2))
     db.rollback()
 
 print(f'{sum(ok)}/{len(ok)} checks passed')

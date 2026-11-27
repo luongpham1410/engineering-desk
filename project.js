@@ -63,7 +63,7 @@ function projectPage(){
   const people = allocationRows(p);
   const tab = ['dash','tasks','drawings','people'].includes(viewState.ptab) ? viewState.ptab : 'dash';
   const tabs = [['dash','概览',null],['tasks','任务',tasks.length],['drawings','图纸',units.length],['people','分工',people.length]];
-  const tabsHtml = `<div class="pp-tabs" role="tablist" aria-label="项目内容">${tabs.map(([id,label,count])=>`<button type="button" role="tab" data-action="view-ptab" data-id="${id}" aria-selected="${tab===id}"><span>${label}</span>${count==null ? '' : `<b>${count}</b>`}</button>`).join('')}</div>`;
+  const tabsHtml = `<div class="pp-tabs" role="tablist" aria-label="项目内容" data-tabs="project">${(typeof tabOrder==='function' ? tabOrder('project',tabs) : tabs).map(([id,label,count])=>`<button type="button" role="tab" draggable="true" data-action="view-ptab" data-id="${id}" aria-selected="${tab===id}"><span>${label}</span>${count==null ? '' : `<b>${count}</b>`}</button>`).join('')}</div>`;
   let body;
   if(tab==='dash') body = projectDash(p);
   else if(tab==='people') body = `<section class="work" aria-label="分工">${allocationView(people)}</section>`;
@@ -72,7 +72,7 @@ function projectPage(){
     const tools = tab==='tasks' ? searchBar(page,'搜索任务名称、项目、负责人',taskStatus,false) : searchBar(page,'搜索图纸包名称、图号、名称、项目',drawingStatus,false);
     body = `<section class="work" aria-label="${tab==='tasks' ? '任务' : '图纸'}">${viewTabs(page)}<div class="view-tools">${tab==='tasks' ? peopleFilter(page) : ''}${tools}</div>${tab==='drawings' ? conversionBanner() : ''}<div id="results-${page}" class="view-body view-${viewOf(page)}">${results(page).html}</div></section>${countInit(page)}`;
   }
-  return `<div class="pp"><nav class="crumb" aria-label="位置"><a href="#projects">项目</a><span aria-hidden="true">/</span><span class="mono">${esc(p.code)}</span></nav>
+  return `<div class="pp"><nav class="crumb" aria-label="当前位置"><a href="#projects">项目</a><span aria-hidden="true">/</span><span class="mono">${esc(p.code)}</span></nav>
     <header class="page-head pp-head"><div><h1>${projectTile(p,'lg')}<span>${esc(p.name)}</span></h1>${tag(projectStatus,p.status)}</div><div class="page-actions">${projectMenu(p)}</div></header>
     ${p.description ? `<p class="pp-desc">${esc(p.description)}</p>` : ''}${projectFacts(p)}${tabsHtml}${body}</div>`;
 }
@@ -130,7 +130,7 @@ function allocationView(rows){
   };
   return table(['成员','任务','待开始','进行中','已完成','逾期','在手图纸','最久等待'],rows.map(r=>{
     const m = member(r.id), total = r.pending+r.progress+r.done;
-    return `<tr><td>${total ? `<button type="button" class="al-person" data-action="view-member-tasks" data-id="${esc(memberName(r.id))}">` : '<span class="al-person">'}${who(r.id)}${m ? `<small>${esc(roles[m.role]?.[0] || '')}${m.team ? ` · ${esc(m.team)}` : ''}</small>` : ''}${total ? '</button>' : '</span>'}</td><td class="al-cell"><span class="al-total">${total}</span>${bar(r)}</td><td>${num(r.pending)}</td><td>${num(r.progress)}</td><td>${num(r.done)}</td><td>${num(r.late,'late')}</td><td>${num(r.held)}</td><td>${r.longest ? `<span class="wait${r.longest >= STALL_DAYS ? ' stall' : ''}">${r.longest} 天</span>` : '<span class="al-num zero">—</span>'}</td></tr>`;
+    return `<tr><td>${m ? `<button type="button" class="al-person" data-action="view-person" data-id="${r.id}" title="看这个人的任务">` : '<span class="al-person">'}${who(r.id)}${m ? `<small>${esc(roles[m.role]?.[0] || '')}${m.team ? ` · ${esc(m.team)}` : ''}</small>` : ''}${m ? '</button>' : '</span>'}</td><td class="al-cell"><span class="al-total">${total}</span>${bar(r)}</td><td>${num(r.pending)}</td><td>${num(r.progress)}</td><td>${num(r.done)}</td><td>${num(r.late,'late')}</td><td>${num(r.held)}</td><td>${r.longest ? `<span class="wait${r.longest >= STALL_DAYS ? ' stall' : ''}">${r.longest} 天</span>` : '<span class="al-num zero">—</span>'}</td></tr>`;
   }),'分工');
 }
 
@@ -195,6 +195,28 @@ document.addEventListener('submit',async event=>{
 /* ---------- 任务进度：一个任务走四步——派发、签收、进行中、完成。
    界面上不让人去选「新状态」，而是直接给出下一步能做的那一个动作；进度用数得出来的事实表示（图纸盖章数、子任务完成数）。 ---------- */
 function taskKids(t){return state.tasks.filter(item=>item.parent_id===t.id && item.project_id===t.project_id);}
+/* 任务显示到哪一步：后台的任务状态只有待开始、进行中、已完成三个。名下有图纸时，「进行中」再分出两种——
+   图纸都交上去了、正在审签，写「审签中」；有图纸被退回，写「图纸被退回」。图纸全部盖章后，后台把任务自动改成已完成。 */
+function taskStageMap(){return {...taskStatus, reviewing:['审签中','blue'], returned:['图纸被退回','red']};}
+function taskStage(t){
+  if(t.status!=='progress') return t.status;
+  const docs = taskDocs(t);
+  if(!docs.length) return 'progress';
+  if(docs.some(e=>e.status==='returned')) return 'returned';
+  return docs.every(e=>e.status!=='draft') && docs.some(inFlight) ? 'reviewing' : 'progress';
+}
+function taskTag(t){return tag(taskStageMap(),taskStage(t));}
+/* 提醒：派发人和管理员可以提醒负责人（签收、处理）；图纸的设计人、审签人和管理员可以提醒当前处理人。一天一次。 */
+function nudgedToday(kind,id){return (state.nudges || []).some(n=>n.from_id===state.user.id && n.kind===kind && n.ref_id===Number(id) && String(n.created_at).slice(0,10)===todayDate());}
+function canNudgeTask(t){return Array.isArray(state.nudges) && t.status!=='done' && t.assignee_id!==state.user.id && (isAdmin() || t.created_by===state.user.id);}
+function canNudgeDoc(e){
+  const uid = state.user.id;
+  return Array.isArray(state.nudges) && inFlight(e) && !holdersOf(e).includes(uid) && (isAdmin() || [e.author_id,e.checker_id,e.reviewer_id,e.approver_id,e.stamper_id].includes(uid));
+}
+function nudgeButton(kind,id,label,cls='mini-act'){
+  const sent = nudgedToday({tasks:'task',drawings:'drawing',sets:'set'}[kind],id);
+  return `<button type="button" class="${cls} nd" data-action="view-nudge" data-kind="${kind}" data-id="${id}" title="${sent ? '今天已经提醒过，明天可以再提醒一次' : '给对方发一条提醒通知'}"${sent ? ' disabled' : ''}>${icon('bell')}<span>${sent ? '今天已提醒' : label}</span></button>`;
+}
 // 下一步该做什么。负责人先签收，再开始，再完成；管理员可以替负责人开始和完成，但不能替他签收。
 function nextStep(t){
   if(t.status==='done') return null;
@@ -216,6 +238,7 @@ function taskProgressLine(t){
 async function taskStep(id,step,button){
   const t = fromId(state.tasks,String(id));
   if(!t) return;
+  if(step==='finish' && taskDocs(t).some(e=>e.status!=='stamped') && !confirm('这个任务名下还有图纸没有盖章。图纸全部盖章后，任务会自动完成。现在就标为完成吗？')) return;
   if(button) button.disabled = true;
   const path = `tasks/${encodeURIComponent(t.id)}`;
   try{
@@ -241,23 +264,29 @@ function taskHeader(t,kids){
   const docs = taskDocs(t), sealed = docs.filter(e=>e.status==='stamped').length, open = kids.filter(k=>k.status!=='done').length;
   const done = t.status==='done', started = t.status!=='pending';
   const facts = [docs.length ? `图纸 ${sealed}/${docs.length}` : '', kids.length ? `子任务 ${kids.length-open}/${kids.length}` : ''].filter(Boolean).map(text=>`<span>${text}</span>`).join('');
+  const stage = taskStage(t), inReview = ['reviewing','returned'].includes(stage);
+  const kidFact = kids.length ? `<span>子任务 ${kids.length-open}/${kids.length}</span>` : '';
   const steps = [
     ['派发',true,`<span>${time(t.created_at)}</span><span>${esc(memberName(t.created_by))}</span>`],
     ['签收',Boolean(t.received_at),t.received_at ? `<span>${time(t.received_at)}</span>` : `<span>${done ? '—' : '尚未签收'}</span>`],
-    ['进行中',done,started ? (facts || (done ? '' : '<span>—</span>')) : ''],
-    ['完成',done,done ? `<span>${time(t.updated_at)}</span>` : (t.due_at ? `<span class="${isLate(t) ? 'late' : ''}">截止 ${esc(String(t.due_at).slice(0,10))}</span>` : '')]
+    ['进行中',done || inReview,started ? ((docs.length ? kidFact : facts) || (done || inReview ? '' : '<span>—</span>')) : ''],
+    // 名下有图纸时多一步「审签」：图纸交上去以后，在这一步等标准化、审核、批准和盖章。
+    ...(docs.length ? [['审签',done || sealed===docs.length,`<span>图纸已盖章 ${sealed}/${docs.length}</span>${stage==='returned' ? '<span class="late">有图纸被退回</span>' : ''}`]] : []),
+    ['完成',done,done ? `<span>${time(t.updated_at)}</span>` : (t.due_at ? `<span class="${isLate(t) ? 'late' : ''}">截止 ${esc(String(t.due_at).slice(5,10))}</span>` : '')]
   ];
-  // 当前所在的步骤：没签收时是「签收」，已经开始时是「进行中」；两者可以同时成立（没签收也可能已经开始）。
-  const current = i => !done && (i===1 && !t.received_at || i===2 && t.status==='progress');
+  // 当前所在的步骤：没签收时是「签收」；已经开始时是「进行中」，图纸都交上去以后是「审签」。没签收也可能已经开始，所以两者可以同时成立。
+  const current = i => !done && (i===1 && !t.received_at || i===2 && t.status==='progress' && !inReview || i===3 && docs.length && inReview);
   const track = `<ol class="tk-steps" aria-label="任务进度">${steps.map(([label,ok,sub],i)=>`<li class="${ok ? 'is-done' : current(i) ? 'is-now' : ''}"><i aria-hidden="true">${ok ? icon('check') : ''}</i><b>${label}</b><small>${sub}</small></li>`).join('')}</ol>`;
   const step = nextStep(t);
   const blocked = step?.[0]==='finish' && open;
   const primary = step ? `<button type="button" class="button primary" data-action="view-task-step" data-id="${t.id}" data-step="${step[0]}"${blocked ? ' disabled' : ''}>${icon(step[0]==='finish' ? 'check' : step[0]==='start' ? 'arrow' : 'edit')}${step[2]}</button>` : '';
   const ready = step?.[0]==='finish' && !open && (kids.length || docs.length) && sealed===docs.length;
-  const hint = blocked ? `<span class="tk-hint">还有 ${open} 个子任务未完成</span>` : ready ? `<span class="tk-hint ok">${kids.length ? '子任务已全部完成' : '图纸已全部盖章'}</span>` : '';
+  const hint = blocked ? `<span class="tk-hint">还有 ${open} 个子任务未完成</span>` : ready ? `<span class="tk-hint ok">${kids.length ? '子任务已全部完成' : '图纸已全部盖章'}</span>` : !done && docs.length && sealed < docs.length ? `<span class="tk-hint">图纸全部盖章后，任务自动完成</span>` : '';
   // 我不能动手时，写明现在该谁做什么：签收、开始还是完成。
   const verb = done ? '' : !t.received_at ? '签收' : t.status==='pending' ? '开始' : '完成';
   const actor = !step && verb ? `<span class="tk-next"><span>下一步</span>${who(t.assignee_id)}<b>${verb}</b></span>` : '';
+  // 不是自己的任务、对方还没签收或还没做完：派发人和管理员可以提醒一下。
+  const remind = canNudgeTask(t) ? nudgeButton('tasks',t.id,t.received_at ? '提醒处理' : '提醒签收','button compact') : '';
   // 状态只在一个地方改：点状态按钮，菜单里列出「我现在能做的几步」，每一步后面写着会变成什么状态。不能改的人，按钮是灰的，提示里写明谁能改。
   const mine = t.assignee_id===state.user.id;
   const moves = [
@@ -267,14 +296,14 @@ function taskHeader(t,kids){
     t.can_update && t.status==='progress' ? ['back','改回待开始','pending'] : null,
     (t.can_reopen ?? (t.can_update && done)) ? ['reopen',mine || !('can_reopen' in t) ? '重新打开' : '退回重做','progress'] : null
   ].filter(Boolean);
-  const [stText,stTone] = taskStatus[t.status];
+  const [stText,stTone] = taskStageMap()[stage];
   const status = moves.length
     ? `<details class="menu st-menu"><summary class="st-btn ${stTone}" title="更改状态"><span>${stText}</span>${icon('down')}</summary><div class="menu-list" role="menu">${moves.map(([key,label,to,off])=>`<button type="button" class="menu-item" role="menuitem" data-action="view-task-step" data-id="${t.id}" data-step="${key}"${off ? ' disabled' : ''}><span>${label}</span>${to ? `<span class="st-to">${icon('arrow')}${tag(taskStatus,to)}</span>` : ''}</button>`).join('')}</div></details>`
     : `<span class="st-btn ${stTone} is-fixed" title="只有负责人 ${esc(memberName(t.assignee_id))} 或管理员可以更改"><span>${stText}</span></span>`;
   const more = '';
   const up = t.parent_id != null ? fromId(state.tasks,String(t.parent_id)) : null;
   const crumb = t.parent_id == null ? '' : up ? `<button type="button" class="tk-parent" data-action="task" data-id="${up.id}">${icon('back')}<span>父任务</span><b>${esc(up.title)}</b></button>` : `<p class="tk-parent"><span>父任务不可见</span></p>`;
-  return `<div class="tk-head" data-id="${t.id}">${crumb}${track}<div class="detail-actions">${status}${primary}${actor}${hint}</div></div>`;
+  return `<div class="tk-head" data-id="${t.id}">${crumb}${track}<div class="detail-actions">${status}${primary}${actor}${remind}${hint}</div></div>`;
 }
 
 /* ---------- 子任务：父任务面板里的一个清单；派发完就落在这里 ----------
@@ -291,7 +320,7 @@ function subtaskSection(t,kids){
   const done = kids.filter(k=>k.status==='done').length;
   const row = k => {
     const finished = k.status==='done';
-    return `<li class="sub-row${finished ? ' is-done' : ''}" data-sub="${k.id}"><button type="button" class="ck-box" data-action="view-check" data-id="${k.id}" data-done="${finished ? 1 : 0}" aria-pressed="${finished}" aria-label="${finished ? '标为未完成' : '标为已完成'}" title="${k.can_update ? (finished ? '标为未完成' : '标为已完成') : '仅负责人可以更新'}"${k.can_update ? '' : ' disabled'}>${icon('check')}</button><button type="button" class="sub-title" data-action="task" data-id="${k.id}">${esc(k.title)}</button>${who(k.assignee_id)}<span class="sub-due">${finished ? '' : dueLabel(k)}</span><span class="sub-state">${stepButton(k,['receive']) || (finished ? '' : receiptChip(k)) || tag(taskStatus,k.status)}</span></li>`;
+    return `<li class="sub-row${finished ? ' is-done' : ''}" data-sub="${k.id}"><button type="button" class="ck-box" data-action="view-check" data-id="${k.id}" data-done="${finished ? 1 : 0}" aria-pressed="${finished}" aria-label="${finished ? '标为未完成' : '标为已完成'}" title="${k.can_update ? (finished ? '标为未完成' : '标为已完成') : '仅负责人可以更新'}"${k.can_update ? '' : ' disabled'}>${icon('check')}</button><button type="button" class="sub-title" data-action="task" data-id="${k.id}">${esc(k.title)}</button>${who(k.assignee_id)}<span class="sub-due">${finished ? '' : dueLabel(k)}</span><span class="sub-state">${stepButton(k,['receive']) || (finished ? '' : receiptChip(k)) || taskTag(k)}</span></li>`;
   };
   const meter = kids.length ? `<span class="sub-meter"><b>${done}/${kids.length}</b><span class="dv-bar" aria-hidden="true">${done ? `<i class="f-stamped" style="flex:${done}"></i>` : ''}${kids.length > done ? `<i class="f-rest" style="flex:${kids.length-done}"></i>` : ''}</span></span>` : '';
   const add = can ? `<button type="button" class="tb-add sub-add" data-action="new-task" data-id="${t.id}" data-project="${t.project_id}">${icon('plus')}<span>派发子任务</span></button>` : '';
@@ -317,7 +346,8 @@ function toastAction(message,label,run){
   button.className = 'toast-act';
   button.textContent = label;
   button.onclick = () => {toast.hidden = true;run();};
-  toast.append(button);
+  const close = toast.querySelector('.toast-x');
+  if(close) close.before(button); else toast.append(button);
 }
 function taskAssigned(ids,requestIds,parentId){
   const requests = requestIds.map(id=>fromId(state.dispatch_requests,String(id))).filter(Boolean);
@@ -435,13 +465,33 @@ function taskDocLine(t){
   const e = open.find(inFlight) || open[0];
   return `<span class="kb-doc${isStalled(e) ? ' is-stalled' : ''}">${icon('file')}${docState(e)}${docs.length > 1 ? `<b>${docs.length-open.length}/${docs.length}</b>` : ''}</span>`;
 }
+/* 任务里的「审签」：这个任务的图纸从提交到盖章都在这里看、在这里办。
+   一份图纸一块：上面是名称和现在该谁动手（轮到我就是「去审签」，轮到别人可以「提醒」）；
+   中间是五个环节各由谁负责、过了没有；下面是最近的一步（退回时带上退回意见）。 */
+function docSteps(e){
+  const steps = [['draft','设计',e.author_id],['checking','标准化',e.checker_id],['reviewing','审核',e.reviewer_id],...(e.approver_id ? [['approving','批准',e.approver_id]] : []),['awaiting_stamp','盖章',e.stamper_id]];
+  const at = e.status==='stamped' ? steps.length : e.status==='returned' ? 0 : steps.findIndex(s=>s[0]===e.status);
+  return `<ol class="ds-flow" aria-label="审签环节">${steps.map(([key,label,id],i)=>`<li class="${i < at ? 'is-done' : i===at ? (e.status==='returned' ? 'is-back' : 'is-now') : ''}"${i===at ? ' aria-current="step"' : ''}><i aria-hidden="true">${i < at ? icon('check') : ''}</i><b>${label}</b><small>${esc(memberName(id))}</small></li>`).join('')}</ol>`;
+}
+function docLatest(e){
+  const last = (state.feed || []).find(f=>f.kind===(e.pack ? 'set' : 'drawing') && f.ref===e.id);
+  if(!last) return '';
+  return `<p class="dx-last"><b>${esc(memberName(last.actor_id))}</b><span>${typeof feedVerb==='function' ? feedVerb(last) : ''}</span>${typeof ago==='function' ? ago(last.created_at) : ''}${last.note && last.action==='returned' ? `<q class="fd-note">${esc(last.note)}</q>` : ''}</p>`;
+}
 function taskDocsSection(t){
   const docs = taskDocs(t).sort(byWait), p = project(t.project_id), uid = state.user.id;
   const can = canDraw() && p?.status!=='closed' && t.status!=='done' && (isAdmin() || [t.assignee_id,t.created_by].includes(uid));
   if(!docs.length && !can) return '';
-  const row = e => `<li><button type="button" class="doc-row" data-action="${e.pack ? 'package' : 'drawing'}" data-id="${e.id}"><span class="type ${e.pack ? 'pack' : 'sheet'}">${icon(e.pack ? 'folder' : 'file')}</span><span class="doc-title">${esc(e.title)}</span><span class="mono doc-key">${e.pack ? `${e.count} 张` : esc(e.code)}</span>${stepDots(e)}<span class="doc-state">${docState(e)}</span>${['stamped','draft'].includes(e.status) ? '<span></span>' : waitChip(e)}</button></li>`;
+  const sealed = docs.filter(e=>e.status==='stamped').length;
+  const block = e => {
+    const mine = holdersOf(e).includes(uid) && e.status!=='stamped';
+    const open = `data-action="${e.pack ? 'package' : 'drawing'}" data-id="${e.id}"`;
+    const act = mine ? `<button type="button" class="button primary compact" ${open}>${e.status==='draft' ? '去提交' : e.status==='returned' ? '去修改' : `去${FLOW_LABEL[e.status]}`}</button>` : canNudgeDoc(e) ? nudgeButton(e.pack ? 'sets' : 'drawings',e.id,'提醒') : '';
+    return `<li class="dx${e.status==='returned' ? ' is-back' : ''}"><div class="dx-head"><button type="button" class="dx-open" ${open}><span class="type ${e.pack ? 'pack' : 'sheet'}">${icon(e.pack ? 'folder' : 'file')}</span><span class="doc-title">${esc(e.title)}</span><span class="mono doc-key">${e.pack ? `${e.count} 张` : esc(e.code)}</span></button><span class="doc-state">${docState(e)}</span>${['stamped','draft'].includes(e.status) ? '' : waitChip(e)}${act}</div>${docSteps(e)}${docLatest(e)}</li>`;
+  };
   const add = can ? `<div class="doc-add"><button type="button" class="button compact" data-action="drawing-batch" data-project="${t.project_id}" data-task="${t.id}">${icon('upload')}上传图纸包</button><button type="button" class="button compact" data-action="new-drawing" data-project="${t.project_id}" data-task="${t.id}">${icon('file')}新建单张图纸</button></div>` : '';
-  return detail(`图纸（${docs.length}）`,`${docs.length ? `<ul class="doc-list">${docs.map(row).join('')}</ul>` : ''}${add}`);
+  const lead = docs.length ? '' : `<p class="dx-none">把图纸传到这个任务名下，审签和盖章的进度就记在这里。图纸全部盖章后，任务自动完成。</p>`;
+  return `<section class="detail-section dx-section"><h3><span>图纸审签</span>${docs.length ? `<span class="sub-meter"><b>${sealed}/${docs.length}</b><span class="dv-bar" aria-hidden="true">${sealed ? `<i class="f-stamped" style="flex:${sealed}"></i>` : ''}${docs.length > sealed ? `<i class="f-rest" style="flex:${docs.length-sealed}"></i>` : ''}</span></span>` : ''}</h3>${lead}${docs.length ? `<ul class="dx-list">${docs.map(block).join('')}</ul>` : ''}${add}</section>`;
 }
 /* 上传图纸包、新建单张图纸的表单里的「关联任务」：只列所选项目里自己负责或派发、还没完成的任务。 */
 let linkedTask = '';
@@ -555,7 +605,7 @@ function projectPeek(p){
   const people = allocationRows(p);
   const active = p.status!=='closed';
   const unit = e => `<li><button type="button" class="pk-unit" data-action="${e.pack ? 'package' : 'drawing'}" data-id="${e.id}"><i class="ty ${e.pack ? 'pack' : 'sheet'}" aria-hidden="true"></i><span class="ht-text"><span class="ht-title">${esc(e.title)}</span><span class="ht-sub">${FLOW_LABEL[e.status]} · ${esc(holdersOf(e).filter(id=>id != null).map(memberName).join('、') || '—')}</span></span>${waitChip(e)}</button></li>`;
-  const person = r => `<li class="pk-person">${who(r.id)}<span class="pk-nums"><span>进行中 <b>${r.pending+r.progress}</b></span>${r.late ? `<span class="wait stall">逾期 ${r.late}</span>` : ''}${r.held ? `<span>在手图纸 <b>${r.held}</b></span>` : ''}</span></li>`;
+  const person = r => `<li class="pk-person"><button type="button" class="pk-who" data-action="view-person" data-id="${r.id}" data-project="${p.id}" title="看这个人的任务"${member(r.id) ? '' : ' disabled'}>${who(r.id)}</button><span class="pk-nums"><span>进行中 <b>${r.pending+r.progress}</b></span>${r.late ? `<span class="wait stall">逾期 ${r.late}</span>` : ''}${r.held ? `<span>在手图纸 <b>${r.held}</b></span>` : ''}</span></li>`;
   const block = (title,count,body,none) => `<section class="pk-block"><h3><span>${title}</span>${count ? `<b>${count}</b>` : ''}</h3>${body || `<p class="pk-none">${none}</p>`}</section>`;
   const html = `${p.description ? `<p class="pp-desc">${esc(p.description)}</p>` : ''}${projectFacts(p)}<div class="pk">
     ${block('近期任务',open.length,open.length ? `<ul class="pk-list">${open.slice(0,7).map(taskRowHtml).join('')}</ul>` : '','暂无未完成的任务')}
@@ -566,6 +616,7 @@ function projectPeek(p){
   const title = dialog.querySelector('#dialog-title');
   title.insertAdjacentHTML('beforebegin',projectTile(p,'lg'));
   title.insertAdjacentHTML('afterend',`<span class="mono pk-code">${esc(p.code)}</span>${tag(projectStatus,p.status)}<button type="button" class="button icon pk-open" data-action="view-project-open" data-id="${p.id}" aria-label="打开项目页" title="打开项目页">${icon('expand')}</button>`);
+  if(typeof markDialog==='function') markDialog('project',p.id);
 }
 
 /* ---------- 这几块的操作（由 views.js 的 viewAction 先交到这里） ---------- */
@@ -720,7 +771,7 @@ document.addEventListener('click',event=>{
   box.addEventListener('mousedown',event=>{box.dataset.down = event.target===box ? '1' : '';});
   box.addEventListener('click',event=>{
     if(event.target!==box || box.dataset.down!=='1' || box.querySelector('form, .markup-frame, .review-stage, [aria-busy="true"]')) return;
-    closeDialog();
+    if(typeof dismissDialog==='function') dismissDialog(); else closeDialog();
   });
 }
 // 4. 任务面板开着时：J 下一个，K 上一个。
@@ -809,6 +860,7 @@ function showHelp(){
   openDialog('使用帮助',`<div class="hp">${scenes.length ? `<section><h3>样例场景</h3><p class="hp-note">演示环境里可以直接换成下面的人，看内容多和内容少时页面各是什么样子。</p><ul class="hp-list hp-scenes">${scenes.map(scene).join('')}</ul></section>` : ''}
     <section><h3>任务怎么流转</h3>${flow([['派发','组长或管理员'],['签收','负责人'],['进行中','负责人'],['完成','负责人']])}<p class="hp-note">派发人可以把已完成的任务退回重做；有子任务没完成时，上级任务不能完成。</p></section>
     <section><h3>图纸怎么审签</h3>${flow([['设计','设计人上传'],['标准化','标准化人'],['审核','审核人与会签人'],['批准','批准人与会签人'],['盖章','盖章人']])}</section>
+    <section><h3>几个省事的用法</h3><ul class="hp-tips"><li>点任何一个人名，看这个人手上的任务、参与的项目和在手图纸。</li><li>在一个弹窗里又打开了别的，关掉后会回到上一个，不会全部关掉。</li><li>拖动页签可以调整顺序，例如把「看板」放到最前面。</li><li>对方还没签收任务，或者图纸在某个环节停住了，点「提醒」给对方发一条通知，一天一次。</li><li>图纸传到任务名下，审签进度就记在任务里；最后一张盖章后，任务自动完成。</li></ul></section>
     <section><h3>快捷键</h3><ul class="hp-list">${key(['/'],'搜索')}${key(['J','K'],'任务详情里下一个、上一个')}${key(['Esc'],'关闭弹窗')}${key(['Enter'],'打开选中的卡片或行')}</ul></section></div>`,
     {footer:`<button type="button" class="button" data-action="view-tour">${icon('arrow')}再看一遍引导</button>${btn('关闭','close')}`});
 }

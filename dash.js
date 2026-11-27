@@ -157,7 +157,7 @@ function dashTasks(p){
   const st = p.stats, by = st.by_status || {pending:st.tasks-st.tasks_done,progress:0,done:st.tasks_done};
   if(!st.tasks) return dashCard('dc-tasks','任务','',quiet('task','还没有任务',canRootTask() && p.status!=='closed' ? '' : '任务派发后，这里显示完成情况。',canRootTask() && p.status!=='closed' ? `<button type="button" class="button primary" data-action="new-task" data-project="${p.id}">${icon('plus')}派发任务</button>` : ''));
   const row = (key,label,tone) => `<li><button type="button" data-action="view-dash-status" data-id="${key}" title="在任务页签里看"${by[key] ? '' : ' disabled'}><i class="sw ${tone}"></i><span>${label}</span><b>${by[key]}</b></button></li>`;
-  const bar = `<span class="seg" aria-hidden="true">${[['pending','plan'],['progress','run'],['done','done']].filter(([key])=>by[key]).map(([key,tone])=>`<i class="${tone}" style="flex:${by[key]}"></i>`).join('')}</span>`;
+  const bar = `<span class="stbar" aria-hidden="true">${[['pending','plan'],['progress','run'],['done','done']].filter(([key])=>by[key]).map(([key,tone])=>`<i class="${tone}" style="flex:${by[key]}"></i>`).join('')}</span>`;
   const flags = `<div class="dt-flags"><span class="dt-flag${st.tasks_late ? ' late' : ''}">${icon('alert')}<span>逾期</span><b>${st.tasks_late || 0}</b></span><span class="dt-flag">${icon('clock')}<span>7 天内截止</span><b>${st.due_week || 0}</b></span></div>`;
   return dashCard('dc-tasks','任务','',`<div class="dt">${ringMeter(st.tasks_done || 0,st.tasks,'已完成')}<div class="dt-side">${bar}<ul class="dt-legend">${row('pending','待开始','plan')}${row('progress','进行中','run')}${row('done','已完成','done')}</ul></div></div>${flags}`);
 }
@@ -190,7 +190,7 @@ function dashPipeline(p){
     const wait = c.key==='stamped' ? '<span class="ps-wait is-none">归档</span>' : c.waiting && c.n ? `<span class="ps-wait wait${c.days >= STALL_DAYS ? ' stall' : ''}">${c.days ? `最久 ${c.days} 天` : '今天'}</span>` : '<span class="ps-wait is-none">—</span>';
     return `<li class="ps${c===stuck ? ' is-stuck' : ''}${c.n ? '' : ' is-zero'}${c.key==='stamped' ? ' is-end' : ''}"><button type="button" data-action="view-dash-stage" data-id="${c.key}" title="在图纸页签里看"${c.n ? '' : ' disabled'}><span class="ps-col" aria-hidden="true"><i style="height:${Math.max(c.n ? 6 : 2,Math.round(c.n/most*56))}px"></i></span><b class="ps-n">${c.n}</b><span class="ps-name">${c.label}</span>${wait}${c.back ? `<span class="ps-note">含退回 ${c.back}</span>` : names.length && c.n ? `<span class="ps-note">${esc(names[0])}${names.length > 1 ? ` +${names.length-1}` : ''}</span>` : '<span class="ps-note"></span>'}</button></li>`;
   };
-  const lead = stuck ? `<p class="pipe-lead">${icon('alert')}<span><span>卡点在</span><b>${stuck.label}</b><span>环节</span></span><span class="wait stall">最久 ${stuck.days} 天</span></p>` : `<p class="pipe-lead is-ok">${icon('check')}<span>没有等待满 ${STALL_DAYS} 天的图纸</span></p>`;
+  const lead = stuck ? `<p class="pipe-lead">${icon('alert')}<span><span>卡点在</span><b>${stuck.label}</b></span><span class="wait stall">最久 ${stuck.days} 天</span></p>` : `<p class="pipe-lead is-ok">${icon('check')}<span>没有等待满 ${STALL_DAYS} 天的图纸</span></p>`;
   return dashCard('dc-pipe','图纸审签',`共 ${total} 张`,`${lead}<ol class="pipe">${cells.map(cell).join('')}</ol>`);
 }
 function dashWeekly(p){
@@ -210,7 +210,7 @@ function dashLoad(p){
   const row = r => {
     const m = member(r.id), fine = r.open-r.late;
     const bar = r.open ? `<span class="ld-bar" style="width:${Math.max(6,Math.round(r.open/most*100))}%">${fine ? `<i class="open" style="flex:${fine}"></i>` : ''}${r.late ? `<i class="late" style="flex:${r.late}"></i>` : ''}</span>` : '';
-    return `<li><button type="button" class="ld-row" data-action="view-member-tasks" data-id="${esc(memberName(r.id))}" title="看这个人的任务"${m ? '' : ' disabled'}><span class="ld-who">${who(r.id)}</span><span class="ld-track">${bar}</span><span class="ld-num"><b>${r.open}</b>${r.late ? `<span class="wait stall">逾期 ${r.late}</span>` : ''}</span></button></li>`;
+    return `<li><button type="button" class="ld-row" data-action="view-person" data-id="${r.id}" data-project="${p.id}" title="看这个人的任务"${m ? '' : ' disabled'}><span class="ld-who">${who(r.id)}</span><span class="ld-track">${bar}</span><span class="ld-num"><b>${r.open}</b>${r.late ? `<span class="wait stall">逾期 ${r.late}</span>` : ''}</span></button></li>`;
   };
   const more = rows.length > shown.length ? `<button type="button" class="text-button dc-more" data-action="view-ptab" data-id="people">全部 ${rows.length} 人</button>` : '';
   const legend = `<span class="ch-legend"><span><i class="sw open"></i><span>未完成</span></span><span><i class="sw late"></i><span>其中逾期</span></span></span>`;
@@ -307,6 +307,17 @@ function notifItems(){
     if(r.status==='pending' && r.approver_id===uid) list.push({id:`r-ask-${r.id}`, at:r.created_at, actor:r.requester_id, phrase:'申请跨组派发，等你审批', title:r.title, pid:r.project_id, open:['dispatch',r.id], symbol:'users', need:true});
     if(r.requester_id===uid && r.decided_at && ['approved','rejected'].includes(r.status)) list.push({id:`r-${r.status}-${r.id}`, at:r.decided_at, actor:r.approver_id, phrase:r.status==='approved' ? '同意了你的跨组派发' : '退回了你的跨组派发', note:r.status==='rejected' ? r.note : '', title:r.title, pid:r.project_id, open:['dispatch',r.id], symbol:'users', tone:r.status==='approved' ? 'good' : 'bad', need:Boolean(r.needs_ack)});
   }
+  // 5 提醒：别人点了「提醒」。记录还在等我处理时算待处理。
+  for(const n of state.nudges || []){
+    if(n.to_id!==uid) continue;
+    if(n.kind==='task'){
+      const t = state.tasks.find(x=>x.id===n.ref_id);
+      if(t) list.push({id:`n-${n.id}`, at:n.created_at, actor:n.from_id, phrase:t.received_at ? '提醒你处理任务' : '提醒你签收任务', title:t.title, pid:t.project_id, open:['task',t.id], symbol:'bell', nudge:true, need:t.status!=='done'});
+    }else{
+      const pack = n.kind==='set', e = pack ? packages().find(x=>x.id===n.ref_id) : state.drawings.find(x=>x.id===n.ref_id);
+      if(e) list.push({id:`n-${n.id}`, at:n.created_at, actor:n.from_id, phrase:e.status==='returned' ? '提醒你修改图纸' : `提醒你${FLOW_LABEL[e.status]}`, title:pack ? e.name : `${e.code} ${e.title}`, pid:e.project_id, open:[pack ? 'package' : 'drawing',e.id], symbol:'bell', nudge:true, need:todo.has(`${n.kind}:${e.id}`)});
+    }
+  }
   const store = notifStore(), read = new Set(store.read);
   for(const n of list) n.unread = n.at > store.seenAt.slice(0,19) && !read.has(n.id) || false;
   return list.sort((a,b)=>String(b.at).localeCompare(String(a.at))).slice(0,60);
@@ -341,6 +352,8 @@ function notifPanel(){return document.getElementById('nt-panel');}
 function notifSync(){
   const panel = notifPanel();
   if(!state?.user){panel?.remove();notif.open = false;return;}
+  if(notif.uid!==state.user.id){notif.uid = state.user.id;notif.known = null;}
+  if(!notif.known) notifFresh();
   if(!notif.open){panel?.remove();return;}
   const box = panel || Object.assign(document.createElement('div'),{id:'nt-panel',className:'nt'});
   box.setAttribute('role','dialog');
@@ -377,6 +390,7 @@ function notifAction(action,id){
   if(action==='notif-read'){const n = notif.items[Number(id)];if(n) notifMark([n.id]);return true;}
   if(action==='notif-open'){
     const n = notif.items[Number(id)];
+    document.activeElement?.closest?.('.notice-card')?.remove();
     if(!n) return true;
     notif.open = false;
     notifMark([n.id]);
@@ -400,15 +414,22 @@ document.addEventListener('keydown',event=>{
 },true);
 
 /* 右下角的提醒卡片：有新的待办时弹出，10 秒后自己收起（鼠标停在上面时不收），通知中心里一直留着。 */
+function flagCard({tone='blue',symbol='task',title,text='',meta='',action=''}){
+  const box = noticesBox(), card = document.createElement('div');
+  card.className = 'notice-card nf';
+  card.innerHTML = `<span class="notice-icon ${tone}">${icon(symbol)}</span><div class="grow"><strong>${title}</strong>${text ? `<p>${esc(text)}</p>` : ''}${meta ? `<small>${meta}</small>` : ''}<div class="nf-acts">${action}<button type="button" class="nf-link quiet" data-action="notice-close">知道了</button></div></div><button type="button" class="button icon compact nf-x" data-action="notice-close" aria-label="关闭提醒" title="关闭提醒">${icon('close')}</button><i class="nf-life" aria-hidden="true"></i>`;
+  box.append(card);
+  let timer = setTimeout(()=>card.remove(),10000);
+  card.addEventListener('pointerenter',()=>{clearTimeout(timer);card.classList.add('is-held');});
+  card.addEventListener('pointerleave',()=>{card.classList.remove('is-held');timer = setTimeout(()=>card.remove(),4000);});
+  while(box.children.length > 3) box.firstElementChild.remove();
+}
 function flagNew(entries){
   // 通知面板开着的时候不再弹卡片，面板里已经有了。
   if(notif.open){notifSync();notifBadge();return;}
   notifBadge();
-  const box = noticesBox();
   const items = notifItems();
   for(const {kind,item} of entries.slice(0,3)){
-    const card = document.createElement('div');
-    card.className = 'notice-card nf';
     const personal = kind==='personal', isTask = kind==='task' || personal, pack = kind==='set';
     // 能在通知里找到同一条记录，就用通知里的说法（谁、做了什么）；找不到再用通用的说法。
     const match = items.find(n=>n.open && String(n.open[1])===String(item.id) && n.open[0]===({task:'task',dispatch:'dispatch',set:'package',drawing:'drawing'})[kind] && !n.system);
@@ -419,13 +440,27 @@ function flagNew(entries){
     const late = isTask && isLate(item);
     const where = kind==='dispatch' ? esc(item.project_name) : personal ? '个人任务' : esc(projectName(item.project_id));
     const detail = isTask && item.due_at ? `<span class="${late ? 'late' : ''}">${late ? '已逾期 ' : '截止 '}${time(item.due_at)}</span>` : pack ? `<span>${item.count} 张图纸</span>` : '';
-    card.innerHTML = `<span class="notice-icon ${tone}">${icon(symbol)}</span><div class="grow"><strong>${title}</strong><p>${esc(pack ? item.name : item.title)}</p><small><span>${where}</span>${detail}</small><div class="nf-acts"><button type="button" class="nf-link" data-action="notice-open" data-kind="${kind}" data-id="${esc(item.id)}">查看</button><button type="button" class="nf-link quiet" data-action="notice-close">知道了</button></div></div><button type="button" class="button icon compact nf-x" data-action="notice-close" aria-label="关闭提醒" title="关闭提醒">${icon('close')}</button><i class="nf-life" aria-hidden="true"></i>`;
-    box.append(card);
-    let timer = setTimeout(()=>card.remove(),10000);
-    card.addEventListener('pointerenter',()=>{clearTimeout(timer);card.classList.add('is-held');});
-    card.addEventListener('pointerleave',()=>{card.classList.remove('is-held');timer = setTimeout(()=>card.remove(),4000);});
+    flagCard({tone,symbol,title,text:pack ? item.name : item.title,meta:`<span>${where}</span>${detail}`,action:`<button type="button" class="nf-link" data-action="notice-open" data-kind="${kind}" data-id="${esc(item.id)}">查看</button>`});
   }
-  while(box.children.length > 3) box.firstElementChild.remove();
+}
+/* 不是「新的待办」、但和我有关的事也弹一张卡片：有人提醒我、我的图纸盖章了、我派发的任务完成了、我的跨组申请有了结果。
+   第一次调用只记下现在有哪些通知，不弹；之后每次同步数据，出现了新的才弹。 */
+function notifFresh(){
+  const items = notifItems();
+  const first = !notif.known;
+  notif.known ||= new Set();
+  const fresh = items.filter(n=>!notif.known.has(n.id));
+  for(const n of items) notif.known.add(n.id);
+  if(first) return;
+  if(notif.open){notifSync();notifBadge();return;}
+  notifBadge();
+  const recent = Date.now()-15*60*1000;
+  for(const n of fresh.filter(n=>!n.system && n.unread && (n.nudge || n.tone==='good' || n.id.startsWith('r-')) && new Date(n.at).getTime() >= recent).slice(0,2)){
+    const index = notif.items.indexOf(n);
+    notif.items = items;
+    flagCard({tone:n.tone==='bad' ? 'red' : n.tone==='good' ? 'green' : 'blue',symbol:n.symbol,title:`<b>${esc(memberName(n.actor))}</b> <span>${n.phrase}</span>`,text:n.title,meta:n.pid && project(n.pid) ? `<span>${esc(projectName(n.pid))}</span>` : '',
+      action:`<button type="button" class="nf-link" data-action="view-notif-open" data-id="${items.indexOf(n)}">查看</button>`});
+  }
 }
 
 /* ---------- 标准图库 ---------- */
@@ -524,7 +559,212 @@ function dashAction(button,action,id){
     }
     case 'gl-cat': gl.cat = id;if(!id){gl.q = '';const input = document.querySelector('[data-gl-q]');if(input) input.value = '';}generalRefresh();return true;
     case 'home-pfilter': board.pfilter = id;render();return true;
+    case 'nudge': nudgeSend(button,button.dataset.kind,id);return true;
+    case 'person': showPerson(id,button.dataset.project ?? (typeof projectCtx==='function' && projectCtx() && !button.closest('dialog') ? projectCtx() : ''));return true;
+    case 'person-scope': personView.pid = id;{const m = dialog.dataset.view?.startsWith('person:') ? dialog.dataset.view.slice(7) : '';if(m) showPerson(m);}return true;
+    case 'person-tasks': {
+      const m = member(Number(id));
+      closeDialog();
+      Object.assign(filters.tasks,{q:'',status:'',project:'',scope:'all',who:m ? String(m.id) : ''});
+      viewState.tasks = 'list';
+      go('tasks');
+      return true;
+    }
     case 'home-all': board.allOpen = !board.allOpen;render();document.querySelector('[data-action="view-home-all"]')?.focus({preventScroll:true});return true;
   }
   return false;
 }
+
+/* ---------- 多层弹窗：从一个弹窗里打开另一个，关掉后回到上一个 ----------
+   页面上只有一个 <dialog>，新内容会换掉旧内容。这里记一个栈：
+   · 每个「记录」弹窗（任务、项目、图纸、图纸包、成员、跨组申请）打开后用 markDialog 标上自己是谁；
+   · 在一个记录弹窗里又打开别的（另一条记录、一个表单、一个结果提示），就把原来那条压进栈；
+   · 用户点关闭、点取消、按 Esc 或点弹窗外面，回到栈顶那一条；栈空了才真的关掉。
+   · 代码自己调用 closeDialog()（保存成功之后等）还是整个关掉，和以前一样。 */
+const dstack = {list:[], pending:null, returning:''};
+function dialogDepth(){return dstack.list.length;}
+function dialogStackClear(){dstack.list = [];dstack.pending = null;dstack.returning = '';delete dialog.dataset.view;}
+function dialogLeaving(){
+  if(!dialog.open || !dialog.dataset.view) return null;
+  return {view:dialog.dataset.view, title:dialog.querySelector('#dialog-title')?.textContent.trim() || ''};
+}
+function dialogEntered(prev,isForm){
+  delete dialog.dataset.view;
+  dstack.pending = prev;
+  if(isForm) return dialogSettle('');
+  // 不是表单：等一下看调用方会不会用 markDialog 说明这是哪条记录；没说就是加载中、结果提示这一类。
+  queueMicrotask(()=>{if(dstack.pending) dialogSettle('');else dialogCrumb();});
+}
+function markDialog(kind,id){
+  dialog.dataset.view = `${kind}:${id}`;
+  dialogSettle(dialog.dataset.view);
+}
+function dialogSettle(view){
+  const prev = dstack.pending;
+  dstack.pending = null;
+  if(view && dstack.list.at(-1)?.view===view) dstack.list.pop();          // 回到了栈顶那一条（返回，或者同一条记录刷新）
+  else if(prev && prev.view!==view && !dstack.returning) dstack.list.push(prev);
+  if(view && view===dstack.returning) dstack.returning = '';
+  dialogCrumb();
+}
+// 有上一层时，在标题前面放一个「返回 ×××」，让人知道关掉之后会回到哪里。
+function dialogCrumb(){
+  const head = dialog.querySelector('.dialog-head');
+  head?.querySelector('.dialog-crumb')?.remove();
+  const back = dstack.list.at(-1);
+  if(!head || !back || head.querySelector('.dialog-back')) return;
+  head.insertAdjacentHTML('afterbegin',`<button type="button" class="dialog-crumb" data-action="close" title="返回上一级" aria-label="返回上一级">${icon('back')}<span>${esc(back.title)}</span></button>`);
+}
+function dialogReopen(view){
+  const at = view.indexOf(':'), kind = view.slice(0,at), id = view.slice(at+1);
+  if(kind==='task') return showTask(existing(state.tasks,id));
+  if(kind==='project') return showProject(existing(state.projects,id));
+  if(kind==='drawing') return showDrawing(existing(state.drawings,id));
+  if(kind==='package') return showPackage(existing(packages(),id));
+  if(kind==='dispatch') return showDispatch(id);
+  if(kind==='person') return showPerson(id);
+  if(kind==='member'){const m = existing(state.members,id);return asyncDetail(m.name,()=>api(`members/${encodeURIComponent(m.id)}`),renderMember,'member',m.id);}
+  throw new Error('这条记录已不可见，请刷新后重试。');
+}
+function dismissDialog(){
+  const back = dstack.list.at(-1);
+  if(!back) return closeDialog();
+  dstack.returning = back.view;
+  delete dialog.dataset.view;
+  try{dialogReopen(back.view);}
+  catch(error){closeDialog();showToast(error.message,true);}
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  // 放在 app.js 自己的 cancel 处理之后：它拦下了（表单正在提交等），这里就不动。
+  dialog.addEventListener('cancel',event=>{
+    if(event.defaultPrevented || !dstack.list.length) return;
+    event.preventDefault();
+    dismissDialog();
+  });
+  dialog.addEventListener('close',()=>dialogStackClear());
+});
+
+/* ---------- 成员页：一个人手上有什么 ----------
+   从分工表、人员负荷、任务和图纸详情里的人名都能点进来。里面的每一条任务、图纸、项目又可以点开，
+   关掉后回到这一页（见上面的多层弹窗）。
+   数量用项目汇总（p.stats.load），所以普通成员看到的数量也是准的；下面的任务和图纸只列看得到的那些。 */
+const personView = {pid:''};
+function personData(id){
+  const projects = state.projects.map(p=>({p,row:(p.stats?.load || []).find(r=>r.id===id)})).filter(e=>e.row).sort((a,b)=>b.row.late-a.row.late || b.row.open-a.row.open || a.p.name.localeCompare(b.p.name,'zh-CN'));
+  const sum = key => projects.reduce((n,e)=>n+(e.row[key] || 0),0);
+  const tasks = state.tasks.filter(t=>t.assignee_id===id);
+  const held = flowUnits().filter(e=>inFlight(e) && holdersOf(e).includes(id)).sort(byWait);
+  return {projects,tasks,held,open:sum('open'),late:sum('late'),done:sum('done')};
+}
+function personHtml(id){
+  const m = member(id), d = personData(id);
+  const scoped = d.projects.some(e=>String(e.p.id)===personView.pid) ? personView.pid : '';
+  const openTasks = d.tasks.filter(t=>t.status!=='done' && (!scoped || String(t.project_id)===scoped)).sort((x,y)=>Number(isLate(y))-Number(isLate(x)) || byDue(x,y));
+  const doneTasks = d.tasks.filter(t=>t.status==='done' && (!scoped || String(t.project_id)===scoped));
+  const stat = (label,value,tone='') => `<div class="pg-stat ${tone}"><dt>${label}</dt><dd>${value}</dd></div>`;
+  const chips = d.projects.filter(e=>e.row.open).length > 1 ? `<div class="chips pg-scope" role="group" aria-label="按项目筛选">${[['','全部项目',d.open],...d.projects.filter(e=>e.row.open || String(e.p.id)===scoped).map(e=>[String(e.p.id),e.p.name,e.row.open])].map(([pid,label,n])=>`<button type="button" data-action="view-person-scope" data-id="${esc(pid)}" aria-pressed="${scoped===pid}"><span>${esc(label)}</span><b>${n}</b></button>`).join('')}</div>` : '';
+  const hidden = Math.max(0,(scoped ? d.projects.find(e=>String(e.p.id)===scoped).row.open : d.open)-openTasks.length);
+  const taskList = openTasks.length ? `<ul class="pk-list">${openTasks.slice(0,12).map(taskRowHtml).join('')}</ul>${openTasks.length > 12 ? `<p class="pg-note">另有 ${openTasks.length-12} 条未列出。</p>` : ''}` : quiet('check',hidden ? '没有你看得到的未完成任务' : '没有未完成的任务');
+  const note = hidden ? `<p class="pg-note">另有 ${hidden} 条任务你没有查看权限，只计入数量。</p>` : '';
+  const projectRow = ({p,row}) => {
+    const total = row.open+row.done;
+    return `<li><button type="button" class="pg-proj" data-action="project" data-id="${p.id}">${projectTile(p,'sm')}<span class="pl-name"><strong>${esc(p.name)}</strong><span class="mono">${esc(p.code)}</span></span><span class="pg-meter"><span class="pl-num"><b>${row.done}</b>/${total}${row.late ? `<span class="wait stall">逾期 ${row.late}</span>` : ''}</span><span class="dv-bar" aria-hidden="true">${row.done ? `<i class="f-stamped" style="flex:${row.done}"></i>` : ''}${row.open ? `<i class="f-rest" style="flex:${row.open}"></i>` : ''}</span></span></button></li>`;
+  };
+  const unit = e => `<li><button type="button" class="pk-unit" data-action="${e.pack ? 'package' : 'drawing'}" data-id="${e.id}"><i class="ty ${e.pack ? 'pack' : 'sheet'}" aria-hidden="true"></i><span class="ht-text"><span class="ht-title">${esc(e.title)}</span><span class="ht-sub">${FLOW_LABEL[e.status]} · ${esc(projectName(e.project_id))}</span></span>${waitChip(e)}</button></li>`;
+  const block = (title,count,body) => `<section class="pk-block"><h3><span>${title}</span>${count ? `<b>${count}</b>` : ''}</h3>${body}</section>`;
+  return `<dl class="pg-stats">${stat('未完成任务',d.open)}${stat('其中逾期',d.late,d.late ? 'late' : '')}${stat('已完成任务',d.done)}${stat('在手图纸',d.held.length)}</dl>
+    <div class="pk pg">${block('未完成任务',openTasks.length,`${chips}${taskList}${note}${doneTasks.length ? `<details class="pg-done"><summary>已完成 ${doneTasks.length} 条</summary><ul class="pk-list">${doneTasks.slice(0,20).map(taskRowHtml).join('')}</ul></details>` : ''}`)}
+    <div class="pk-col">${block('参与的项目',d.projects.length,d.projects.length ? `<ul class="pk-list">${d.projects.map(projectRow).join('')}</ul>` : `<p class="pk-none">没有派给这个人的任务</p>`)}${block('在手图纸',d.held.length,d.held.length ? `<ul class="pk-list">${d.held.slice(0,6).map(unit).join('')}</ul>` : `<p class="pk-none">没有等这个人处理的图纸</p>`)}</div></div>`;
+}
+function showPerson(id,pid){
+  const m = member(Number(id));
+  if(!m) return showToast('这位成员已不可见。',true);
+  if(pid !== undefined) personView.pid = pid ? String(pid) : '';
+  const footer = `${canViewDirectory() && state.org?.nodes.some(n=>n.id===m.id) ? btn('成员档案','member',{id:m.id,icon:'user'}) : ''}<button type="button" class="button" data-action="view-person-tasks" data-id="${m.id}">${icon('task')}在任务页查看</button>${btn('关闭','close')}`;
+  openDialog(m.name,personHtml(m.id),{wide:true,footer});
+  dialog.classList.add('peek','person-dialog');
+  const title = dialog.querySelector('#dialog-title');
+  title.insertAdjacentHTML('beforebegin',`<span class="pg-face">${avatar(m)}</span>`);
+  title.insertAdjacentHTML('afterend',`<span class="pg-role">${esc(roles[m.role]?.[0] || '')}${m.team ? ` · ${esc(m.team)}` : ''}</span>`);
+  markDialog('person',m.id);
+}
+
+/* ---------- 提醒 ---------- */
+async function nudgeSend(button,kind,id){
+  button.disabled = true;
+  try{
+    const out = await api(`${kind}/${encodeURIComponent(id)}/nudge`,{method:'POST',body:{}});
+    state = await api('state');
+    todoBaseline = todoMap(state);
+    const shown = dialog.open && dialog.dataset.view;
+    render();
+    if(shown?.startsWith('task:')){const t = fromId(state.tasks,shown.slice(5));if(t) showTask(t);}
+    showToast(`已提醒 ${out.to.map(memberName).join('、')}`);
+  }catch(error){
+    if(button.isConnected) button.disabled = false;
+    showToast(error.message,true);
+  }
+}
+
+/* ---------- 页签可以拖动换位置 ----------
+   任务、图纸的视图页签（清单、表格、看板……）和项目页的页签都可以拖。顺序按页面存在这台电脑的浏览器里。
+   键盘：焦点在页签上时按 Alt + 左右方向键。 */
+function tabSaved(key){try{const list = JSON.parse(localStorage.getItem(`desk.tabs.${key}`));return Array.isArray(list) ? list : [];}catch{return [];}}
+function tabOrder(key,items){
+  const saved = tabSaved(key);
+  if(!saved.length) return items;
+  const rank = id => {const i = saved.indexOf(id);return i < 0 ? saved.length+items.findIndex(item=>item[0]===id) : i;};
+  return [...items].sort((a,b)=>rank(a[0])-rank(b[0]));
+}
+function tabMove(bar,id,target,after){
+  const ids = [...bar.querySelectorAll('[role=tab]')].map(b=>b.dataset.id).filter(x=>x!==id);
+  const at = target ? ids.indexOf(target)+(after ? 1 : 0) : ids.length;
+  ids.splice(Math.max(0,at),0,id);
+  try{localStorage.setItem(`desk.tabs.${bar.dataset.tabs}`,JSON.stringify(ids));}catch{/* 存不了就只在这一次有效 */}
+  render();
+  document.querySelector(`[data-tabs="${bar.dataset.tabs}"] [role=tab][data-id="${id}"]`)?.focus({preventScroll:true});
+}
+const tabDrag = {bar:null,id:''};
+function tabDropAt(event){
+  const bar = event.target.closest?.('[data-tabs]');
+  if(!bar || bar!==tabDrag.bar) return null;
+  const tabs = [...bar.querySelectorAll('[role=tab]')].filter(b=>b.dataset.id!==tabDrag.id);
+  const hit = tabs.find(b=>{const r = b.getBoundingClientRect();return event.clientX < r.left+r.width/2;});
+  return {bar,target:hit ? hit.dataset.id : tabs.at(-1)?.dataset.id,after:!hit,el:hit || tabs.at(-1)};
+}
+function tabMarks(clear=true){for(const b of document.querySelectorAll('.tab-before,.tab-after,.tab-dragging')) b.classList.remove('tab-before','tab-after',...(clear ? ['tab-dragging'] : []));}
+document.addEventListener('dragstart',event=>{
+  const tab = event.target.closest?.('[data-tabs] [role=tab]');
+  if(!tab) return;
+  tabDrag.bar = tab.closest('[data-tabs]');tabDrag.id = tab.dataset.id;
+  tab.classList.add('tab-dragging');
+  event.dataTransfer.effectAllowed = 'move';
+  event.dataTransfer.setData('text/plain',tab.dataset.id);
+});
+document.addEventListener('dragover',event=>{
+  if(!tabDrag.bar) return;
+  const drop = tabDropAt(event);
+  if(!drop) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = 'move';
+  tabMarks(false);
+  drop.el?.classList.add(drop.after ? 'tab-after' : 'tab-before');
+});
+document.addEventListener('drop',event=>{
+  if(!tabDrag.bar) return;
+  const drop = tabDropAt(event), id = tabDrag.id;
+  tabMarks();tabDrag.bar = null;
+  if(!drop) return;
+  event.preventDefault();
+  tabMove(drop.bar,id,drop.target,drop.after);
+});
+document.addEventListener('dragend',()=>{tabMarks();tabDrag.bar = null;});
+document.addEventListener('keydown',event=>{
+  if(!event.altKey || !['ArrowLeft','ArrowRight'].includes(event.key)) return;
+  const tab = event.target.closest?.('[data-tabs] [role=tab]');
+  if(!tab) return;
+  event.preventDefault();
+  const bar = tab.closest('[data-tabs]'), tabs = [...bar.querySelectorAll('[role=tab]')], i = tabs.indexOf(tab), to = i+(event.key==='ArrowLeft' ? -1 : 1);
+  if(to < 0 || to >= tabs.length) return;
+  tabMove(bar,tab.dataset.id,tabs[to].dataset.id,event.key==='ArrowRight');
+});

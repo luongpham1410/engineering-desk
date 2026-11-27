@@ -321,6 +321,7 @@ async function refreshData(quiet=true, force=false){
     // Adopt the new snapshot before notifying so project names resolve correctly.
     state = next;
     if(fresh.length) notifyNew(fresh);
+    if(typeof notifFresh==='function') notifFresh(fresh);
     if(location.hash.split('/')[0]==='#general' && !canSearchGeneral()){render();return;}
     const memberPanel = dialog.open && dialog.querySelector('[data-member-work]');
     if(memberPanel){
@@ -363,12 +364,21 @@ function resetAccountContext(){
   Object.assign(filters.drawings,{project:'',scope:'all'});
   if(location.hash) history.replaceState(null,'',location.pathname+location.search);
 }
+// 操作结果提示：左下角一条，写明成功还是出错；成功的 4.5 秒后自己收起，出错的多留一会儿，鼠标停在上面时不收。
 function showToast(message, error=false){
   clearTimeout(toastTimer);
-  toast.textContent = message;
+  toast.innerHTML = `<span class="toast-ico" aria-hidden="true">${icon(error ? 'alert' : 'check')}</span><span class="toast-msg"></span><button type="button" class="toast-x" aria-label="关闭" title="关闭">${icon('close')}</button>`;
+  toast.querySelector('.toast-msg').textContent = message;
   toast.classList.toggle('error',error);
   toast.hidden = false;
-  toastTimer = setTimeout(() => {toast.hidden = true;},4500);
+  // 放进浏览器的顶层，这样弹窗开着的时候提示也在弹窗上面，不会被遮罩盖住。
+  try{if(toast.popover!=='manual') toast.popover = 'manual';if(toast.matches(':popover-open')) toast.hidePopover();toast.showPopover();}catch{/* 旧内核没有 popover，就按原来的方式显示 */}
+  const hide = () => {toast.hidden = true;try{toast.hidePopover();}catch{/* 同上 */}};
+  const arm = () => {clearTimeout(toastTimer);toastTimer = setTimeout(hide,error ? 8000 : 4500);};
+  toast.querySelector('.toast-x').onclick = hide;
+  toast.onpointerenter = () => clearTimeout(toastTimer);
+  toast.onpointerleave = arm;
+  arm();
 }
 async function init(){
   if(location.protocol === 'file:'){
@@ -1040,7 +1050,7 @@ function projectTable(items,overviewPage=false){
 function personCell(id){return typeof who==='function' ? who(id) : esc(memberName(id));}
 function taskTable(items,compact=false){
   const hdr = compact ? ['任务','负责人','截止日期','状态'] : ['任务','项目','负责人','派发人','截止日期','状态'];
-  return table(hdr,items.map(t => `<tr class="row-link" data-action="task" data-id="${t.id}"><td class="wrap">${typeof taskKeyHtml==='function' ? taskKeyHtml(t) : ''}${actionText(t.title,'task',t.id)}${t.parent_id != null && !compact && typeof chip==='function' ? ` ${chip('子任务')}` : ''}</td>${compact ? '' : `<td class="wrap">${typeof projectChip==='function' ? projectChip(t.project_id) : esc(projectName(t.project_id))}</td>`}<td>${personCell(t.assignee_id)}</td>${compact ? '' : `<td>${personCell(t.created_by)}</td>`}<td class="nowrap">${isLate(t) && typeof dueLabel==='function' ? dueLabel(t) : time(t.due_at)}</td><td>${tag(taskStatus,t.status)}</td></tr>`),'任务列表');
+  return table(hdr,items.map(t => `<tr class="row-link" data-action="task" data-id="${t.id}"><td class="wrap">${typeof taskKeyHtml==='function' ? taskKeyHtml(t) : ''}${actionText(t.title,'task',t.id)}${t.parent_id != null && !compact && typeof chip==='function' ? ` ${chip('子任务')}` : ''}</td>${compact ? '' : `<td class="wrap">${typeof projectChip==='function' ? projectChip(t.project_id) : esc(projectName(t.project_id))}</td>`}<td>${personCell(t.assignee_id)}</td>${compact ? '' : `<td>${personCell(t.created_by)}</td>`}<td class="nowrap">${isLate(t) && typeof dueLabel==='function' ? dueLabel(t) : time(t.due_at)}</td><td>${(typeof taskTag==='function' ? taskTag(t) : tag(taskStatus,t.status))}</td></tr>`),'任务列表');
 }
 function versionCell(d){
   const bits = [];
@@ -1060,7 +1070,7 @@ function drawingTable(items,compact=false){
   return table(hdr,items.map(d => `<tr class="row-link" data-action="drawing" data-id="${d.id}"><td class="wrap">${actionText(d.title,'drawing',d.id)}<span class="subline mono">${esc(d.code)}</span></td>${compact ? '' : `<td class="wrap">${typeof projectChip==='function' ? projectChip(d.project_id) : esc(projectName(d.project_id))}</td>`}<td>${versionCell(d)}</td><td>${holderCell(d)}</td><td>${tag(drawingStatus,d.status)}</td>${compact ? '' : `<td class="nowrap">${time(d.updated_at)}</td>`}</tr>`),'图纸列表');
 }
 function memberTable(items){
-  return table(['姓名 / 账号','角色','分组','直属上级',...(isAdmin() ? [['操作','action-col']] : [])],items.map(m => { const editable = canEditMember(m); return `<tr><td><div class="row">${avatar(m)}<div>${isAdmin() ? actionText(m.name,'member',m.id) : `<strong class="wrap">${esc(m.name)}</strong>`}<span class="subline">${m.pending ? '账号待开通' : esc(m.username)}</span></div></div></td><td>${tag(roles,m.role)}</td><td class="wrap">${esc(m.team || '—')}</td><td class="wrap">${m.manager_id == null ? '—' : esc(memberName(m.manager_id))}</td>${isAdmin() ? `<td class="action-col">${editable ? actionText('编辑','edit-member',m.id) : '<span class="secondary">—</span>'}</td>` : ''}</tr>`; }),'成员列表');
+  return table(['姓名 / 账号','角色','小组','直属上级',...(isAdmin() ? [['操作','action-col']] : [])],items.map(m => { const editable = canEditMember(m); return `<tr><td><div class="row">${avatar(m)}<div>${isAdmin() ? actionText(m.name,'member',m.id) : `<strong class="wrap">${esc(m.name)}</strong>`}<span class="subline">${m.pending ? '账号待开通' : esc(m.username)}</span></div></div></td><td>${tag(roles,m.role)}</td><td class="wrap">${esc(m.team || '—')}</td><td class="wrap">${m.manager_id == null ? '—' : esc(memberName(m.manager_id))}</td>${isAdmin() ? `<td class="action-col">${editable ? actionText('编辑','edit-member',m.id) : '<span class="secondary">—</span>'}</td>` : ''}</tr>`; }),'成员列表');
 }
 function results(page, includeHtml=true){
   const f = filters[page];
@@ -1125,6 +1135,7 @@ function detail(title,content){return `<section class="detail-section"><h3>${esc
 function description(text){return text ? `<p class="description">${esc(text)}</p>` : '';}
 function recordLink(kind,id){
   if(kind === 'project' && project(id)) return actionText(projectName(id),kind,id);
+  if(kind === 'member' && typeof showPerson==='function' && member(id)) return actionText(memberName(id),'view-person',id);
   if(kind === 'member' && canViewDirectory() && state.org?.nodes.some(n => n.id === id)) return actionText(memberName(id),kind,id);
   return esc(kind === 'project' ? projectName(id) : memberName(id));
 }
@@ -1158,12 +1169,14 @@ function openDialog(title, content, {wide=false, footer='', form='', id=null, pr
   const heading = `<header class="dialog-head">${backButton}<h2 id="dialog-title" tabindex="-1">${esc(title)}</h2><button type="button" class="button icon" data-action="close" aria-label="关闭" title="关闭"${form ? ' formnovalidate' : ''}>${icon('close')}</button></header>`;
   const body = `<div class="dialog-body">${form ? '<p class="form-error" role="alert" hidden></p>' : ''}${content}</div>`;
   const actions = footer ? `<footer class="dialog-actions">${footer}</footer>` : '';
+  const leaving = typeof dialogLeaving==='function' ? dialogLeaving() : null;
   dialog.classList.toggle('wide',wide);
-  dialog.classList.remove('viewer-dialog','review-dialog','review-expanded');
+  dialog.classList.remove('viewer-dialog','review-dialog','review-expanded','peek','person-dialog');
   dialog.innerHTML = form ? `<form data-form="${form}" data-id="${esc(id)}" data-project="${esc(projectId)}" data-version="${esc(version)}" data-stage="${esc(stage)}">${heading}${body}${actions}</form>` : heading+body+actions;
   if(!dialog.open) dialog.showModal();
   document.body.classList.add('modal-open');
   dialog.scrollTop = 0;
+  if(typeof dialogEntered==='function') dialogEntered(leaving,Boolean(form));
   dialog.querySelector('#dialog-title').focus({preventScroll:true});
 }
 function coChipHtml(id,key){return `<span class="cosign-chip" data-member="${esc(id)}"><span>${esc(memberName(Number(id)))}</span><button type="button" data-cosign-remove aria-label="移除会签人" title="移除会签人">${icon('close')}</button><input type="hidden" name="${esc(key)}" value="${esc(id)}"></span>`;}
@@ -1209,7 +1222,9 @@ function resultDialog({tone='success',title,message='',rows=[],primary={label:'�
   const symbol = tone === 'warn' ? 'alert' : tone === 'success' ? 'check' : 'inbox';
   const actionButton = (item,primaryStyle) => `<button type="button" class="button ${primaryStyle ? 'primary' : ''}" data-action="${esc(item.action || 'close')}"${item.id == null ? '' : ` data-id="${esc(item.id)}"`}>${esc(item.label)}</button>`;
   const visible = rows.filter(row => row[1] != null && row[1] !== '');
-  dialog.classList.remove('wide');
+  const leaving = typeof dialogLeaving==='function' ? dialogLeaving() : null;
+  dialog.classList.remove('wide','peek','person-dialog');
+  queueMicrotask(()=>{if(typeof dialogEntered==='function') dialogEntered(leaving,false);});
   dialog.innerHTML = `<div class="result-card" role="alertdialog" aria-labelledby="dialog-title"><button type="button" class="button icon result-close" data-action="close" aria-label="关闭" title="关闭">${icon('close')}</button><span class="result-icon ${tone}" aria-hidden="true">${icon(symbol)}</span><h2 id="dialog-title" tabindex="-1">${esc(title)}</h2>${message ? `<p class="result-text">${message}</p>` : ''}${visible.length ? `<dl class="result-list">${visible.map(([key,value]) => `<div><dt>${esc(key)}</dt><dd>${value}</dd></div>`).join('')}</dl>` : ''}<div class="result-actions">${secondary ? actionButton(secondary,false) : ''}${actionButton(primary,true)}</div></div>`;
   if(!dialog.open) dialog.showModal();
   document.body.classList.add('modal-open');
@@ -1411,8 +1426,9 @@ function showTask(t){
   // 顶部是进度条和下一步的那一个动作（见 project.js 的 taskHeader）；状态不再用下拉框去选。
   const head = typeof taskHeader==='function' ? taskHeader(t,descendants) : `<div class="detail-actions">${t.can_update ? btn('更新状态','task-status',{id:t.id,icon:'edit',primary:true}) : ''}</div>`;
   const finished = descendants.filter(item => item.status === 'done').length;
-  openDialog(t.title,detailLayout(`${head}${description(t.description)}${typeof subtaskSection==='function' ? subtaskSection(t,descendants) : descendants.length ? detail(`子任务（${finished}/${descendants.length}）`,taskTable(descendants,true)) : ''}${typeof taskDocsSection==='function' ? taskDocsSection(t) : ''}${detail('派发链',taskChain(t))}`,`${sideStatus(tag(taskStatus,t.status))}${fieldRows([['所属项目',recordLink('project',t.project_id)],['负责人',recordLink('member',t.assignee_id)],['派发人',recordLink('member',t.created_by)],['截止日期',`<span class="${isLate(t) ? 'late' : ''}">${time(t.due_at)}${isLate(t) ? ' · 已逾期' : ''}</span>`],['派发时间',time(t.created_at,true)],['签收',t.received_at ? time(t.received_at,true) : '尚未签收'],['更新时间',time(t.updated_at,true)]])}`),{wide:true});
+  openDialog(t.title,detailLayout(`${head}${description(t.description)}${typeof subtaskSection==='function' ? subtaskSection(t,descendants) : descendants.length ? detail(`子任务（${finished}/${descendants.length}）`,taskTable(descendants,true)) : ''}${typeof taskDocsSection==='function' ? taskDocsSection(t) : ''}${detail('派发链',taskChain(t))}`,`${sideStatus(typeof taskTag==='function' ? taskTag(t) : tag(taskStatus,t.status))}${fieldRows([['所属项目',recordLink('project',t.project_id)],['负责人',recordLink('member',t.assignee_id)],['派发人',recordLink('member',t.created_by)],['截止日期',`<span class="${isLate(t) ? 'late' : ''}">${time(t.due_at)}${isLate(t) ? ' · 已逾期' : ''}</span>`],['派发时间',time(t.created_at,true)],['签收',t.received_at ? time(t.received_at,true) : '尚未签收'],['更新时间',time(t.updated_at,true)]])}`),{wide:true});
   if(typeof taskNav==='function') taskNav(t);
+  if(typeof markDialog==='function') markDialog('task',t.id);
 }
 const dispatchStatus={pending:['待审批','blue'],approved:['已派发','green'],rejected:['已退回','red'],cancelled:['已撤回','gray']};
 function dispatchTable(items){
@@ -1738,7 +1754,7 @@ async function asyncDetail(title, load, renderView, retry, id){
   openDialog(title,'<div class="row" role="status"><span class="spinner" aria-hidden="true"></span>正在加载…</div>');
   try {
     const payload = await load();
-    if(dialog.open && seq === dialogSeq) renderView(payload);
+    if(dialog.open && seq === dialogSeq){renderView(payload);if(id != null && typeof markDialog==='function') markDialog(retry,id);}
   } catch(error){
     if(dialog.open && seq === dialogSeq) openDialog(title,`<p class="form-error" role="alert">${esc(error.message)}</p>${btn('重试',retry,{id,icon:'refresh'})}`);
   }
@@ -2368,7 +2384,7 @@ function renderMember({member:m,projects,tasks,personal_tasks,drawings}){
   const rows = projects?.map(p => `<tr><td><span class="mono secondary">${esc(p.code)}</span><br>${actionText(p.name,'project',p.id)}</td><td class="progress-cell">${progressBar(p)}</td><td>${tag(projectStatus,p.status)}</td><td>${esc(p.open_tasks)}</td><td>${esc(p.open_drawings)}</td></tr>`) || [];
   const stateText = m.active === 0 ? '<span class="tag gray">已停用</span>' : (m.pending ? '<span class="tag amber">账号待开通</span>' : '<span class="tag green">在职</span>');
   const footer = canEditMember(m) ? `${btn('关闭','close')}${btn('编辑成员','edit-member',{id:m.id,icon:'edit'})}${canDeleteMember(m) ? btn('删除成员','delete-member',{id:m.id,icon:'close'}) : ''}` : btn('关闭','close');
-  const profile = kv([['用户名',m.pending ? '待开通（后续补充）' : esc(m.username)],['角色',tag(roles,m.role)],['目录分类',esc(memberCategory(m))],['设计专业',esc(m.discipline || '未登记')],['分组',esc(m.team || '—')],['状态',stateText],['直属上级',m.manager_id == null ? '—' : recordLink('member',m.manager_id)]]);
+  const profile = kv([['用户名',m.pending ? '待开通（后续补充）' : esc(m.username)],['角色',tag(roles,m.role)],['目录分类',esc(memberCategory(m))],['设计专业',esc(m.discipline || '未登记')],['小组',esc(m.team || '—')],['状态',stateText],['直属上级',m.manager_id == null ? '—' : recordLink('member',m.manager_id)]]);
   if(isDeveloper()) return openDialog(m.name,profile,{footer});
   openDialog(m.name,`${profile}<div data-member-work="${esc(m.id)}">${memberWork(tasks,personal_tasks)}</div>${detail('当前负责项目',rows.length ? table(['项目','进度','状态','未完成任务','未完成图纸'],rows,'当前负责项目') : empty('暂无负责项目'))}${detail(`相关图纸（${drawings?.length || 0}）`,drawings?.length ? drawingTable(drawings,true) : empty('暂无相关图纸'))}`,{wide:true,footer});
 }
@@ -2398,7 +2414,7 @@ function memberEditForm(m){
   const html = `<p class="muted">账号 <strong>${esc(m.username)}</strong> 不能改。${hint}${session.passwordless ? '测试阶段不使用密码，选定账号即可进入。' : ''}</p>
     <div class="form-grid">
       ${field('name','姓名',m.name,{required:true,attrs:'maxlength="40"'})}
-      ${field('team','分组',m.team || '',{required:true,attrs:'maxlength="40" list="team-options"',hint:'可以直接改成新名字，等于新建一个分组。'})}${teamOptions}
+      ${field('team','小组',m.team || '',{required:true,attrs:'maxlength="40" list="team-options"',hint:'可以直接改成新名字，等于新建一个分组。'})}${teamOptions}
       ${roleField}
       ${disciplineField(m.discipline)}
       ${selectField('manager_id','直属上级',option('','不设置',m.manager_id ?? '') + peopleOptions(bosses,m.manager_id ?? ''))}
@@ -2446,7 +2462,7 @@ function memberForm(){
   const roleKeys = directoryRoles();
   const roleSelect = selectField('role','角色',roleKeys.map(k => option(k,roles[k][0],'member')).join(''),true) + disciplineField();
   const passwordField = session.passwordless ? '' : field('password','初始密码','',{type:'password',required:true,attrs:'minlength="10" maxlength="128" autocomplete="new-password"',hint:'10–128 个字符。'});
-  dialogForm('新增成员',`<div class="form-grid">${field('name','姓名','',{required:true,attrs:'maxlength="40"'})}${field('username','用户名','',{required:true,attrs:'minlength="2" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_.\\-]{1,31}" autocomplete="off" autocapitalize="none"',hint:'2–32 位英文字母、数字、点、下划线或连字符，以字母或数字开头。'})}${passwordField}${field('team','分组','',{required:true,attrs:'maxlength="40"',hint:'比如「Ehouse电气设计一组」，填新名字就是新建一组。'})}${roleSelect}${selectField('manager_id','直属上级',option('','不设置'))}</div>`,{form:'member',commit:'新增成员'});
+  dialogForm('新增成员',`<div class="form-grid">${field('name','姓名','',{required:true,attrs:'maxlength="40"'})}${field('username','用户名','',{required:true,attrs:'minlength="2" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_.\\-]{1,31}" autocomplete="off" autocapitalize="none"',hint:'2–32 位英文字母、数字、点、下划线或连字符，以字母或数字开头。'})}${passwordField}${field('team','小组','',{required:true,attrs:'maxlength="40"',hint:'比如「Ehouse电气设计一组」，填新名字就是新建一组。'})}${roleSelect}${selectField('manager_id','直属上级',option('','不设置'))}</div>`,{form:'member',commit:'新增成员'});
   syncManagerOptions(dialog.querySelector('form'));
 }
 function syncManagerOptions(form){
@@ -2515,7 +2531,7 @@ function showSettings(){
 }
 function showAccount(){
   const u = state.user;
-  openDialog('当前账号',`${kv([['姓名',esc(u.name)],['用户名',esc(u.username)],['角色',tag(roles,u.role)],['分组',esc(u.team || '—')]])}${session.passwordless ? '<p class="notice">测试阶段不使用密码，选定账号即可进入；上线前会恢复密码登录。</p>' : ''}${session.demo && session.demoUsers?.length ? detail('切换演示身份',accountList()) : ''}`,{footer:`${session.passwordless ? '' : btn('修改密码','change-password',{icon:'edit'})}${btn('退出登录','logout',{icon:'logout'})}`});
+  openDialog('当前账号',`${kv([['姓名',esc(u.name)],['用户名',esc(u.username)],['角色',tag(roles,u.role)],['小组',esc(u.team || '—')]])}${session.passwordless ? '<p class="notice">测试阶段不使用密码，选定账号即可进入；上线前会恢复密码登录。</p>' : ''}${session.demo && session.demoUsers?.length ? detail('切换演示身份',accountList()) : ''}`,{footer:`${session.passwordless ? '' : btn('修改密码','change-password',{icon:'edit'})}${btn('退出登录','logout',{icon:'logout'})}`});
 }
 function petLibrary(){
   return asyncDetail('我的桌宠',()=>api('pets'),({selected,items})=>{
@@ -2589,6 +2605,7 @@ function changeScope(page,scope){
   updateResults(page);
 }
 function closeDialog(){
+  if(typeof dialogStackClear==='function') dialogStackClear();
   dialogSeq++;
   clearTimeout(reviewTimer);
   review.mode = false;
@@ -2657,7 +2674,7 @@ async function clickAction(button){
       if (frame) { try { frame.contentWindow.location.reload(); } catch (error) { frame.src = frame.src; } }
       return;
     }
-    case 'close': return closeDialog();
+    case 'close': return typeof dismissDialog==='function' ? dismissDialog() : closeDialog();
     case 'account': return showAccount();
     case 'settings': return showSettings();
     case 'my-signature': return editPersonalSignature();
@@ -2765,7 +2782,7 @@ async function clickAction(button){
                       title:dialog.querySelector('#dialog-title')?.textContent || '连续翻图'};
       return showDrawing(existing(state.drawings,id),true);
     }
-    case 'dialog-back': return goBack();
+    case 'dialog-back': return typeof dialogDepth==='function' && dialogDepth() ? dismissDialog() : goBack();
     case 'viewer-back': {
       const back = viewerReturn;
       viewerReturn = null;

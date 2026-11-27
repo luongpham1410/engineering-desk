@@ -42,7 +42,8 @@ function viewScopes(page){
 /* ---------- 页面骨架：标题、视图页签、范围与筛选、内容 ---------- */
 function viewTabs(page){
   const view = viewOf(page), dispatch = page==='tasks' && filters.tasks.scope==='dispatch';
-  return `<div class="view-tabs" role="tablist" aria-label="视图">${VIEWS[page].map(([id,label,symbol])=>`<button type="button" role="tab" class="view-tab vt-${id}" data-action="view-tab" data-page="${page}" data-id="${id}" aria-selected="${view===id}"${dispatch && id!=='list' ? ' disabled' : ''}>${icon(symbol)}<span>${label}</span></button>`).join('')}</div>`;
+  const ordered = typeof tabOrder==='function' ? tabOrder(page,VIEWS[page]) : VIEWS[page];
+  return `<div class="view-tabs" role="tablist" aria-label="视图" data-tabs="${page}">${ordered.map(([id,label,symbol])=>`<button type="button" role="tab" class="view-tab vt-${id}" draggable="true" data-action="view-tab" data-page="${page}" data-id="${id}" aria-selected="${view===id}"${dispatch && id!=='list' ? ' disabled' : ''}>${icon(symbol)}<span>${label}</span></button>`).join('')}</div>`;
 }
 function workPage(page){
   if(!viewState.scoped){
@@ -141,7 +142,7 @@ function peopleFilter(page){
   for(const t of state.tasks) if((!pid || String(t.project_id)===String(pid)) && t.status!=='done') counts.set(t.assignee_id,(counts.get(t.assignee_id) || 0)+1);
   const ids = [...counts].sort((x,y)=>y[1]-x[1]).map(([id])=>id).filter(id=>member(id));
   if(ids.length < 2) return '';
-  const shown = ids.slice(0,6);
+  const shown = ids.slice(0,5);
   if(f.who && !shown.includes(Number(f.who)) && member(Number(f.who))) shown[shown.length-1] = Number(f.who);
   return `<div class="av-filter" role="group" aria-label="按负责人筛选">${shown.map(id=>`<button type="button" class="av-pick" data-action="view-who" data-page="${page}" data-id="${id}" aria-pressed="${String(f.who || '')===String(id)}" title="${esc(memberName(id))} · ${counts.get(id)}">${avatar(member(id))}</button>`).join('')}${ids.length > shown.length ? `<span class="av-more">+${ids.length-shown.length}</span>` : ''}${f.who ? `<button type="button" class="text-button av-clear" data-action="view-who" data-page="${page}" data-id="">清除</button>` : ''}</div>`;
 }
@@ -192,7 +193,8 @@ function unitAction(e){return e.pack ? 'package' : 'drawing';}
 // 没签收的任务：别人的写「未签收」；自己的直接给出「签收」按钮。
 function receiptChip(t){
   if(t.status==='done' || t.received_at) return '';
-  return t.assignee_id===state.user.id && typeof stepButton==='function' ? stepButton(t,['receive']) : '<span class="wait">未签收</span>';
+  if(t.assignee_id===state.user.id && typeof stepButton==='function') return stepButton(t,['receive']);
+  return `<span class="wait">未签收</span>${typeof canNudgeTask==='function' && canNudgeTask(t) ? nudgeButton('tasks',t.id,'提醒签收') : ''}`;
 }
 
 /* ---------- 项目交付：用数得出来的事实表示进度 ---------- */

@@ -333,6 +333,7 @@ def build(path):
                        (f'SAMPLE-{drawing_id:04d}', t, drawing_id))
             d = wf.one(db, 'drawings', drawing_id)
             wf.drawing_event(db, drawing_id, d['version'], d['stamper_id'], 'stamped', '样例数据：已盖章')
+            wf.complete_sealed_task(db, d['task_id'])
         sheet_id = {}
         for code, author, number, title, checker, target, task_title, waited in SHEETS:
             pid = project_id[code]

@@ -62,6 +62,11 @@ DEMO_PASSWORD = 'test1234'
 DEMO_SEED_VERSION = '2'
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS nudges (
+    id INTEGER PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('task','drawing','set')), ref_id INTEGER NOT NULL,
+    from_id INTEGER NOT NULL, to_id INTEGER NOT NULL, created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS nudges_to ON nudges(to_id,created_at);
 CREATE TABLE IF NOT EXISTS members (
     id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE,
     name TEXT NOT NULL, password_hash TEXT NOT NULL,
@@ -317,7 +322,7 @@ def migrate(db):
         db.execute("UPDATE drawing_sets SET status='returned' WHERE id IN (SELECT d.set_id FROM drawings d JOIN prior_seals s ON s.drawing_id=d.id)")
         db.execute("UPDATE drawings SET status='returned',stamped_pdf=NULL,stamp_provider=NULL WHERE id IN(SELECT drawing_id FROM prior_seals) OR set_id IN(SELECT set_id FROM drawings WHERE id IN(SELECT drawing_id FROM prior_seals))")
         db.execute("INSERT INTO meta VALUES ('controlled_migration','1')")
-    for table in ('projects','tasks','personal_tasks','members','drawing_sets','drawings','drawing_versions','drawing_signatures','dispatch_requests'):
+    for table in ('projects','tasks','personal_tasks','members','drawing_sets','drawings','drawing_versions','drawing_signatures','dispatch_requests','nudges'):
         for action in ('INSERT','UPDATE','DELETE'):
             db.execute(f"CREATE TRIGGER IF NOT EXISTS rev_{table}_{action} AFTER {action} ON {table} BEGIN UPDATE meta SET value=CAST(value AS INTEGER)+1 WHERE key='state_revision'; END")
 
@@ -1863,6 +1868,31 @@ def record_stamp(db, user, drawing_id, data, stamped_pdf=None, geometry=None):
             set_event(db, drawing['set_id'], user['id'], 'stamped', reference)
         else:
             db.execute('UPDATE drawing_sets SET updated_at=? WHERE id=?', (now(), drawing['set_id']))
+    task_id = drawing.get('task_id')
+    if not task_id and drawing.get('set_id'):
+        task_id = db.execute('SELECT task_id FROM drawing_sets WHERE id=?', (drawing['set_id'],)).fetchone()[0]
+    complete_sealed_task(db, task_id)
+
+
+def complete_sealed_task(db, task_id):
+    """任务名下的图纸全部盖章后，任务自动完成。
+
+    一个任务的图纸从上传、审签到盖章都记在这个任务上；最后一张盖章就是这件事做完了，不用负责人再回来点一次「完成」。
+    还有没完成的子任务时不动，由负责人自己判断。返回是否改了状态。
+    """
+    if not task_id:
+        return False
+    task = db.execute('SELECT status FROM tasks WHERE id=?', (task_id,)).fetchone()
+    if not task or task['status'] == 'done':
+        return False
+    total, left = db.execute('''SELECT COUNT(*), COALESCE(SUM(status<>'stamped'),0) FROM drawings
+            WHERE task_id=:t OR set_id IN (SELECT id FROM drawing_sets WHERE task_id=:t)''', {'t': task_id}).fetchone()
+    if not total or left:
+        return False
+    if db.execute("SELECT 1 FROM tasks WHERE parent_id=? AND status<>'done' LIMIT 1", (task_id,)).fetchone():
+        return False
+    db.execute("UPDATE tasks SET status='done',progress=100,updated_at=? WHERE id=?", (now(), task_id))
+    return True
 
 
 def archive_review_signatures(db,drawing_id,version):
@@ -2101,7 +2131,42 @@ def markup_page(db,user,item,version,page,data=None):
     return {'revision':revision+1}
 
 
+NUDGE_DAYS = 14
+
+
+def nudge(db, user, kind, item_id):
+    """提醒一下：任务没签收或拖着没做，提醒负责人；图纸、图纸包停在某个环节，提醒当前处理人。
+
+    同一个人对同一条记录一天只能提醒一次。提醒只是一条通知，不改任务或图纸的状态。
+    """
+    uid = user['id']
+    if kind == 'tasks':
+        task = one(db, 'tasks', item_id)
+        require(can_view_project(db, user, task['project_id']), '记录不存在或不可访问。', 404)
+        require(task['status'] != 'done', '任务已经完成，不需要提醒。', 409)
+        require(manages(user) or uid == task['created_by'], '只有派发人或管理员可以提醒。', 403)
+        targets, ref_kind = [task['assignee_id']], 'task'
+    else:
+        require(kind in ('drawings', 'sets'), '操作不存在。', 404)
+        is_set = kind == 'sets'
+        obj = set_detail(db, user, item_id)['set'] if is_set else view_drawing(db, user, item_id)
+        require(obj['status'] in ('checking', 'reviewing', 'approving', 'awaiting_stamp', 'returned'), '这份图纸现在没有在等人处理。', 409)
+        require(manages(user) or uid in (obj['author_id'], obj['checker_id'], obj['reviewer_id'], obj['approver_id'], obj['stamper_id']),
+                '只有这份图纸的设计人、审签人或管理员可以提醒。', 403)
+        targets = [obj['author_id']] if obj['status'] == 'returned' else (obj.get('pending_assignees') or [obj.get('current_assignee_id')])
+        ref_kind = 'set' if is_set else 'drawing'
+    targets = [t for t in dict.fromkeys(targets) if t and t != uid]
+    require(targets, '现在是你自己在处理，不需要提醒。', 409)
+    require(not db.execute('SELECT 1 FROM nudges WHERE kind=? AND ref_id=? AND from_id=? AND created_at>=? LIMIT 1',
+                           (ref_kind, item_id, uid, now()[:10])).fetchone(), '今天已经提醒过了，明天可以再提醒一次。', 409)
+    for target in targets:
+        db.execute('INSERT INTO nudges(kind,ref_id,from_id,to_id,created_at) VALUES (?,?,?,?,?)', (ref_kind, item_id, uid, target, now()))
+    return {'ok': True, 'to': targets}
+
+
 def delivery_action(db,user,kind,item,action,data):
+    if action=='nudge':
+        return nudge(db,user,kind,item)
     if kind=='tasks' and action=='receive':
         task=one(db,'tasks',item)
         require(task['assignee_id']==user['id'],'只有任务负责人可签收。',403)
@@ -2360,6 +2425,10 @@ def state(db, user):
                 WHERE owner_id=? ORDER BY status='done',due_at='',due_at,id DESC''',(uid,)),
             'drawings': [permissions_drawing(d, user, index[d['project_id']]) for d in drawings],
             'sets': packages, 'modules': MODULES, 'feed': activity_feed(db, user, scope, params),
+            # 提醒：近两周别人提醒我的，加上今天我已经提醒过谁（按钮据此变成「今天已提醒」）。
+            'nudges': rows(db, '''SELECT id,kind,ref_id,from_id,to_id,created_at FROM nudges
+                WHERE (to_id=:uid AND created_at>=:since) OR (from_id=:uid AND created_at>=:today)
+                ORDER BY id DESC LIMIT 100''', {'uid': uid, 'since': (datetime.now() - timedelta(days=NUDGE_DAYS)).isoformat(timespec='seconds'), 'today': now()[:10]}),
             'conversion': {'pending': counts.get('pending', 0), 'running': counts.get('running', 0),
                            'failed': counts.get('failed', 0), 'ready': counts.get('ready', 0)}}
 

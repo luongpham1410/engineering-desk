@@ -683,7 +683,7 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 STAMP_SLOTS.release()
             return self.respond(result)
-        action_match=re.fullmatch(r'/api/(drawings|sets|tasks)/([1-9][0-9]*)/(annotations|issue|receive|return)',path)
+        action_match=re.fullmatch(r'/api/(drawings|sets|tasks)/([1-9][0-9]*)/(annotations|issue|receive|return|nudge)',path)
         if method=='POST' and action_match:
             kind,record_id,action=action_match.groups()
             with wf.database(location,write=True) as db:

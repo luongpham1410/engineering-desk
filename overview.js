@@ -45,7 +45,7 @@ function actionItems(){
     .map(r=>({type:'dispatch',id:r.id,title:r.title,project:r.project_name,state:`<span class="tag ${r.needs_ack ? 'red' : 'blue'}">${r.needs_ack ? '已退回' : '待审批'}</span>`,when:''}));
   const order = t => (isLate(t) ? 0 : t.status==='progress' ? 1 : 2);
   // 任务这一栏的「状态」位置放下一步的动作：签收、开始或完成，点一下就办了。
-  const tasks = [...state.tasks.filter(t=>taskMine(t) && t.status!=='done').sort((x,y)=>order(x)-order(y) || byDue(x,y)).map(t=>({type:'task',id:t.id,title:t.title,project:projectName(t.project_id),pid:t.project_id,state:stepButton(t) || tag(taskStatus,t.status),...dueOf(t)})),
+  const tasks = [...state.tasks.filter(t=>taskMine(t) && t.status!=='done').sort((x,y)=>order(x)-order(y) || byDue(x,y)).map(t=>({type:'task',id:t.id,title:t.title,project:projectName(t.project_id),pid:t.project_id,state:stepButton(t) || taskTag(t),...dueOf(t)})),
     ...myPersonalTasks().filter(t=>t.status==='progress').map(t=>({type:'personal',id:t.id,title:t.title,project:'个人任务',state:`<button type="button" class="mini-act" data-action="view-check" data-id="p${t.id}" data-done="0">完成</button>`,...dueOf(t)}))];
   return {drawings,requests,tasks,all:[...drawings,...requests,...tasks]};
 }
