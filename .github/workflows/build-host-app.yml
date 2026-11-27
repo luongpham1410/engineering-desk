@@ -59,6 +59,29 @@ jobs:
           "SRC=$src" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           Get-ChildItem $root | Select-Object Name
 
+      - name: Run the server tests with the packaged Python
+        timeout-minutes: 12
+        env:
+          DESK_DATA: ${{ runner.temp }}\desk-test-data
+        run: |
+          # The sign-off, signature and sealing tests need the Windows PDF library, so they run here before anything is published.
+          $python = Join-Path $env:ROOT 'runtime\python.exe'
+          Push-Location $env:SRC
+          $hadData = Test-Path -LiteralPath data
+          $before = (Get-ChildItem -Recurse -File | Measure-Object).Count
+          & $python -E -s -B -X utf8 -m unittest test_workflow 2>&1 | ForEach-Object { "$_" }
+          $suite = $LASTEXITCODE
+          & $python -E -s -B -X utf8 test_cosign.py 2>&1 | ForEach-Object { "$_" }
+          $cosign = $LASTEXITCODE
+          if (-not $hadData -and (Test-Path -LiteralPath data)) { Remove-Item -LiteralPath data -Recurse -Force }
+          Get-ChildItem -Recurse -Directory -Filter '__pycache__' | Remove-Item -Recurse -Force
+          $after = (Get-ChildItem -Recurse -File | Measure-Object).Count
+          Pop-Location
+          "## Server tests on Windows`n- Workflow regression suite: exit code $suite`n- Co-signing checks: exit code $cosign" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          if ($suite -ne 0 -or $cosign -ne 0) { throw 'The server tests failed. Nothing is published.' }
+          if ($after -ne $before) { throw "The tests left $($after - $before) file(s) in the source folder." }
+          $global:LASTEXITCODE = 0
+
       - name: Start the host with one click and check the sign-in page
         timeout-minutes: 8
         run: |

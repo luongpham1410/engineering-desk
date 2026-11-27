@@ -669,7 +669,12 @@ class Handler(BaseHTTPRequestHandler):
             with wf.database(location, write=True) as db:
                 db.execute('UPDATE members SET pet_size=? WHERE id=? AND active=1 AND pet_size<>?', (size,user['id'],size))
             return self.respond({'size': size})
+        cosign = False
         if method=='POST' and match and match[1] in ('drawings','sets') and match[3]=='decision' and data.get('decision')=='approve':
+            # 会签人通过只记入流转记录，不在图框里签名，所以不走下面的签章流程。
+            with wf.database(location) as db:
+                cosign = wf.is_cosign(db, match[1], int(match[2]), user)
+        if method=='POST' and match and match[1] in ('drawings','sets') and match[3]=='decision' and data.get('decision')=='approve' and not cosign:
             wf.require(STAMP_SLOTS.acquire(timeout=5),'签章队列繁忙，请稍后重试。',503)
             try:
                 result = approve_with_pdf(location,user,match[1],int(match[2]),data)
@@ -744,7 +749,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif method == 'PATCH' and kind == 'drawings' and action is None:
                     result = {'id': wf.update_drawing(db, user, record_id, data)}
                 elif method == 'POST' and kind == 'drawings' and action == 'decision':
-                    wf.decide_drawing(db, user, record_id, data)
+                    result = wf.decide_drawing(db, user, record_id, data)
                 elif method == 'POST' and kind == 'sets' and action == 'submit':
                     result = {'ok': True, 'count': wf.submit_set(db, user, record_id,
                                                                 wf.text(data, 'note', '提交说明', 2000), data.get('token'), data.get('revision'))}

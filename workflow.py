@@ -283,6 +283,12 @@ def migrate(db):
             stage TEXT NOT NULL,actor_id INTEGER NOT NULL REFERENCES members(id),revision INTEGER NOT NULL,
             marks TEXT NOT NULL,updated_at TEXT NOT NULL,PRIMARY KEY(drawing_id,version,page,stage,actor_id));
         CREATE TABLE IF NOT EXISTS stamp_jobs(id TEXT PRIMARY KEY,user_id INTEGER NOT NULL, payload TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS route_cosigners(project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+            stage TEXT NOT NULL CHECK(stage IN ('reviewing','approving')),
+            member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,PRIMARY KEY(project_id,stage,member_id));
+        CREATE TABLE IF NOT EXISTS stage_signoffs(kind TEXT NOT NULL CHECK(kind IN ('drawing','set')),item_id INTEGER NOT NULL,
+            stage TEXT NOT NULL,token INTEGER NOT NULL,member_id INTEGER NOT NULL,created_at TEXT NOT NULL,
+            PRIMARY KEY(kind,item_id,stage,member_id));
         CREATE TABLE IF NOT EXISTS role_seals(digest TEXT PRIMARY KEY, png BLOB NOT NULL);
         CREATE TABLE IF NOT EXISTS member_signatures(member_id INTEGER PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE,
             digest TEXT NOT NULL REFERENCES role_seals(digest));
@@ -519,6 +525,7 @@ def delete_member(db, user, member_id):
         UNION ALL SELECT 1 FROM projects WHERE created_by=?
         UNION ALL SELECT 1 FROM personal_tasks WHERE owner_id=? LIMIT 1''', (member_id,) * 9).fetchone()
     db.execute('DELETE FROM sessions WHERE user_id=?', (member_id,))
+    db.execute('DELETE FROM route_cosigners WHERE member_id=?', (member_id,))
     db.execute('UPDATE members SET manager_id=NULL WHERE manager_id=?', (member_id,))
     if used or db.execute('SELECT 1 FROM dispatch_requests WHERE ? IN (assignee_id,requester_id,approver_id,cc_id) LIMIT 1', (member_id,)).fetchone():
         db.execute('UPDATE members SET active=0, manager_id=NULL WHERE id=?', (member_id,))
@@ -712,7 +719,8 @@ def project_scope_sql(user):
     return '''SELECT id FROM projects WHERE :uid IN (created_by,reviewer_id,approver_id,stamper_id)
               UNION SELECT project_id FROM tasks WHERE :uid IN (assignee_id,created_by)
               UNION SELECT project_id FROM drawings WHERE :uid IN (author_id,checker_id,reviewer_id,approver_id,stamper_id)
-              UNION SELECT project_id FROM drawing_sets WHERE :uid IN (author_id,checker_id,reviewer_id,approver_id,stamper_id)'''
+              UNION SELECT project_id FROM drawing_sets WHERE :uid IN (author_id,checker_id,reviewer_id,approver_id,stamper_id)
+              UNION SELECT project_id FROM route_cosigners WHERE member_id=:uid'''
 
 
 def can_view_project(db, user, project_id):
@@ -753,6 +761,8 @@ def save_project(db, user, data, project_id=None):
         for table in ('drawings','drawing_sets'):
             db.execute(f"UPDATE {table} SET reviewer_id=?,approver_id=?,stamper_id=?,status=CASE WHEN status='draft' THEN 'draft' ELSE 'checking' END,updated_at=? WHERE project_id=? AND status<>'stamped'", (*route.values(),t,project_id))
         db.execute("UPDATE drawing_sets SET revision=revision+1 WHERE project_id=? AND status<>'stamped'",(project_id,))
+        db.execute("DELETE FROM stage_signoffs WHERE (kind='drawing' AND item_id IN (SELECT id FROM drawings WHERE project_id=?)) "
+                   "OR (kind='set' AND item_id IN (SELECT id FROM drawing_sets WHERE project_id=?))", (project_id, project_id))
     if project_id:
         one(db, 'projects', project_id)
         if status == 'closed':
@@ -768,6 +778,7 @@ def save_project(db, user, data, project_id=None):
         project_id = db.execute('INSERT INTO projects(code,name,description,status,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?)',
                           (code, name, description, status, user['id'], t, t)).lastrowid
     db.execute('UPDATE projects SET reviewer_id=?,approver_id=?,stamper_id=?,due_at=? WHERE id=?',(*route.values(),due,project_id))
+    save_cosigners(db, project_id, route, data)
     return project_id
 
 
@@ -803,6 +814,9 @@ def delete_project(db, user, project_id, data=None):
     drawings = db.execute('SELECT id FROM drawings WHERE project_id=?', (project_id,)).fetchall()
     require(not db.execute("SELECT 1 FROM dispatch_requests WHERE project_id=? AND status='pending' LIMIT 1", (project_id,)).fetchone(), '请先处理该项目的跨组派工申请。', 409)
     db.execute('DELETE FROM dispatch_requests WHERE project_id=?', (project_id,))
+    db.execute("DELETE FROM stage_signoffs WHERE (kind='drawing' AND item_id IN (SELECT id FROM drawings WHERE project_id=?)) "
+               "OR (kind='set' AND item_id IN (SELECT id FROM drawing_sets WHERE project_id=?))", (project_id, project_id))
+    db.execute('DELETE FROM route_cosigners WHERE project_id=?', (project_id,))
     for row in drawings:
         db.execute('DELETE FROM drawing_signatures WHERE drawing_id=?', (row['id'],))
         db.execute('DELETE FROM drawing_events WHERE drawing_id=?', (row['id'],))
@@ -1045,13 +1059,119 @@ def save_overview_prefs(db, user, data):
     return prefs
 
 
+# ---------- 会签：审核、批准两个环节可以在岗位负责人之外再加会签人 ----------
+# 规则：一个环节的所有签审人都通过后，图纸才进入下一环节，先后顺序不限；任何一人都可以退回。
+# 只有岗位负责人（项目总负责人、批准人）的签名落在图框里；会签人的通过记入流转记录。
+# 会签人如果是这张图纸的设计人或标准化员，则不参与这张图纸的会签（自己不审自己的图）。
+COSIGN_STAGES = ('reviewing', 'approving')
+COSIGN_LIMIT = 8
+
+
+def project_cosigners(db):
+    """{项目: {'reviewing': [成员...], 'approving': [成员...]}}，只含在职成员，按添加顺序。"""
+    found = {}
+    for pid, stage, member_id in db.execute('SELECT c.project_id,c.stage,c.member_id FROM route_cosigners c '
+                                            'JOIN members m ON m.id=c.member_id WHERE m.active=1 ORDER BY c.rowid'):
+        found.setdefault(pid, {name: [] for name in COSIGN_STAGES})[stage].append(member_id)
+    return found
+
+
+def is_cosigner(db, project_id, member_id):
+    return bool(db.execute('SELECT 1 FROM route_cosigners WHERE project_id=? AND member_id=?', (project_id, member_id)).fetchone())
+
+
+def signoff_token(item, kind):
+    # 图纸换版、图纸包有任何变化后，之前的会签自动作废。
+    return item['revision'] if kind == 'set' else item['version']
+
+
+def attach_signers(db, items, kind):
+    """给处在审签环节的图纸或图纸包补上：本环节的全部签审人、已通过的人、还在等的人。"""
+    items = [item for item in items if item.get('status') in REVIEWERS]
+    if not items:
+        return
+    extra = project_cosigners(db)
+    signed = {}
+    for item_id, stage, token, member_id in db.execute('SELECT item_id,stage,token,member_id FROM stage_signoffs WHERE kind=? ORDER BY created_at', (kind,)):
+        signed.setdefault((item_id, stage, token), []).append(member_id)
+    sheet_people = {}
+    if kind == 'set':
+        for set_id, author, checker in db.execute('SELECT set_id,author_id,checker_id FROM drawings WHERE set_id IS NOT NULL'):
+            sheet_people.setdefault(set_id, set()).update((author, checker))
+    packages = {}
+    for item in items:
+        if kind == 'drawing' and item.get('set_id'):
+            # 包内图纸跟着图纸包走：包在等谁，图纸就在等谁。
+            package = packages.get(item['set_id'])
+            if package is None:
+                package = packages[item['set_id']] = dict(one(db, 'drawing_sets', item['set_id']))
+                attach_signers(db, [package], 'set')
+            for key in ('stage_signers', 'stage_signed', 'pending_ids'):
+                if key in package:
+                    item[key] = list(package[key])
+            continue
+        stage = item['status']
+        primary = item[REVIEWERS[stage]]
+        barred = {item['author_id'], item['checker_id'], primary} | sheet_people.get(item['id'] if kind == 'set' else None, set())
+        people = [primary] + [m for m in extra.get(item['project_id'], {}).get(stage, []) if m not in barred]
+        done = [m for m in signed.get((item['id'], stage, signoff_token(item, kind)), []) if m in people]
+        item['stage_signers'] = people
+        item['stage_signed'] = done
+        # 极少数情况下（会签人被移除或停用）大家都已通过但环节没有前进，这时交回岗位负责人确认。
+        item['pending_ids'] = [m for m in people if m not in done] or [primary]
+
+
+def waiting_ids(item, holder):
+    pending = item.get('pending_ids')
+    return pending if pending is not None else ([holder] if holder is not None else [])
+
+
+def is_cosign(db, kind, item_id, user):
+    """当前登录人是否以会签人身份处理这一项（会签不走图框签名）。"""
+    item = one(db, 'drawing_sets' if kind == 'sets' else 'drawings', item_id)
+    stage = item['status']
+    return stage in COSIGN_STAGES and item[REVIEWERS[stage]] != user['id'] and is_cosigner(db, item['project_id'], user['id'])
+
+
+def record_signoff(db, kind, item, stage, member_id):
+    db.execute('INSERT OR REPLACE INTO stage_signoffs(kind,item_id,stage,token,member_id,created_at) VALUES (?,?,?,?,?,?)',
+               (kind, item['id'], stage, signoff_token(item, kind), member_id, now()))
+
+
+def clear_signoffs(db, kind, item_id):
+    db.execute('DELETE FROM stage_signoffs WHERE kind=? AND item_id=?', (kind, item_id))
+
+
+def save_cosigners(db, project_id, route, data):
+    """项目里的会签人名单。请求里没有这两个键时保持原样。"""
+    if not any(key in data for key in ('co_reviewers', 'co_approvers')):
+        return
+    chosen, seen = {}, {v for v in route.values() if v}
+    for stage, key, label in (('reviewing', 'co_reviewers', '审核会签人'), ('approving', 'co_approvers', '批准会签人')):
+        raw = data.get(key) or []
+        require(isinstance(raw, list) and len(raw) <= COSIGN_LIMIT, f'{label}最多 {COSIGN_LIMIT} 人。')
+        people = [ident(value, label) for value in raw]
+        for person in people:
+            require(person not in seen, '同一个人在审签路线里只能担任一个岗位或会签人。', 409)
+            require(one(db, 'members', person)['active'], '不能指派已停用的人员。', 409)
+            seen.add(person)
+        chosen[stage] = people
+    require(not any(chosen.values()) or all(route.get(k) for k in ROUTE), '请先设置审核、批准和盖章三个岗位，再添加会签人。', 409)
+    db.execute('DELETE FROM route_cosigners WHERE project_id=?', (project_id,))
+    for stage, people in chosen.items():
+        for person in people:
+            db.execute('INSERT INTO route_cosigners(project_id,stage,member_id) VALUES (?,?,?)', (project_id, stage, person))
+
+
 def current_drawing_user(drawing):
     field = {**REVIEWERS, 'draft': 'author_id', 'returned': 'author_id', 'awaiting_stamp': 'stamper_id'}.get(drawing['status'])
     return drawing[field] if field else None
 
 
 def permissions_drawing(drawing, user, project):
-    active = project['status'] != 'closed' and user['id'] == current_drawing_user(drawing)
+    holder = current_drawing_user(drawing)
+    waiting = waiting_ids(drawing, holder)
+    active = project['status'] != 'closed' and user['id'] in waiting
     status = drawing['status']
     # The author keeps a visible upload entry while the sheet is in review; a new
     # version restarts the flow from checking, which is what the confirm dialog warns about.
@@ -1059,7 +1179,8 @@ def permissions_drawing(drawing, user, project):
     # Never leak the stamped PDF through list/detail JSON; expose a flag instead.
     record = {k: v for k, v in drawing.items() if k != 'stamped_pdf'}
     record['has_stamped_pdf'] = drawing.get('stamp_provider')=='controlled' and bool(drawing.get('has_stamped_pdf',drawing.get('stamped_pdf')))
-    return {**record, 'current_assignee_id': current_drawing_user(drawing),
+    return {**record, 'current_assignee_id': holder if (holder in waiting or not waiting) else waiting[0],
+            'pending_assignees': waiting,
             'can_submit': active and status in ('draft', 'returned'),
             'can_reupload': author_active and status in ('checking', 'reviewing', 'approving', 'awaiting_stamp'),
             # A package is reviewed as one deliverable, so a member sheet has no
@@ -1110,9 +1231,12 @@ def permissions_set(s, user, project, drawings=None):
     record['count'] = count
     record['stamped_count'] = stamped
     record['converting_count'] = converting
-    record['current_assignee_id'] = current_set_user(s)
+    holder = current_set_user(s)
+    pending = waiting_ids(s, holder)
+    record['current_assignee_id'] = holder if (holder in pending or not pending) else pending[0]
+    record['pending_assignees'] = pending
     author = project['status'] != 'closed' and (s['author_id'] == user['id'] or own)
-    waiting = project['status'] != 'closed' and record['current_assignee_id'] == user['id']
+    waiting = project['status'] != 'closed' and user['id'] in pending
     record.update({'can_submit': author and s['status'] in ('draft', 'returned'),
                    'can_decide': waiting and s['status'] in REVIEWERS,
                    'can_stamp': waiting and s['status'] == 'awaiting_stamp',
@@ -1240,28 +1364,38 @@ def decide_set(db, user, set_id, data):
     require(data.get('revision')==s['revision'], '图纸包已更新，请重新打开并审阅当前版本。',409)
     check_sheet_route(db,s)
     require(bool(drawings), '这个图纸包还没有图纸。', 409)
+    attach_signers(db, [s], 'set')
     allowed = permissions_set(s, user, project, drawings)
     decision = choice(data, 'decision', '审批结果', ('approve', 'return'))
     stage = choice(data, 'stage', '审批节点', REVIEWERS)
     require(s['status'] == stage, '图纸包状态已变化，请刷新。', 409)
     require(allowed['can_decide'], '只有当前节点的指定审批人可以审批。', 403)
     note = text(data, 'note', '审批意见', 2000, decision == 'return')
+    left = []
     if decision == 'return':
         status, event = 'returned', 'returned'
     else:
         status, event = {'checking': ('reviewing', 'checked'),
                          'reviewing': ('approving' if s['approver_id'] else 'awaiting_stamp', 'reviewed'),
                          'approving': ('awaiting_stamp', 'approved')}[stage]
+        # 会签：本环节还有人没通过时，只记下这一位的通过，整包不前进。
+        left = [m for m in s.get('stage_signers', []) if m != user['id'] and m not in s.get('stage_signed', [])]
+        if left:
+            record_signoff(db, 'set', s, stage, user['id'])
+            status, event = stage, 'cosigned'
+    if not left:
+        clear_signoffs(db, 'set', set_id)
     t = now()
     db.execute('UPDATE drawing_sets SET status=?,updated_at=? WHERE id=?', (status, t, set_id))
     db.execute('UPDATE drawings SET status=?,updated_at=? WHERE set_id=?', (status, t, set_id))
+    primary = s[REVIEWERS[stage]] == user['id']
     for d in drawings:
         drawing_event(db, d['id'], d['version'], user['id'], event, note)
-        # 主任工程师在包上签一次，包内每张图纸的同一栏都落上他的名字。
-        if decision == 'approve':
+        # 主任工程师在包上签一次，包内每张图纸的同一栏都落上他的名字。会签人不签图框。
+        if decision == 'approve' and primary:
             sign_signature(db, d['id'], d['version'], SIGN_BY_STAGE[stage], user['id'])
     set_event(db, set_id, user['id'], event, note)
-    return {'status': status, 'count': len(drawings)}
+    return {'status': status, 'count': len(drawings), 'waiting': left}
 
 
 def set_detail(db, user, set_id):
@@ -1270,8 +1404,10 @@ def set_detail(db, user, set_id):
     project = one(db, 'projects', s['project_id'])
     drawings = set_members(db, set_id)
     roles = ('author_id', 'checker_id', 'reviewer_id', 'approver_id', 'stamper_id')
-    visible = drawings if manages(user) or user['id'] in (s[k] for k in roles) \
+    visible = drawings if manages(user) or user['id'] in (s[k] for k in roles) or is_cosigner(db, s['project_id'], user['id']) \
         else [d for d in drawings if involved(d, user['id'])]
+    attach_signers(db, [s], 'set')
+    attach_signers(db, drawings, 'drawing')
     require(bool(visible) or manages(user), '记录不存在或不可访问。', 404)
     bundle = bundle_for_set(db, set_id)
     if bundle:
@@ -1378,8 +1514,10 @@ def update_drawing(db, user, drawing_id, data):
 
 def view_drawing(db, user, drawing_id):
     drawing = one(db, 'drawings', drawing_id)
-    require(involved(drawing, user['id']) or (manages(user) and can_view_project(db, user, drawing['project_id'])),
+    require(involved(drawing, user['id']) or is_cosigner(db, drawing['project_id'], user['id'])
+            or (manages(user) and can_view_project(db, user, drawing['project_id'])),
             '记录不存在或不可访问。', 404)
+    attach_signers(db, [drawing], 'drawing')
     return permissions_drawing(drawing, user, one(db, 'projects', drawing['project_id']))
 
 
@@ -1636,16 +1774,25 @@ def decide_drawing(db, user, drawing_id, data):
     require(drawing['version'] == version and drawing['status'] == stage, '版本或审批节点已变化，请刷新。', 409)
     require(drawing['can_decide'], '只有当前节点的指定审批人可以审批。', 403)
     note = text(data, 'note', '审批意见', 2000, decision == 'return')
+    left = []
     if decision == 'return':
         status, event = 'returned', 'returned'
     else:
         status, event = {'checking': ('reviewing', 'checked'),
                          'reviewing': ('approving' if drawing['approver_id'] else 'awaiting_stamp', 'reviewed'),
                          'approving': ('awaiting_stamp', 'approved')}[stage]
+        # 会签：本环节还有人没通过时，只记下这一位的通过，环节不前进。
+        left = [m for m in drawing.get('stage_signers', []) if m != user['id'] and m not in drawing.get('stage_signed', [])]
+        if left:
+            record_signoff(db, 'drawing', drawing, stage, user['id'])
+            status, event = stage, 'cosigned'
+    if not left:
+        clear_signoffs(db, 'drawing', drawing_id)
     db.execute('UPDATE drawings SET status=?,updated_at=? WHERE id=?', (status, now(), drawing_id))
     drawing_event(db, drawing_id, version, user['id'], event, note)
-    if decision == 'approve':
+    if decision == 'approve' and drawing[REVIEWERS[stage]] == user['id']:
         sign_signature(db, drawing_id, version, SIGN_BY_STAGE[stage], user['id'])
+    return {'ok': True, 'status': status, 'waiting': left}
 
 
 def record_stamp(db, user, drawing_id, data, stamped_pdf=None, geometry=None):
@@ -1986,13 +2133,45 @@ def delivery_action(db,user,kind,item,action,data):
 DRAWING_LIST = ','.join('d.'+key for key in ('id','project_id','set_id','code','title','description','folder','author_id','checker_id','reviewer_id','approver_id','stamper_id','status','version','stamp_reference','stamp_provider','stamp_page','stamp_x','stamp_y','stamp_size','created_at','updated_at'))+', d.stamped_pdf IS NOT NULL AS has_stamped_pdf'
 
 
+# 进入当前审签环节的时间：取最近一次改变环节的流转记录，用来计算「已等待多久」。
+STAGE_EVENTS = "('created','submitted','checked','reviewed','approved','returned','restarted','stamped')"  # 'cosigned' 不改变环节，不算在内
+SHEET_SINCE = f"(SELECT MAX(e.created_at) FROM drawing_events e WHERE e.drawing_id=d.id AND e.action IN {STAGE_EVENTS})"
+SET_SINCE = f"(SELECT MAX(e.created_at) FROM set_events e WHERE e.set_id=s.id AND e.action IN {STAGE_EVENTS})"
+IN_FLIGHT = "('checking','reviewing','approving','awaiting_stamp','returned')"
+
+
+def project_stats(db, projects, scope, params):
+    """按项目汇总可以数出来的事实：任务完成数、逾期数、各环节图纸张数、在途图纸里等待最久的一项。
+
+    只给汇总数字，不带他人任务或图纸的内容，所以项目参与人都可以看到同一组数字。
+    """
+    index = {p['id']: p for p in projects}
+    for p in projects:
+        p['stats'] = {'tasks': 0, 'tasks_done': 0, 'tasks_late': 0, 'sheets': {}, 'waiting_since': '', 'waiting_status': ''}
+    for pid, total, done, late in db.execute(f'''SELECT project_id, COUNT(*), SUM(status='done'),
+            SUM(status<>'done' AND due_at<>'' AND due_at<:today) FROM tasks
+            WHERE project_id IN ({scope}) GROUP BY project_id''', {**params, 'today': now()[:10]}):
+        index[pid]['stats'].update(tasks=total, tasks_done=done or 0, tasks_late=late or 0)
+    for pid, status, count in db.execute(f'''SELECT project_id, status, COUNT(*) FROM drawings
+            WHERE project_id IN ({scope}) GROUP BY project_id, status''', params):
+        index[pid]['stats']['sheets'][status] = count
+    for pid, status, since in db.execute(f'''SELECT project_id, status, since FROM (
+            SELECT s.project_id AS project_id, s.status AS status, COALESCE({SET_SINCE}, s.updated_at) AS since
+              FROM drawing_sets s WHERE s.status IN {IN_FLIGHT}
+            UNION ALL
+            SELECT d.project_id, d.status, COALESCE({SHEET_SINCE}, d.updated_at)
+              FROM drawings d WHERE d.set_id IS NULL AND d.status IN {IN_FLIGHT})
+            WHERE project_id IN ({scope}) ORDER BY since DESC''', params):
+        index[pid]['stats'].update(waiting_since=since, waiting_status=status)
+
+
 def state(db, user):
     is_admin = manages(user)
     uid = user['id']
     scope = project_scope_sql(user)
     params = {'uid': uid}
     projects = rows(db, f'SELECT * FROM projects WHERE id IN ({scope}) ORDER BY updated_at DESC,id DESC', params)
-    joined = (f'SELECT {DRAWING_LIST}, v.size AS file_size, v.pdf_state AS pdf_state, v.pdf_pages AS pdf_pages, v.sign_rev AS sign_rev '
+    joined = (f'SELECT {DRAWING_LIST}, {SHEET_SINCE} AS stage_since, v.size AS file_size, v.pdf_state AS pdf_state, v.pdf_pages AS pdf_pages, v.sign_rev AS sign_rev '
               'FROM drawings d LEFT JOIN drawing_versions v ON v.drawing_id=d.id AND v.version=d.version ')
     if is_admin:
         tasks = rows(db, f'SELECT * FROM tasks WHERE project_id IN ({scope}) ORDER BY id DESC', params)
@@ -2003,7 +2182,8 @@ def state(db, user):
                     UNION SELECT t.parent_id FROM tasks t JOIN scope s ON s.id=t.id WHERE t.parent_id IS NOT NULL
                     ) SELECT t.* FROM tasks t JOIN scope s ON s.id=t.id ORDER BY t.id DESC''', (uid,))
         drawings = rows(db, joined + 'WHERE ? IN (d.author_id,d.checker_id,d.reviewer_id,d.approver_id,d.stamper_id) '
-                                    'ORDER BY d.id DESC', (uid,))
+                                    'OR d.project_id IN (SELECT project_id FROM route_cosigners WHERE member_id=?) '
+                                    'ORDER BY d.id DESC', (uid, uid))
     index = {p['id']: p for p in projects}
     # Share assignment labels, not other participants' task records or actions.
     for p in projects:
@@ -2015,8 +2195,9 @@ def state(db, user):
     for pid, title, assignee in db.execute(f'''SELECT DISTINCT project_id,title,assignee_id FROM tasks
             WHERE project_id IN ({scope}) ORDER BY project_id,title,assignee_id''', params):
         index[pid]['assignments'].append({'title':title, 'assignee_id':assignee})
+    project_stats(db, projects, scope, params)
     cutoff = (datetime.now() - timedelta(minutes=STAMP_WAIT_MINUTES)).isoformat(timespec='seconds')
-    packages = rows(db, '''SELECT s.*,
+    packages = rows(db, f'''SELECT s.*, {SET_SINCE} AS stage_since,
                              (SELECT COUNT(*) FROM drawings d WHERE d.set_id=s.id) AS count,
                              (SELECT COUNT(*) FROM drawings d WHERE d.set_id=s.id AND d.status='stamped') AS stamped_count,
                              (SELECT COUNT(*) FROM drawings d JOIN drawing_versions v
@@ -2026,10 +2207,16 @@ def state(db, user):
                                             OR (v.pdf_state='pending' AND v.submitted_at>=?))) AS converting_count,
                              (SELECT COUNT(*) FROM drawings d WHERE d.set_id=s.id AND d.author_id=?) AS mine
                            FROM drawing_sets s ORDER BY s.updated_at DESC,s.id DESC''', (cutoff, uid))
+    cosign = project_cosigners(db)
+    for p in projects:
+        p['cosigners'] = cosign.get(p['id'], {name: [] for name in COSIGN_STAGES})
     if not is_admin:
+        mine = {r[0] for r in db.execute('SELECT project_id FROM route_cosigners WHERE member_id=?', (uid,))}
         packages = [s for s in packages
                     if uid in (s['author_id'], s['checker_id'], s['reviewer_id'], s['approver_id'], s['stamper_id'])
-                    or s['mine']]
+                    or s['mine'] or s['project_id'] in mine]
+    attach_signers(db, packages, 'set')
+    attach_signers(db, drawings, 'drawing')
     packages = [permissions_set(s, user, index[s['project_id']]) for s in packages if s['project_id'] in index]
     counts = {r['pdf_state']: r['n'] for r in db.execute('SELECT pdf_state,COUNT(*) AS n FROM drawing_versions GROUP BY pdf_state')}
     return {'revision':state_revision(db,user),'overview_prefs':json.loads(user['overview_prefs']),'user': {**public_member(user, True), 'pet_slug': user['pet_slug'], 'pet_size': user['pet_size']}, 'members': catalog(db, manages_directory(user)), 'projects': projects,
@@ -2061,8 +2248,9 @@ def member_detail(db, user, member_id):
                                   WHERE owner_id=:member AND owner_id IN ({directory_personal_scope_sql(user)})
                                     AND status<>'done' ORDER BY due_at='',due_at,id''', params)
     tasks = rows(db, f"SELECT * FROM tasks WHERE assignee_id=:member AND project_id IN ({scope}) AND status<>'done' ORDER BY due_at,id", params)
-    drawings = [d for d in rows(db, f"SELECT {DRAWING_LIST} FROM drawings d WHERE d.status<>'stamped' AND d.project_id IN ({scope}) ORDER BY d.updated_at DESC,d.id DESC", params)
-                if current_drawing_user(d) == member_id]
+    drawings = rows(db, f"SELECT {DRAWING_LIST} FROM drawings d WHERE d.status<>'stamped' AND d.project_id IN ({scope}) ORDER BY d.updated_at DESC,d.id DESC", params)
+    attach_signers(db, drawings, 'drawing')
+    drawings = [d for d in drawings if member_id in waiting_ids(d, current_drawing_user(d))]
     project_ids = {r['project_id'] for r in tasks + drawings}
     projects = [p for p in rows(db, 'SELECT * FROM projects ORDER BY updated_at DESC,id DESC') if p['id'] in project_ids]
     index = {p['id']: p for p in projects}

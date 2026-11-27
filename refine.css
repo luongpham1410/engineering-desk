@@ -1,4 +1,4 @@
-/* 界面第三版（2026-11-27）。在 styles.css 和 overview.css 之后加载，只做覆盖。
+/* 界面第五版（2026-11-27）：外观回到第三版的 Lark Base 风格，保留第四版新增的功能部件。在 styles.css 和 overview.css 之后加载，只做覆盖。
    版式与取色参照 Lark Base：白色顶栏和侧栏、蓝色主按钮、带彩色图标的视图页签，
    状态用实色标签表示（蓝＝待开始或等人审签，黄＝进行中，绿＝完成，红＝退回或逾期，灰＝草稿或关闭）。
    看板卡片的结构参照 Jira。删除本文件及 index.html 中对应一行即可恢复原样式。 */
@@ -154,7 +154,7 @@ html[data-theme],:root[data-theme] body,:root[data-theme] #root,:root[data-theme
 .home-head h2{margin:0 6px 0 0;font-size:16px;font-weight:600;line-height:1.3}
 .home-head .text-button{margin-left:auto;font-size:13px}
 .home-count{min-width:22px;height:20px;padding:0 7px;border-radius:10px;display:inline-grid;place-items:center;background:var(--hover);color:var(--text);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
-.mw-cols,.mw-row{display:grid;grid-template-columns:20px minmax(0,1fr) minmax(0,200px) 168px 124px;align-items:center;gap:12px;padding:0 16px}
+.mw-cols,.mw-row{display:grid;grid-template-columns:20px minmax(0,1fr) minmax(0,190px) 172px 124px;align-items:center;gap:12px;padding:0 16px}
 .mw-cols{height:34px;background:var(--canvas);border-bottom:1px solid var(--hair);font-size:12.5px;font-weight:500;color:var(--muted)}
 .mw-group h3{display:flex;align-items:center;gap:8px;margin:0;padding:9px 16px;font-size:13px;font-weight:600;color:var(--text);border-bottom:1px solid var(--hair)}
 .mw-group h3 b{font-weight:500;color:var(--muted)}
@@ -174,7 +174,7 @@ html[data-theme],:root[data-theme] body,:root[data-theme] #root,:root[data-theme
 .mw-pct i,.kb-meter i{display:block;height:100%;border-radius:3px;background:var(--action)}
 .mw-pct b,.kb-meter b{font-weight:500;min-width:30px;text-align:right}
 .home-empty{margin:0;padding:28px 16px;color:var(--muted);font-size:14px}
-.pj-row{display:flex;align-items:center;gap:14px;width:100%;min-height:54px;padding:8px 16px;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.pj-row{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;width:100%;min-height:54px;padding:10px 16px;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
 .pj-main{flex:1 1 auto;min-width:0;display:grid;gap:1px}
 .pj-main b{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 :root[data-theme] .pj-main small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -451,3 +451,127 @@ button.gt-name:hover{color:var(--blue);text-decoration:underline}
 .approval li.current small>span{color:var(--blue);font-weight:600}
 @media (max-width:860px){.dl{grid-template-columns:minmax(0,1fr)}.dl-side{position:static;order:-1}}
 :root[data-theme] .review-summary{font-size:13px;color:var(--text)}
+
+/* ---------- 13. 第四版新增的部件，按 Lark 的样式书写 ---------- */
+/* 等待时间：平时是灰色文字；等待满 3 天或逾期时与「逾期」同样用红底白字，全站只有这一种警示样式 */
+.wait{font-size:12.5px;line-height:20px;color:var(--muted);white-space:nowrap}
+.wait.stall{padding:0 6px;border-radius:4px;background:var(--danger);color:#fff;font-weight:600}
+.pq-item>.wait{justify-self:start}
+:root[data-theme] .page-head p{font-size:14px;color:var(--text)}
+/* 我的工作：在审图纸一栏多一列「当前处理人」 */
+:is(.mw-cols,.mw-row).mw-flow{grid-template-columns:20px minmax(0,1fr) minmax(0,160px) 150px 120px 116px}
+.mw-holder{min-width:0;display:flex}
+.mw-more{margin:0;padding:9px 16px;border-top:1px solid var(--hair);color:var(--muted);font-size:13px}
+:root[data-theme] .pj-main small{display:flex;align-items:center;gap:8px}
+/* 项目交付条：颜色与状态标签一致。灰＝草稿，红＝被退回，蓝＝审签中，黄＝待盖章，绿＝已盖章 */
+.dv{display:grid;gap:3px;min-width:132px}
+.pj-row .dv{grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px}
+.dv-bar{display:flex;gap:1px;height:6px;border-radius:3px;overflow:hidden;background:var(--hover)}
+.dv-bar i{min-width:3px}
+:is(.dv-bar,.dv-legend) .f-draft{background:#BBBFC4}
+:is(.dv-bar,.dv-legend) .f-returned{background:#F54A45}
+:is(.dv-bar,.dv-legend) :is(.f-checking,.f-reviewing,.f-approving){background:#4E83FD}
+:is(.dv-bar,.dv-legend) .f-awaiting_stamp{background:#F5C400}
+:is(.dv-bar,.dv-legend) .f-stamped{background:#34C724}
+.dv-text,.dv-task{font-size:12.5px;line-height:1.4;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dv-task{color:var(--muted)}
+.dv-panel{padding:0 0 10px;border-bottom:1px solid var(--hair)}
+.dv-panel .dv-bar{height:8px;margin:6px 0 8px}
+.dv-big{display:flex;align-items:baseline;gap:6px;margin:4px 0 0}
+.dv-big b{font-size:26px;font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums}
+.dv-big span{font-size:13px;color:var(--muted)}
+.dv-legend{list-style:none;margin:0 0 8px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:2px 14px}
+.dv-legend li{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:6px;font-size:12.5px}
+.dv-legend i{width:10px;height:10px;border-radius:2px}
+.dv-legend b{font-weight:600;font-variant-numeric:tabular-nums}
+.dv-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;padding:6px 0 0;font-size:13px}
+.dv-line>span:first-child{color:var(--muted)}
+.dv-line b{font-weight:600}
+.dv-empty{margin:4px 0;color:var(--muted);font-size:13px}
+/* 流程看板：一句话结论，列头写明数量与最久等待，等待最久的一列标为卡点 */
+.flow-line{display:flex;flex-wrap:wrap;gap:4px 8px;margin:0;padding:10px 14px;border-bottom:1px solid var(--hair);font-size:14px}
+.flow-line mark{padding:0 6px;border-radius:4px;background:var(--red-light);color:var(--text);font-weight:600}
+.kb-col>header{flex-wrap:wrap;gap:2px 8px}
+.col-max{display:inline-flex;align-items:center;gap:6px;margin-left:auto;font-size:12.5px;color:var(--muted);white-space:nowrap}
+.col-max em{padding:0 6px;border-radius:4px;background:var(--danger);color:#fff;font-style:normal;font-weight:600;line-height:18px}
+.col-max.stall>span{color:var(--red);font-weight:600}
+.kb-card footer{flex-wrap:wrap}
+.kb-facts{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.vt-people{--tone:#078372}
+/* 处理人视图 */
+.pq+.pq{border-top:1px solid var(--line)}
+.pq>header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:46px;padding:8px 16px;background:var(--canvas);border-bottom:1px solid var(--hair)}
+.pq>header .who{font-size:14px;font-weight:600}
+:root[data-theme] .pq>header .who .avatar{width:26px;height:26px;min-width:26px;font-size:11px}
+.pq-count{margin-left:auto;font-size:13px;color:var(--text)}
+.pq ul{list-style:none;margin:0;padding:0}
+.pq li+li{border-top:1px solid var(--hair)}
+.pq-item{display:grid;grid-template-columns:20px minmax(0,1fr) minmax(0,220px) 150px 118px;align-items:center;gap:12px;width:100%;min-height:40px;padding:0 16px 0 52px;border:0;background:none;color:var(--text);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.pq-item:hover{background:var(--raised)}
+.pq-title{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pq-proj,.pq-step{min-width:0;display:flex}
+@media (max-width:760px){.pq-item{grid-template-columns:20px minmax(0,1fr) auto;padding-left:16px;row-gap:2px;padding-block:6px}.pq-proj,.pq-step{grid-column:2}}
+/* 甘特图与日历的状态色，与状态标签一致 */
+:is(.gt-legend i,.gt-bar,.cal-item).plan{--fill:var(--lz-blue);--edge:var(--edge-blue)}
+:is(.gt-legend i,.gt-bar,.cal-item).run{--fill:var(--lz-amber);--edge:var(--edge-amber)}
+:is(.gt-legend i,.gt-bar,.cal-item).done{--fill:var(--lz-green);--edge:var(--edge-green)}
+:is(.gt-legend i,.gt-bar,.cal-item).late{--fill:var(--lz-red);--edge:var(--edge-red)}
+:is(.gt-legend i,.cal-item).mile{--fill:var(--lz-purple);--edge:var(--edge-purple)}
+:is(.gt-legend i,.cal-item).own{--fill:var(--lz-gray);--edge:var(--edge-gray)}
+:root[data-theme] .cal-item.late{color:var(--lz-ink);font-weight:500}
+/* 项目表单里的审签路线 */
+.route{margin:4px 0 14px;padding:10px 14px 4px;border:1px solid var(--hair);border-radius:8px}
+.route legend{padding:0 6px;font-size:13px;font-weight:600}
+.route-note{margin:0 0 4px;font-size:13px;color:var(--muted)}
+.route-steps{list-style:none;counter-reset:step;margin:0;padding:0}
+.route-steps>li{counter-increment:step;display:grid;grid-template-columns:24px 64px minmax(0,1fr);align-items:center;gap:10px;min-height:48px;padding:6px 0;border-top:1px solid var(--hair)}
+.route-steps>li::before{content:counter(step);width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:var(--blue-light);color:var(--blue);font-size:12px;font-weight:600}
+.route-steps b{font-size:14px;font-weight:600}
+.route-fixed{font-size:13px;color:var(--muted)}
+:root[data-theme] .route-steps .field{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;gap:10px;margin:0}
+:root[data-theme] .route-steps .field>label{font-weight:400;color:var(--muted)}
+.roster-search{display:block;width:100%;max-width:none;margin-bottom:8px}
+:root[data-theme] .roster-search input{width:100%}
+/* 可搜索的下拉 */
+.combo{position:relative;display:block;min-width:0}
+.combo.combo-filter{display:inline-block;flex:0 1 220px;width:220px;max-width:100%}
+.combo-btn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:32px;padding:4px 8px 4px 10px;border:1px solid var(--field-line);border-radius:6px;background:var(--panel);color:var(--text);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.combo-btn:hover,.combo.open .combo-btn{border-color:var(--action)}
+.combo-btn:disabled{opacity:.5;cursor:default}
+.combo-btn span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.combo-btn svg{flex:none;width:14px;height:14px;color:var(--muted)}
+:root[data-theme] select.combo-native{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;pointer-events:none}
+.combo-pop{position:absolute;z-index:40;top:calc(100% + 4px);left:0;min-width:100%;width:max-content;max-width:min(440px,86vw);padding:8px;border:1px solid var(--hair);border-radius:8px;background:var(--panel);box-shadow:var(--pop)}
+.combo-pop .search{display:block}
+:root[data-theme] .combo-pop .search input{width:100%}
+.combo-pop ul{list-style:none;margin:6px 0 0;padding:0;max-height:248px;overflow-y:auto}
+.combo-pop li{padding:6px 8px;border-radius:4px;font-size:14px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.combo-pop li:is(:hover,.active){background:var(--hover)}
+.combo-pop li[aria-selected=true]{font-weight:600;color:var(--blue);background:var(--blue-light)}
+.combo-pop li[aria-disabled=true]{color:var(--muted);text-decoration:line-through;cursor:default;background:none}
+.combo-none{margin:8px 4px 2px;font-size:13px;color:var(--muted)}
+:root[data-theme] .button[data-action="delete-project"]{margin-left:auto;color:var(--red)}
+
+/* ---------- 14. 会签 ---------- */
+.route-people{display:grid;gap:8px;min-width:0}
+.cosign{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;gap:6px 10px}
+.cosign-label{font-size:13px;color:var(--muted)}
+.cosign-chips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.cosign-chips:empty{display:none}
+.cosign-chips:empty+*{grid-column:2}
+.cosign>select,.cosign>.combo{grid-column:2}
+.cosign-chip{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:0 4px 0 8px;border-radius:4px;background:var(--blue-light);color:var(--text);font-size:13px;line-height:24px}
+.cosign-chip>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cosign-chip button{display:grid;place-items:center;width:18px;height:18px;padding:0;border:0;border-radius:3px;background:none;color:var(--muted);cursor:pointer}
+.cosign-chip button:hover{background:var(--panel);color:var(--red)}
+.cosign-chip svg{width:12px;height:12px}
+.ap-people{display:grid;gap:4px;min-width:0}
+.ap-person{display:flex;align-items:center;gap:6px;min-width:0}
+.ap-person em{flex:none;padding:0 6px;border-radius:4px;font-size:12px;font-style:normal;line-height:18px;font-weight:500}
+.ap-ok{background:var(--lz-green);color:var(--lz-ink)}
+.ap-wait{background:var(--lz-blue);color:var(--lz-ink)}
+.more-people{flex:none;font-size:12.5px;color:var(--muted);white-space:nowrap}
+.kb-holders,.mw-holder{display:inline-flex;align-items:center;gap:6px;min-width:0}
+/* 英文界面里环节名称较长，给名称一列留出宽度 */
+:root[lang=en] .approval li{grid-template-columns:108px minmax(0,1fr)}
+:root[lang=en] .route-steps>li{grid-template-columns:24px 112px minmax(0,1fr)}
