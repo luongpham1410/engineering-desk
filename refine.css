@@ -1368,3 +1368,255 @@ dialog:has(.tk-head) .fr{border-bottom:0}
 :root[data-theme] .result-list div{gap:16px;padding:10px 0;border-top-color:var(--hair);font-size:14px;align-items:center}
 :root[data-theme] .result-list dt{width:auto;min-width:96px;white-space:nowrap;font-size:13px;color:var(--muted)}
 :root[data-theme=light] dialog .dialog-head{background:#fff!important}
+
+/* ---------- 21. 第十一版：再对照 Lark Base 的画面收一遍 ----------
+   侧栏顶部是搜索框和收起按钮；看板的列定宽、靠左排，卡片上的属性一行一项；表格有列图标和很浅的竖线；
+   记录面板的标题栏有上一条、下一条；工具条上的控件都是 28px 高；「今天」和翻页箭头不描边。 */
+
+/* 侧栏顶部：搜索 + 收起 */
+.lk-find{display:flex;align-items:center;gap:4px;margin:0 0 8px}
+:root[data-theme] .lk-find-box{flex:1 1 auto;min-width:0;margin:0}
+:root[data-theme] .lk-find-box input{width:100%;min-height:30px;height:30px;padding:0 8px 0 30px;border-color:var(--hair);border-radius:6px;background:var(--panel);font-size:13px}
+:root[data-theme] .lk-find-box input:hover{border-color:var(--field-line)}
+:root[data-theme] .lk-find-box svg{top:7px;left:9px;width:15px;height:15px;color:var(--faint)}
+.lk-find .lk-toggle{width:28px;height:28px}
+.lk-find .lk-toggle svg{width:16px;height:16px}
+.lk-find-icon{display:none;width:36px;height:36px;padding:0;border:0;border-radius:6px;background:none;color:var(--muted);place-items:center;cursor:pointer}
+.lk-find-icon:hover{background:var(--hover);color:var(--text)}
+.lk-find-icon svg{width:16px;height:16px}
+:root[data-theme=light] .lk-link[aria-current=page]{background:#EBF1FF}
+@media (min-width:900px){
+  .is-rail .lk-find{flex-direction:column;gap:2px;margin-bottom:6px}
+  .is-rail .lk-find-box{display:none}
+  .is-rail .lk-find-icon{display:grid}
+  .is-rail .lk-find .lk-toggle{width:36px;height:32px}
+  .is-rail .lk-find .lk-toggle svg{transform:rotate(180deg)}
+}
+@media (max-width:899px){.lk-find{flex:none;margin:0}.lk-find-box{width:160px}}
+.qf-pop{position:fixed;z-index:60;width:340px;max-width:calc(100vw - 24px);max-height:min(460px,calc(100dvh - 120px));overflow-y:auto;padding:6px;border-radius:8px;background:#fff;box-shadow:0 0 0 1px #1f23290f,0 8px 24px #1f232929}
+.qf-pop h3{margin:0;padding:8px 10px 4px;font-size:12px;font-weight:400;color:#8F959E}
+.qf-item{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;min-height:34px;padding:0 10px;border:0;border-radius:6px;background:none;color:#1F2329;font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.qf-item:hover,.qf-item:focus-visible{background:#F2F3F5;outline:none}
+.qf-item svg{width:16px;height:16px;color:#8F959E}
+.qf-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qf-sub{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:#8F959E}
+.qf-none{margin:0;padding:16px 10px;font-size:13px;color:#8F959E;text-align:center}
+
+/* 看板：任务看板的列定宽、靠左；卡片上的属性一行一项，不再用分隔线 */
+.kb[data-board=tasks]{grid-auto-columns:288px;justify-content:start}
+.kb-col>header .tag{font-weight:500}
+.tk-card{gap:6px;padding:10px 12px 12px}
+.tk-card>header{gap:8px}
+.kb-card h4{font-size:14px;font-weight:500;line-height:22px}
+.tk-card>footer{padding-top:4px;border-top:0}
+.tk-card .who{font-size:13px;color:var(--muted)}
+:root[data-theme] .tk-card .who .avatar{width:20px;height:20px;min-width:20px;font-size:9px}
+:root[data-theme=light] .kb-card{border-color:#E4E5E7;border-radius:6px;box-shadow:0 1px 2px #1f23290d}
+:root[data-theme=light] .kb-strip{margin-top:4px;padding-top:8px}
+.kb-add{min-height:30px;border-radius:6px;font-size:13px}
+.kb-add span{display:inline}
+
+/* 表格：列名前的小图标、很浅的竖线、40px 的行 */
+:root[data-theme] .table th svg,.fr dt svg{flex:none;width:14px;height:14px;margin-right:6px;vertical-align:-2px;color:var(--faint);stroke-width:1.6}
+:root[data-theme] .table td{height:44px;padding-block:6px}
+:root[data-theme=light] .work .table :is(th,td):not(:last-child),:root[data-theme=light] .panel>.table-scroll .table :is(th,td):not(:last-child),:root[data-theme=light] #results-projects .table :is(th,td):not(:last-child){border-right:1px solid #F0F1F2}
+:root[data-theme=light] .table thead th{height:36px;padding-block:0;border-bottom:1px solid var(--hair)}
+.fr dt{display:flex;align-items:center}
+.fr dt svg{margin-right:8px}
+dialog:has(.tk-head) .fr>div{grid-template-columns:104px minmax(0,1fr)}
+
+/* 记录面板标题栏：位置、上一条、下一条、关闭 */
+.tk-navs{display:inline-flex;align-items:center;gap:2px;margin-left:auto}
+.tk-pos{margin-right:6px;font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+.tk-nav.up svg{transform:rotate(-90deg)}
+.tk-nav.down svg{transform:rotate(90deg)}
+:root[data-theme] .dialog-head .tk-nav:disabled{opacity:.35}
+:root[data-theme] dialog:has(.tk-head) .dialog-head h2{font-size:17px}
+:root[data-theme] dialog:has(.tk-head) .dialog-head{gap:8px}
+
+/* 工具条：控件 28px 高；「今天」和翻页箭头不描边 */
+:root[data-theme] .view-tools{padding:8px 12px;gap:8px}
+:root[data-theme] .view-tools :is(input,select),:root[data-theme] .view-tools .combo-button{min-height:28px;height:28px;font-size:13px;padding-block:0}
+:root[data-theme] .view-tools .search svg{top:6px}
+:root[data-theme] .view-tools .seg button{height:24px;font-size:13px;padding:0 10px}
+:root[data-theme=light] :is(.cal-head,.gt-tools,.mc-nav,.hw .home-head,.pc-nav) .button.compact{border-color:transparent;background:none;color:var(--muted)}
+:root[data-theme=light] :is(.cal-head,.gt-tools,.mc-nav,.hw .home-head,.pc-nav) .button.compact:hover{background:var(--hover);color:var(--text)}
+.cal-head h2{font-size:16px;font-weight:600}
+.cal-week>span{font-weight:500;color:var(--muted)}
+.cal-num{font-size:12px;font-weight:500}
+:root[data-theme=light] .cal-item{height:22px;font-size:12px}
+.gt-tools{padding:6px 12px}
+.ck-tools{padding:10px 16px}
+:root[data-theme] .view-tools .combo-btn{min-height:28px;height:28px;padding-block:0;font-size:13px}
+:root[data-theme=light] dialog:has(.tk-head) .dl-side{background:none;padding:0;border:0;border-radius:0}
+dialog:has(.tk-head) .fr{border-top:1px solid var(--hair);padding-top:8px}
+.kb[data-board=tasks] .kb-col ul{padding-bottom:10px}
+
+/* ---------- 22. 第十三版：Lark 的样式不变；首页按手绘稿排；重点是交互上的细节 ----------
+   颜色仍是 Lark 的一套：品牌蓝 #3370FF（悬停 #4E83FD、按下 #245BDB），中性灰，状态色。不使用黑色的按钮或选中态。
+   每个能点的东西都有三种状态——悬停、按下、键盘焦点；出现和消失带 0.12～0.2 秒的过渡；尊重「减少动态效果」的系统设置。 */
+
+/* A. 首页（手绘稿的版式，Lark 的样子） */
+.home-hello{display:flex;align-items:baseline;gap:12px;margin:0 0 16px}
+.home-hello h1{margin:0;font-size:20px;line-height:28px;font-weight:600}
+.home-hello p{display:flex;gap:8px;margin:0;font-size:13px;color:var(--faint);font-variant-numeric:tabular-nums}
+.home-projects{margin-bottom:16px}
+.pc{grid-template-rows:auto auto auto 1fr auto;gap:12px;padding:16px;border:0;border-radius:10px;background:var(--panel);box-shadow:var(--card)}
+.pc-name{min-height:44px;font-size:15px;line-height:22px}
+.pc-foot{align-self:end;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:26px;margin:0;padding:0;border:0}
+.pc-tasks{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap}
+.pc-tasks b{font-size:13px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}
+.pc-progress{display:grid;gap:6px;padding-top:12px;border-top:1px solid var(--hair)}
+.pc-progress-label{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.pc-progress-label b{font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}
+.home-short{display:flex;align-items:center;gap:16px;margin:0 0 16px;padding:10px 16px;border-radius:8px;background:var(--panel);box-shadow:var(--card)}
+.home-short h2{flex:none;margin:0;font-size:15px;font-weight:600}
+.sc-row{display:flex;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:none}
+.sc{flex:none;display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px 0 4px;border:0;border-radius:18px;background:none;color:var(--text);font:inherit;font-size:13.5px;text-decoration:none;white-space:nowrap;cursor:pointer}
+.sc-ico{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#F2F3F5;color:var(--muted);transition:background-color .12s,color .12s}
+.sc-ico svg{width:15px;height:15px;stroke-width:1.7}
+.sc:hover{background:#F2F3F5;text-decoration:none}
+.sc:hover .sc-ico{background:#E1EAFF;color:#245BDB}
+.sc:active{background:#E8E9EB}
+.sc:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.home-grid{grid-template-columns:minmax(0,1.75fr) minmax(300px,1fr);gap:16px;margin-bottom:16px}
+@media (max-width:1100px){.home-grid{grid-template-columns:minmax(0,1fr)}}
+.home-body{max-height:416px}
+/* 筛选：一排药丸，选中的是浅蓝底、蓝字（和甘特图的刻度切换同一种） */
+.chips{display:inline-flex;flex-wrap:wrap;gap:6px}
+.chips button{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border:0;border-radius:14px;background:#F2F3F5;color:var(--muted);font:inherit;font-size:13px;white-space:nowrap;cursor:pointer}
+.chips button:hover{background:#E8E9EB;color:var(--text)}
+.chips button:active{background:#DEE0E3}
+.chips button[aria-pressed=true]{background:#E1EAFF;color:#245BDB;font-weight:500}
+.chips button[aria-pressed=true]:active{background:#CFDCFF}
+.chips button b{font-weight:500;font-variant-numeric:tabular-nums}
+.chips button.is-late:not([aria-pressed=true]) b{color:var(--red)}
+.ht-row{grid-template-columns:8px minmax(0,1.5fr) minmax(0,1fr) 96px 118px;gap:12px;min-height:46px;padding:0 16px}
+.ht-dot{width:8px;height:8px;border-radius:50%;background:var(--edge-blue)}
+.ht-dot.run{background:var(--edge-amber)}.ht-dot.late{background:var(--edge-red)}.ht-dot.done{background:var(--edge-green)}
+.ht-proj{min-width:0}
+.ht-proj .chip{max-width:100%}
+.ht-due{justify-self:end}
+.home-work .home-body{padding:4px 12px 12px}
+.td-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.td-card{display:grid;gap:8px;padding:12px;border:1px solid #DEE0E3;border-radius:8px;background:var(--panel);box-shadow:0 1px 2px #1f23290a;cursor:pointer}
+.td-card>header{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;align-items:start}
+.td-card .type{width:24px;height:24px}
+.td-card .type svg{width:14px;height:14px}
+.td-card h4{margin:0;font-size:14px;font-weight:500;line-height:22px;overflow-wrap:anywhere}
+.td-card .kb-chips{padding-left:34px;gap:6px}
+.td-card>footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-left:34px;min-height:24px}
+.td-state{display:inline-flex;align-items:center;gap:8px;min-width:0}
+
+/* B. 过渡：颜色类 0.12 秒，阴影和位移 0.16 秒 */
+:root[data-theme] :is(.button,.lk-link,.lk-toggle,.lk-find-icon,.view-tab,.seg button,.chips button,.mini-act,.text-button,.kb-add,.gt-add,.tb-add,.menu-item,.qf-item,.sc,.ck-box,.ck-title,.cal-add,.cal-item,.cal-more,.gt-name,.gt-toggle,.home-tabs button,.pp-tabs button,.ht-row,.mw-row,.pj-row,.pq-item,.doc-row,.org-row,.identity,.combo-btn,.combo-item,.al-person,.directory-modes button,.tabs button,.ht-stat){transition:background-color .12s ease,border-color .12s ease,color .12s ease,box-shadow .16s ease,opacity .12s ease}
+:root[data-theme] :is(input,select,textarea){transition:border-color .12s ease,box-shadow .12s ease,background-color .12s ease}
+:root[data-theme] .table tbody tr,:root[data-theme] .table td{transition:background-color .1s ease}
+:root[data-theme] :is(.pc,.kb-card,.td-card){transition:box-shadow .16s ease,border-color .16s ease,transform .16s ease}
+
+/* C. 按钮：悬停、按下、禁用 */
+:root[data-theme=light] .button:hover{background:#F5F6F7;border-color:#BBBFC4}
+:root[data-theme=light] .button:active{background:#EFF0F1;border-color:#8F959E}
+:root[data-theme=light] .button.primary{background:#3370FF;border-color:#3370FF;color:#fff}
+:root[data-theme=light] .button.primary:hover{background:#4E83FD;border-color:#4E83FD}
+:root[data-theme=light] .button.primary:active{background:#245BDB;border-color:#245BDB}
+:root[data-theme=light] .button:disabled,:root[data-theme=light] .button[aria-disabled=true]{opacity:1;background:#F5F6F7;border-color:#DEE0E3;color:#BBBFC4;cursor:not-allowed}
+:root[data-theme=light] .button.primary:disabled{background:#BACEFD;border-color:#BACEFD;color:#fff}
+:root[data-theme=light] :is(.lk-tools>.button,.dialog-head .button.icon,.result-close):active{background:#DEE0E3}
+:root[data-theme=light] :is(.cal-head,.gt-tools,.mc-nav,.hw .home-head,.pc-nav) .button.compact:active{background:#DEE0E3}
+:root[data-theme=light] :is(.cal-head,.gt-tools,.mc-nav,.hw .home-head,.pc-nav) .button.compact:disabled{background:none;border-color:transparent;color:#C9CDD2}
+/* 文字按钮：悬停时出一块浅蓝底（用外扩的阴影，不挤动旁边的文字） */
+:root[data-theme=light] .text-button{border-radius:4px;text-decoration:none}
+:root[data-theme=light] .text-button:hover{background:#EDF2FF;box-shadow:0 0 0 4px #EDF2FF;text-decoration:none;color:#245BDB}
+:root[data-theme=light] .text-button:active{background:#DCE6FF;box-shadow:0 0 0 4px #DCE6FF}
+:root[data-theme=light] .table .row-link td:first-child .text-button:is(:hover,:active),:root[data-theme=light] .org-id .text-button:is(:hover,:active),:root[data-theme=light] .personal-section li .text-button:is(:hover,:active){background:none;box-shadow:none}
+.mini-act:active{background:#245BDB;border-color:#245BDB;color:#fff}
+.mini-act:disabled{opacity:.6;cursor:progress}
+:root[data-theme=light] .kb-add:active,:root[data-theme=light] .tb-add:active,:root[data-theme=light] .gt-add:active{background:#EFF0F1}
+
+/* D. 导航、页签、分段 */
+:root[data-theme=light] .lk-link:hover{background:#F2F3F5}
+:root[data-theme=light] .lk-link:active{background:#E8E9EB}
+:root[data-theme=light] .lk-link[aria-current=page]:hover{background:#E1EAFF}
+:root[data-theme=light] .lk-link[aria-current=page]:active{background:#D2DFFF}
+:root[data-theme=light] .lk-toggle:active,:root[data-theme=light] .lk-find-icon:active{background:#DEE0E3}
+:root[data-theme=light] .view-tab:active{background:#1f23291a}
+:root[data-theme=light] .view-tab[aria-selected=true]:active{background:var(--panel)}
+:root[data-theme=light] .seg button:active{background:#1f232914}
+:root[data-theme=light] .seg button[aria-pressed=true]:active{background:#fff}
+.home-tabs button:active,.pp-tabs button:active{color:var(--blue)}
+.lk-top{transition:box-shadow .16s ease}
+.lk-top.is-scrolled{box-shadow:0 1px 4px #1f23291a}
+
+/* E. 列表的行、表格的行：悬停浅灰、按下再深一点；打开中的那一条是浅蓝 */
+:root[data-theme=light] :is(.mw-row,.ht-row,.pj-row,.pq-item,.doc-row,.mc-item,.org-row,.qf-item,.menu-item,.combo-item):hover{background:#F5F6F7}
+:root[data-theme=light] :is(.mw-row,.ht-row,.pj-row,.pq-item,.doc-row,.mc-item,.qf-item,.menu-item,.combo-item):active{background:#EFF0F1}
+:root[data-theme=light] .table tbody tr.row-link:hover{background:#F5F6F7}
+:root[data-theme=light] .table tbody tr.row-link:active{background:#EFF0F1}
+:root[data-theme=light] .ck-row:hover{background:#F7F8FA}
+:root[data-theme=light] .table tbody tr.is-open,:root[data-theme=light] .table tbody tr.is-open:hover,:root[data-theme=light] li.is-open>:is(.mw-row,.ht-row,.pq-item),:root[data-theme=light] .mw-row.is-open,:root[data-theme=light] li.is-open.ck-row{background:#F0F4FF}
+:root[data-theme=light] :is(.kb-card,.td-card).is-open,:root[data-theme=light] li.is-open>:is(.kb-card,.td-card){border-color:#3370FF;box-shadow:0 0 0 1px #3370FF}
+/* 表格行悬停时，名称一格的右边出现「打开」的小图标（Lark 多维表格的做法） */
+:root[data-theme] .table .row-link td:first-child{position:relative;padding-right:40px}
+:root[data-theme] .table .row-link td:first-child::after{content:"";position:absolute;right:10px;top:50%;width:22px;height:22px;margin-top:-11px;border-radius:4px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23646A73' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 4h5v5M20 4l-6 6M9 20H4v-5M4 20l6-6'/%3E%3C/svg%3E") center/14px no-repeat;box-shadow:0 0 0 1px #DEE0E3;opacity:0;transform:scale(.9);transition:opacity .12s ease,transform .12s ease;pointer-events:none}
+:root[data-theme] .table .row-link:hover td:first-child::after{opacity:1;transform:none}
+
+/* F. 卡片：悬停抬起一点，按下落回去；拖动中的卡片略微倾斜 */
+.pc:hover{box-shadow:var(--card-hover);transform:translateY(-2px);text-decoration:none}
+.pc:active{box-shadow:var(--card);transform:none}
+:root[data-theme=light] .kb-card:active,:root[data-theme=light] .td-card:active{transform:scale(.99);box-shadow:0 1px 2px #1f23290a}
+:root[data-theme=light] .td-card:hover{border-color:#BBBFC4;box-shadow:0 4px 10px #1f232914}
+.kb-card[draggable=true]:active{cursor:grabbing}
+:root[data-theme=light] .kb-card.dragging{opacity:.9;transform:rotate(1.5deg);box-shadow:0 12px 24px #1f232929;border-color:#3370FF}
+:root[data-theme=light] .kb-col.over{background:#F0F4FF;outline:2px dashed #3370FF;outline-offset:4px;border-radius:8px}
+.pc-face,.table .pc-face{transition:transform .12s ease}
+.pc-face:hover{transform:translateY(-2px)}
+.sc:hover .sc-ico svg{transform:scale(1.06)}
+.sc-ico svg{transition:transform .12s ease}
+
+/* G. 勾选圈：悬停出一圈浅蓝，勾上时弹一下 */
+:root[data-theme=light] .ck-box{transition:background-color .12s ease,border-color .12s ease,box-shadow .12s ease,color .12s ease}
+:root[data-theme=light] .ck-box:not(:disabled):hover{border-color:#3370FF;color:#3370FF;box-shadow:0 0 0 4px #3370ff1f}
+:root[data-theme=light] .ck-box:not(:disabled):active{box-shadow:0 0 0 6px #3370ff29;transform:scale(.92)}
+:root[data-theme=light] .ck-box[aria-pressed=true]{background:#3370FF;border-color:#3370FF;color:#fff}
+:root[data-theme=light] .ck-box[aria-pressed=true]:hover{background:#4E83FD;border-color:#4E83FD;color:#fff}
+body[data-enter] .ck-box[aria-pressed=true] svg,.ck-box[aria-pressed=true] svg{animation:tick-in .18s ease}
+@keyframes tick-in{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+
+/* H. 输入：悬停描蓝边，聚焦加一圈浅蓝 */
+:root[data-theme=light] :is(input:not([type=checkbox],[type=radio],[type=range],[type=color]),select,textarea):hover,:root[data-theme=light] .combo-btn:hover{border-color:#3370FF}
+:root[data-theme=light] :is(input:not([type=checkbox],[type=radio],[type=range],[type=color]),select,textarea):focus-visible,:root[data-theme=light] .combo.open .combo-btn{border-color:#3370FF;outline:0;box-shadow:0 0 0 3px #3370ff29}
+:root[data-theme=light] :is(input[type=checkbox],input[type=radio]){accent-color:#3370FF;cursor:pointer}
+:root[data-theme=light] :is(.report-person,.op-option,.dispatch-modes label){cursor:pointer}
+:root[data-theme=light] .report-person:hover{background:#F5F6F7}
+
+/* I. 日历与甘特图 */
+:root[data-theme=light] :is(.cal-cell,.hw-cell):hover{background:#FAFBFC}
+:root[data-theme=light] :is(.cal-cell,.hw-cell).rest:hover{background:#F2F3F5}
+:root[data-theme=light] .cal-item:hover{box-shadow:inset 0 0 0 1px var(--edge);filter:brightness(.98)}
+:root[data-theme=light] .cal-item:active{filter:brightness(.94)}
+:root[data-theme=light] .cal-add:hover{background:#EDF2FF;color:#245BDB;border-color:#3370FF}
+:root[data-theme=light] .cal-add:active{background:#DCE6FF}
+:root[data-theme=light] .gt-row:not(.gt-head):not(.gt-group):hover>.gt-left{background:#F5F6F7}
+:root[data-theme=light] .gt-bar{transition:box-shadow .12s ease,filter .12s ease,transform .12s ease}
+:root[data-theme=light] .gt-bar:hover{box-shadow:inset 0 0 0 1.5px var(--edge),0 2px 6px #1f23291f;transform:translateY(-1px)}
+:root[data-theme=light] .gt-bar:active{filter:brightness(.95);transform:none}
+
+/* J. 出现与消失：对话框、菜单、提示条、页面内容、进度条 */
+@keyframes fade-in{from{opacity:0}}
+@keyframes pop-in{from{opacity:0;transform:translateY(-4px) scale(.98)}}
+@keyframes dialog-in{from{opacity:0;transform:translateY(8px) scale(.98)}}
+@keyframes toast-in{from{opacity:0;transform:translate(-50%,-10px)}}
+@keyframes page-in{from{opacity:0;transform:translateY(4px)}}
+@keyframes bar-grow{from{transform:scaleX(0)}}
+:root[data-theme] dialog[open]:not(:has(.tk-head)){animation:dialog-in .18s ease}
+:root[data-theme] dialog[open]::backdrop{animation:fade-in .18s ease}
+:root[data-theme] :is(.menu-list,.qf-pop,.combo-list,.combo-pop){animation:pop-in .12s ease;transform-origin:top}
+:root[data-theme] .toast:not([hidden]){animation:toast-in .2s ease}
+body[data-enter] .main>*{animation:page-in .2s ease both}
+body[data-enter] :is(.dv-bar,.al-bar) i{animation:bar-grow .5s cubic-bezier(.2,.7,.2,1) both;transform-origin:left}
+.tip{position:fixed;z-index:90;max-width:260px;padding:4px 8px;border-radius:6px;background:#1F2329E6;color:#fff;font-size:12px;line-height:18px;pointer-events:none;animation:tip-in .1s ease;box-shadow:0 4px 12px #1f232933}
+@keyframes tip-in{from{opacity:0;transform:translateY(-2px)}}
+.tip.above{animation-name:tip-up}
+@keyframes tip-up{from{opacity:0;transform:translateY(2px)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}

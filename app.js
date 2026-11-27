@@ -43,7 +43,12 @@ const icons = {
   more:'<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
   checklist:'<path d="m3 6.5 2 2 3.5-4M3 16.5l2 2 3.5-4M13 7h8M13 17h8"/>',
   table:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/>',
-  sidebar:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/>'
+  sidebar:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/>',
+  collapse:'<path d="m11 17-5-5 5-5m7 10-5-5 5-5"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
+  status:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.6"/>',
+  text:'<path d="M5 6h14M12 6v13"/>',
+  hash:'<path d="M9 4 7 20M17 4l-2 16M4 9h16M3 15h16"/>'
 };
 const nav = {
   overview:['首页','home'], tasks:['任务','task'], drawings:['图纸库','file'], projects:['项目','folder'], members:['成员','users'],
@@ -151,8 +156,11 @@ function pageHead(title, sub='', extra=''){
 function empty(title, text='', extra=''){
   return `<div class="empty">${icon('inbox')}<strong>${esc(title)}</strong>${text ? `<span>${esc(text)}</span>` : ''}${extra}</div>`;
 }
+// 列名和属性名前面的小图标：按内容的种类（人、日期、状态、编号……），和 Lark 多维表格的列头一样。
+const headIcons = {'任务':'text','图纸':'text','图纸包':'text','项目':'folder','所属项目':'folder','成员':'users','负责人':'user','派发人':'user','当前处理人':'user','创建人':'user','截止日期':'calendar','项目截止日期':'calendar','派发时间':'clock','更新时间':'clock','创建时间':'clock','签收':'check','状态':'status','版本':'layers','当前版本':'layers','图纸数':'hash','图纸编号':'hash','项目编号':'hash','在审':'clock'};
+function headIcon(label){return headIcons[label] ? icon(headIcons[label]) : '';}
 function table(headers, rows, label){
-  return `<div class="table-scroll" tabindex="0" role="region" aria-label="${esc(label)}"><table class="table" aria-label="${esc(label)}"><thead><tr>${headers.map(h => typeof h === 'string' ? `<th scope="col">${esc(h)}</th>` : `<th scope="col" class="${esc(h[1])}">${esc(h[0])}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+  return `<div class="table-scroll" tabindex="0" role="region" aria-label="${esc(label)}"><table class="table" aria-label="${esc(label)}"><thead><tr>${headers.map(h => typeof h === 'string' ? `<th scope="col">${headIcon(h)}<span>${esc(h)}</span></th>` : `<th scope="col" class="${esc(h[1])}">${headIcon(h[0])}<span>${esc(h[0])}</span></th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 }
 function option(value,label,selected=''){return `<option value="${esc(value)}"${String(selected) === String(value) ? ' selected' : ''}>${esc(label)}</option>`;}
 function mapOptions(map,current=''){return Object.entries(map).map(([k,v]) => option(k,v[0],current)).join('');}
@@ -393,9 +401,9 @@ function render(){
   const hasActive = state.projects.some(p => p.status !== 'closed');
   const create = [canRootTask() && hasActive ? ['派发任务','new-task','task'] : null, canDraw() && hasActive ? ['上传图纸包','drawing-batch','folder'] : null, canDraw() && hasActive ? ['新建单张图纸','new-drawing','file'] : null, ['新建个人任务','new-personal','clock']].filter(Boolean);
   root.innerHTML = `<div class="shell lk${rail ? ' is-rail' : ''}"><header class="lk-top">
-    <div class="lk-lead"><button type="button" class="lk-toggle" data-action="view-side-toggle" aria-label="收起或展开导航" title="收起或展开导航" aria-pressed="${!rail}">${icon('sidebar')}</button><a class="lk-brand" href="#overview" title="首页"><span class="lk-mark" aria-hidden="true">${icon('layers')}</span><span class="lk-brand-text"><strong>国际技术部</strong><small><span>工程协同台</span>${session.demo ? ' · <span>演示环境</span>' : ''}</small></span></a></div>
+    <div class="lk-lead"><a class="lk-brand" href="#overview" title="首页"><span class="lk-mark" aria-hidden="true">${icon('layers')}</span><span class="lk-brand-text"><strong>国际技术部</strong><small><span>工程协同台</span>${session.demo ? ' · <span>演示环境</span>' : ''}</small></span></a></div>
     <div class="lk-tools">${window.I18N ? `<button type="button" class="button compact" data-lang-switch></button>` : ''}<button type="button" class="button icon" data-action="refresh" aria-label="同步最新数据" title="同步最新数据">${icon('refresh')}</button><button type="button" class="button icon" data-action="settings" aria-label="设置" title="设置" aria-haspopup="dialog">${icon('settings')}</button><button type="button" class="identity" data-action="account" title="当前账号" aria-haspopup="dialog">${avatar(user)}<span><strong>${esc(user.name)}</strong><small>${roles[user.role][0]}</small></span>${icon('down')}</button></div>
-  </header><aside class="lk-side"><nav class="lk-nav" aria-label="主导航">${workNav.map(link).join('')}</nav><nav class="lk-nav lk-more" aria-label="更多">${moreNav.map(link).join('')}</nav><section class="lk-new" aria-label="新建"><h2>新建</h2>${create.map(([text,action,symbol]) => `<button type="button" class="lk-link" data-action="${action}" title="${text}">${icon(symbol)}<span>${text}</span></button>`).join('')}</section></aside><main class="main" id="main" tabindex="-1">${content}</main></div>`;
+  </header><aside class="lk-side"><div class="lk-find"><label class="search lk-find-box">${icon('search')}<input type="search" data-quick-find autocomplete="off" aria-label="搜索项目、任务、图纸" placeholder="搜索"></label><button type="button" class="lk-find-icon" data-action="view-side-find" aria-label="搜索" title="搜索">${icon('search')}</button><button type="button" class="lk-toggle" data-action="view-side-toggle" aria-label="收起或展开导航" title="收起或展开导航" aria-pressed="${!rail}">${icon('collapse')}</button></div><nav class="lk-nav" aria-label="主导航">${workNav.map(link).join('')}</nav><nav class="lk-nav lk-more" aria-label="更多">${moreNav.map(link).join('')}</nav><section class="lk-new" aria-label="新建"><h2>新建</h2>${create.map(([text,action,symbol]) => `<button type="button" class="lk-link" data-action="${action}" title="${text}">${icon(symbol)}<span>${text}</span></button>`).join('')}</section></aside><main class="main" id="main" tabindex="-1">${content}</main></div>`;
   const side = root.querySelector('.lk-side');
   if(side) side.scrollTop = previousSide;
   const openProject = page === 'projects' && typeof projectCtx==='function' && projectCtx() ? fromId(state.projects,projectCtx()) : null;
@@ -1105,7 +1113,7 @@ function recordLink(kind,id){
 // 详情弹窗的两栏版式（参照 Jira 工作项与 Lark 记录详情）：左栏是内容，右栏是状态、审签记录和各项属性。
 function detailLayout(main,side){return `<div class="dl"><div class="dl-main">${main}</div><aside class="dl-side" aria-label="详情">${side}</aside></div>`;}
 function sideStatus(tagHtml){return `<p class="dl-status"><span>状态</span>${tagHtml}</p>`;}
-function fieldRows(rows){return `<dl class="fr">${rows.map(([key,value]) => `<div><dt>${esc(key)}</dt><dd>${value}</dd></div>`).join('')}</dl>`;}
+function fieldRows(rows){return `<dl class="fr">${rows.map(([key,value]) => `<div><dt>${headIcon(key)}<span>${esc(key)}</span></dt><dd>${value}</dd></div>`).join('')}</dl>`;}
 // 审签记录（参照 Lark 审批详情）：每个环节一行，写明处理人、是否完成以及完成时间。
 function approvalRecord(d,events=[]){
   const step = {draft:'draft',returned:'draft',checking:'checking',reviewing:'reviewing',approving:'approving',awaiting_stamp:'awaiting_stamp',stamped:'awaiting_stamp'}[d.status];
@@ -1386,6 +1394,7 @@ function showTask(t){
   const head = typeof taskHeader==='function' ? taskHeader(t,descendants) : `<div class="detail-actions">${t.can_update ? btn('更新状态','task-status',{id:t.id,icon:'edit',primary:true}) : ''}</div>`;
   const finished = descendants.filter(item => item.status === 'done').length;
   openDialog(t.title,detailLayout(`${head}${description(t.description)}${typeof taskDocsSection==='function' ? taskDocsSection(t) : ''}${descendants.length ? detail(`子任务（${finished}/${descendants.length}）`,taskTable(descendants,true)) : ''}${detail('派发链',taskChain(t))}`,`${sideStatus(tag(taskStatus,t.status))}${fieldRows([['所属项目',recordLink('project',t.project_id)],['负责人',recordLink('member',t.assignee_id)],['派发人',recordLink('member',t.created_by)],['截止日期',`<span class="${isLate(t) ? 'late' : ''}">${time(t.due_at)}${isLate(t) ? ' · 已逾期' : ''}</span>`],['派发时间',time(t.created_at,true)],['签收',t.received_at ? time(t.received_at,true) : '尚未签收'],['更新时间',time(t.updated_at,true)]])}`),{wide:true});
+  if(typeof taskNav==='function') taskNav(t);
 }
 const dispatchStatus={pending:['待审批','blue'],approved:['已派发','green'],rejected:['已退回','red'],cancelled:['已撤回','gray']};
 function dispatchTable(items){

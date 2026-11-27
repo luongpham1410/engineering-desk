@@ -2,8 +2,8 @@
 
 const boardColors = ['#3370FF','#2EA121','#DE7802','#7F3BF5','#078372','#D83931','#4954E6','#D99904'];
 const boardShortcuts = ['attendance','bom'];
-const board = {project:null, month:null, day:'', wheelAt:0, filter:'all', flow:'', tab:'todo', week:0, weekMonth:null, days:new Map(), counts:{all:0,late:0,week:0}};
-function resetOverview(){Object.assign(board,{project:null,month:null,day:'',wheelAt:0,filter:'all',flow:'',tab:'todo',week:0,weekMonth:null});}
+const board = {project:null, month:null, day:'', wheelAt:0, filter:'all', flow:'', tab:'todo', tfilter:'all', week:0, weekMonth:null, days:new Map(), counts:{all:0,late:0,week:0}};
+function resetOverview(){Object.assign(board,{project:null,month:null,day:'',wheelAt:0,filter:'all',flow:'',tab:'todo',tfilter:'all',week:0,weekMonth:null});}
 function boardKey(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
 function boardLink(kind,id){return `#projects/${kind}/${encodeURIComponent(id)}`;}
 function openProjectRoute(){
@@ -56,32 +56,33 @@ function flowItems(){
   const units = flowUnits().filter(e=>inFlight(e) && project(e.project_id)?.status!=='closed' && !holdersOf(e).includes(uid));
   return {units,sent:units.filter(e=>e.author_id===uid)};
 }
-/* 首页左栏：一个面板两个页签——「待我处理」是要我动手的，「在审图纸」是我在等别人的。 */
+/* 首页右栏「待办」：一列小卡片（看板的样子）。两个页签——「待我处理」是要我动手的，「在审图纸」是我在等别人的。 */
+function todoCard(e){
+  const symbol = {task:'task',personal:'clock',dispatch:'users',set:'folder',drawing:'file'}[e.type];
+  const action = {task:'task',personal:'personal',dispatch:'dispatch',set:'inbox-set',drawing:'drawing'}[e.type];
+  return `<li><article class="td-card" role="button" tabindex="0" data-action="${action}" data-id="${e.id}"><header><span class="type ${e.type}">${icon(symbol)}</span><h4>${esc(e.title)}</h4></header>${e.project ? `<p class="kb-chips">${chip(e.project)}</p>` : ''}<footer><span class="td-state">${e.state}</span><span class="td-when">${e.when}</span></footer></article></li>`;
+}
 function boardInbox(){
   const {drawings,requests,tasks,all} = actionItems();
   const {units,sent} = flowItems();
   const tab = board.tab==='flow' && units.length ? 'flow' : 'todo';
   const tabs = `<div class="home-tabs" role="tablist" aria-label="我的工作">${[['todo','待我处理',all.length],['flow','在审图纸',units.length]].map(([id,label,count])=>`<button type="button" role="tab" data-action="board-tab" data-id="${id}" aria-selected="${tab===id}"${id==='flow' && !count ? ' disabled' : ''}><span>${label}</span><b>${count}</b></button>`).join('')}</div>`;
   const add = Array.isArray(state.personal_tasks) ? `<button type="button" class="button icon compact home-add" data-action="new-personal" aria-label="新建个人任务" title="新建个人任务">${icon('plus')}</button>` : '';
-  let tools, body;
+  let tools = '', body;
   if(tab==='todo'){
     const counts = {all:all.length, late:all.filter(e=>e.late).length, stall:all.filter(e=>e.stall).length, week:all.filter(e=>e.week).length};
     if(!counts[board.filter]) board.filter = 'all';
     const keep = e => board.filter==='all' || e[board.filter];
-    const group = (title,items) => {
-      const list = items.filter(keep);
-      return list.length ? `<section class="mw-group"><h3>${title}<b>${list.length}</b></h3><ul class="mw-list">${list.map(homeRow).join('')}</ul></section>` : '';
-    };
-    // 只显示有内容的筛选项：数字为 0 的不占地方；只剩「全部」时整行不出现。
     const options = [['all','全部'],['late','逾期'],['stall','滞留'],['week','7 天内截止']].filter(([id])=>id==='all' || counts[id]);
-    tools = options.length > 1 ? `<div class="seg" role="group" aria-label="筛选">${options.map(([id,label])=>`<button type="button" data-action="board-filter" data-id="${id}" aria-pressed="${board.filter===id}"><span>${label}</span><b>${counts[id]}</b></button>`).join('')}</div>` : '';
-    body = group('图纸',drawings)+group('派发申请',requests)+group('任务',tasks) || `<p class="home-empty">暂无</p>`;
+    tools = options.length > 1 ? `<div class="chips" role="group" aria-label="筛选">${options.map(([id,label])=>`<button type="button" data-action="board-filter" data-id="${id}" aria-pressed="${board.filter===id}"><span>${label}</span><b>${counts[id]}</b></button>`).join('')}</div>` : '';
+    const list = [...drawings,...requests,...tasks].filter(keep);
+    body = list.length ? `<ul class="td-list">${list.map(todoCard).join('')}</ul>` : `<p class="home-empty">暂无</p>`;
   }else{
     if(!['sent','all'].includes(board.flow) || (board.flow==='sent' && !sent.length)) board.flow = sent.length ? 'sent' : 'all';
     const list = (board.flow==='sent' ? sent : units).sort(byWait);
-    const row = e => `<li><button type="button" class="mw-row mw-flow" data-action="${e.pack ? 'inbox-set' : 'drawing'}" data-id="${e.id}"><span class="type ${e.pack ? 'set' : 'drawing'}">${icon(e.pack ? 'folder' : 'file')}</span><span class="mw-title">${esc(e.title)}</span><span class="mw-proj">${chip(projectName(e.project_id))}</span><span class="mw-state">${tag(drawingStatus,e.status)}</span><span class="mw-holder">${holderHtml(e)}</span><span class="mw-when">${waitChip(e)}</span></button></li>`;
-    tools = `${sent.length && sent.length < units.length ? `<div class="seg" role="group" aria-label="范围">${[['sent','我提交的',sent.length],['all','全部',units.length]].map(([id,label,count])=>`<button type="button" data-action="board-flow" data-id="${id}" aria-pressed="${board.flow===id}"><span>${label}</span><b>${count}</b></button>`).join('')}</div>` : ''}<a class="text-button" href="#drawings" data-action="board-open-flow">看板</a>`;
-    body = `<ul class="mw-list">${list.map(row).join('')}</ul>`;
+    const card = e => `<li><article class="td-card" role="button" tabindex="0" data-action="${e.pack ? 'inbox-set' : 'drawing'}" data-id="${e.id}"><header><span class="type ${e.pack ? 'set' : 'drawing'}">${icon(e.pack ? 'folder' : 'file')}</span><h4>${esc(e.title)}</h4></header><p class="kb-chips">${chip(projectName(e.project_id))}${tag(drawingStatus,e.status)}</p><footer><span class="td-state">${holderHtml(e)}</span><span class="td-when">${waitChip(e)}</span></footer></article></li>`;
+    tools = `${sent.length && sent.length < units.length ? `<div class="chips" role="group" aria-label="范围">${[['sent','我提交的',sent.length],['all','全部',units.length]].map(([id,label,count])=>`<button type="button" data-action="board-flow" data-id="${id}" aria-pressed="${board.flow===id}"><span>${label}</span><b>${count}</b></button>`).join('')}</div>` : ''}<a class="text-button" href="#drawings" data-action="board-open-flow">看板</a>`;
+    body = `<ul class="td-list">${list.map(card).join('')}</ul>`;
   }
   return `<section class="home-panel home-work" id="overview-tasks" aria-label="${tab==='todo' ? '待我处理' : '在审图纸'}"><header class="home-head">${tabs}${add}</header>${tools ? `<div class="home-tools">${tools}</div>` : ''}<div class="home-body">${body}</div></section>`;
 }
@@ -110,33 +111,42 @@ function projectNow(p){
 }
 function projectCard(p){
   const st = p.stats || {}, counts = sheetCounts(p), total = SHEET_ORDER.reduce((sum,key)=>sum+counts[key],0);
-  const flight = counts.checking+counts.reviewing+counts.approving+counts.awaiting_stamp;
   const people = [...new Set((p.assignments || []).map(a=>a.assignee_id))].map(member).filter(Boolean);
   const faces = people.slice(0,4).map(m=>`<span class="pc-face" title="${esc(m.name)}">${avatar(m)}</span>`).join('')+(people.length > 4 ? `<span class="pc-more">+${people.length-4}</span>` : '');
   const sheetBar = `<span class="dv-bar" aria-hidden="true">${SHEET_ORDER.filter(key=>counts[key]).map(key=>`<i class="f-${key}" style="flex:${counts[key]}"></i>`).join('')}</span>`;
-  const taskBar = `<span class="dv-bar" aria-hidden="true">${st.tasks_done ? `<i class="f-stamped" style="flex:${st.tasks_done}"></i>` : ''}${st.tasks > st.tasks_done ? `<i class="f-rest" style="flex:${st.tasks-st.tasks_done}"></i>` : ''}</span>`;
-  const stat = (label,done,all,bar,extra='') => `<span class="pc-stat"><span class="pc-k">${label}</span><span class="pc-v"><b>${done}</b><span>/${all}</span>${extra}</span>${bar}</span>`;
+  // 自上而下：编号与截止、名称、现在卡在哪、成员与任务数；最底下一条图纸进度（按环节分段）。
   return `<li><a class="pc" href="${boardLink('project',p.id)}"><span class="pc-top"><span class="mono pc-code">${esc(p.code)}</span><span class="pc-due">${dueFact(p.due_at)}</span></span><strong class="pc-name">${esc(p.name)}</strong>
-    <span class="pc-stats">${stat('任务',st.tasks_done || 0,st.tasks || 0,taskBar,st.tasks_late ? `<span class="wait stall">逾期 ${st.tasks_late}</span>` : '')}${stat('图纸',counts.stamped,total,sheetBar,flight ? `<span class="pc-flight">在审 ${flight}</span>` : '')}</span>
     ${projectNow(p)}
-    <span class="pc-foot"><span class="pc-faces">${faces || '<span class="pc-none">尚未派发</span>'}</span>${icon('arrow')}</span></a></li>`;
+    <span class="pc-foot"><span class="pc-faces">${faces || '<span class="pc-none">尚未派发</span>'}</span><span class="pc-tasks"><span>任务</span><b>${st.tasks_done || 0}/${st.tasks || 0}</b>${st.tasks_late ? `<span class="wait stall">逾期 ${st.tasks_late}</span>` : ''}</span></span>
+    <span class="pc-progress"><span class="pc-progress-label"><span>图纸已盖章</span><b>${counts.stamped}/${total}</b></span>${sheetBar}</span></a></li>`;
 }
 function homeProjects(){
   const items = state.projects.filter(p=>p.status!=='closed').sort((x,y)=>projectUrgency(y)-projectUrgency(x) || String(x.due_at||'9999').localeCompare(String(y.due_at||'9999')) || byRecent(x,y));
   const arrows = items.length > 3 ? `<span class="pc-nav"><button type="button" class="button icon compact cal-prev" data-action="view-cards-scroll" data-id="-1" aria-label="向左" title="向左">${icon('chevron')}</button><button type="button" class="button icon compact" data-action="view-cards-scroll" data-id="1" aria-label="向右" title="向右">${icon('chevron')}</button></span>` : '';
+  queueMicrotask(()=>{if(typeof syncCardNav==='function') syncCardNav();});
   return `<section class="home-projects" id="home-projects" aria-label="项目"><header class="home-bar"><h2>项目</h2><span class="home-count">${items.length}</span><a class="text-button" href="#projects">全部</a>${arrows}</header>${items.length ? `<ul class="pc-row" tabindex="0">${items.map(projectCard).join('')}</ul>` : `<p class="home-empty">暂无</p>`}</section>`;
 }
-/* ---------- 任务概览：看得到的全部任务的几个数，加上最近要到期的几条 ---------- */
+/* ---------- 快捷入口：最常用的几个动作和页面，一排圆形图标 ---------- */
+function homeShortcuts(){
+  const active = state.projects.some(p=>p.status!=='closed');
+  const items = [canRootTask() && active ? ['派发任务','new-task','task'] : null, canDraw() && active ? ['上传图纸包','drawing-batch','upload'] : null, canDraw() && active ? ['新建单张图纸','new-drawing','file'] : null, Array.isArray(state.personal_tasks) ? ['新建个人任务','new-personal','clock'] : null,
+    ['连续翻图','viewer-list','layers'], canSearchGeneral() ? ['标准图库','#general','search'] : null, ['技术协议','#contracts','contract']].filter(Boolean);
+  const inner = (label,symbol) => `<span class="sc-ico">${icon(symbol)}</span><span class="sc-label">${label}</span>`;
+  return `<section class="home-short" aria-label="快捷入口"><h2>快捷入口</h2><div class="sc-row">${items.map(([label,action,symbol]) => action[0]==='#' ? `<a class="sc" href="${action}">${inner(label,symbol)}</a>` : `<button type="button" class="sc" data-action="${action}">${inner(label,symbol)}</button>`).join('')}</div></section>`;
+}
+/* ---------- 任务概览：看得到的全部任务。上面一排筛选（带数量），下面是任务，一行一条：状态圆点、名称、项目、负责人、截止 ---------- */
 function homeTasks(){
   const open = t => project(t.project_id)?.status!=='closed';
   const tasks = state.tasks.filter(open), todo = tasks.filter(t=>t.status!=='done');
   const soon = boardKey(new Date(Date.now()+7*864e5));
-  const late = todo.filter(isLate), week = todo.filter(t=>t.due_at && !isLate(t) && String(t.due_at).slice(0,10) <= soon);
-  const stat = (id,label,count,tone='') => `<button type="button" class="ht-stat ${tone}" data-action="view-open-tasks" data-id="${id}"><b>${count}</b><span>${label}</span></button>`;
-  const stats = `<div class="ht-stats">${stat('late','已逾期',late.length,late.length ? 'late' : '')}${stat('week','7 天内截止',week.length)}${stat('progress','进行中',tasks.filter(t=>t.status==='progress').length)}${stat('pending','待开始',tasks.filter(t=>t.status==='pending').length)}</div>`;
-  const next = [...late,...todo.filter(t=>t.due_at && !isLate(t))].sort(byDue).slice(0,6);
-  const row = t => `<li><button type="button" class="ht-row" data-action="task" data-id="${t.id}"><span class="ht-title">${esc(t.title)}</span><span class="ht-who">${who(t.assignee_id)}</span>${dueLabel(t)}</button></li>`;
-  return `<section class="home-panel" aria-label="任务概览"><header class="home-head"><h2>任务概览</h2><a class="text-button" href="#tasks">全部</a></header>${stats}${next.length ? `<h3 class="ht-sub">近期截止</h3><ul class="mw-list">${next.map(row).join('')}</ul>` : ''}</section>`;
+  const sets = {all:todo, late:todo.filter(isLate), week:todo.filter(t=>t.due_at && !isLate(t) && String(t.due_at).slice(0,10) <= soon), progress:todo.filter(t=>t.status==='progress'), pending:todo.filter(t=>t.status==='pending')};
+  if(!sets[board.tfilter]?.length) board.tfilter = 'all';
+  const chips = `<div class="chips" role="group" aria-label="筛选">${[['all','全部'],['late','已逾期'],['week','7 天内截止'],['progress','进行中'],['pending','待开始']].filter(([id])=>id==='all' || sets[id].length).map(([id,label])=>`<button type="button" class="${id==='late' ? 'is-late' : ''}" data-action="board-tfilter" data-id="${id}" aria-pressed="${board.tfilter===id}"><span>${label}</span><b>${sets[id].length}</b></button>`).join('')}</div>`;
+  const order = t => (isLate(t) ? 0 : t.due_at ? 1 : 2);
+  const list = [...sets[board.tfilter]].sort((x,y)=>order(x)-order(y) || byDue(x,y));
+  const shown = list.slice(0,8);
+  const row = t => `<li><button type="button" class="ht-row" data-action="task" data-id="${t.id}"><i class="ht-dot ${taskTone(t)}" aria-hidden="true"></i><span class="ht-title">${esc(t.title)}</span><span class="ht-proj">${chip(projectName(t.project_id))}</span><span class="ht-who">${who(t.assignee_id)}</span><span class="ht-due">${dueLabel(t)}</span></button></li>`;
+  return `<section class="home-panel home-tasks" aria-label="任务概览"><header class="home-head"><h2>任务概览</h2><a class="text-button" href="#tasks">全部任务</a></header><div class="home-tools">${chips}</div><div class="home-body">${shown.length ? `<ul class="mw-list">${shown.map(row).join('')}</ul>${list.length > shown.length ? `<a class="mw-more" href="#tasks">全部 ${list.length} 条</a>` : ''}` : `<p class="home-empty">暂无</p>`}</div></section>`;
 }
 /* ---------- 截止日历：横向铺满一整行的两周（本周和下周），每天一格，格子里是当天到期的任务、项目和个人任务 ---------- */
 function homeWeeksContents(){
@@ -208,13 +218,13 @@ function flipProject(delta,id){
   if(focus) ((control && deck.querySelector(`[data-action="${control.action}"][data-id="${control.id}"]`)) || deck).focus({preventScroll:true});
 }
 document.addEventListener('wheel',event=>{
-  if(!event.target.closest('#op-deck') || event.ctrlKey || !event.deltaY || state.projects.length<2) return;
+  if(!event.target.closest?.('#op-deck') || event.ctrlKey || !event.deltaY || state.projects.length<2) return;
   event.preventDefault(); const now=performance.now();
   if(board.wheelAt && now-board.wheelAt<420) return;
   board.wheelAt=now; flipProject(Math.sign(event.deltaY));
 },{passive:false});
 document.addEventListener('keydown',event=>{
-  if(!event.target.closest('#op-deck') || state.projects.length<2 || !['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) return;
+  if(!event.target.closest?.('#op-deck') || state.projects.length<2 || !['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) return;
   event.preventDefault(); if(!event.repeat) flipProject(['ArrowRight','ArrowDown'].includes(event.key)?1:-1);
 });
 function calendarContents(){
@@ -287,6 +297,7 @@ function shortcutBar(){const keys=state.overview_prefs?.shortcuts || [];
 function boardAction(action,id){
   if(action==='board-filter'){board.filter=id;return render();}
   if(action==='board-flow'){board.flow=id;return render();}
+  if(action==='board-tfilter'){board.tfilter=id;return render();}
   if(action==='board-tab'){board.tab=id;render();document.querySelector(`.home-tabs [data-id="${id}"]`)?.focus({preventScroll:true});return;}
   if(action==='board-open-flow'){viewState.drawings='board';filters.drawings.scope='all';return go('drawings');}
   if(action==='board-flip') return flipProject(Number(id));
@@ -298,5 +309,8 @@ function boardAction(action,id){
   if(action==='board-dispatch') return openDialog('跨组派发',dispatchTable(state.dispatch_requests),{wide:true});
 }
 function overview(){
-  return `<div id="ops-board" class="home"><header class="page-head"><div><h1>首页</h1></div></header>${homeProjects()}<div class="home-grid"><div class="home-main">${boardInbox()}</div><aside class="home-side">${homeTasks()}</aside></div>${homeCalendar()}</div>`;
+  const now = new Date(), hour = now.getHours();
+  const hello = hour < 5 ? '晚上好' : hour < 11 ? '上午好' : hour < 13 ? '中午好' : hour < 18 ? '下午好' : '晚上好';
+  // 版式照手绘稿：项目卡片一行；快捷入口一行；任务概览（宽）和待办（窄）并排；日历铺满一行。
+  return `<div id="ops-board" class="home"><header class="home-hello"><h1>${hello}，${esc(state.user.name)}</h1><p><span>${todayDate()}</span><span class="home-wk">周${'日一二三四五六'[now.getDay()]}</span></p></header>${homeProjects()}${homeShortcuts()}<div class="home-grid"><div class="home-main">${homeTasks()}</div><aside class="home-side">${boardInbox()}</aside></div>${homeCalendar()}</div>`;
 }

@@ -305,6 +305,76 @@ function bindTaskLink(){
   fill();
 }
 
+/* ---------- 任务面板里的上一个、下一个：顺序就是打开它的那个列表的顺序 ---------- */
+function taskOrder(){
+  if(projectCtx()) return shownTasks('ptasks').map(t=>t.id);
+  if(navPage()==='tasks') return shownTasks('tasks').map(t=>t.id);
+  if(navPage()==='overview') return actionItems().tasks.filter(e=>e.type==='task').map(e=>e.id);
+  return [];
+}
+function taskNav(t){
+  markOpen('task',t.id);
+  const ids = taskOrder(), i = ids.indexOf(t.id), close = dialog.querySelector('.dialog-head [data-action="close"]');
+  if(i < 0 || ids.length < 2 || !close) return;
+  const step = (id,label,dir) => `<button type="button" class="button icon tk-nav ${dir}" data-action="task" data-id="${id ?? ''}" aria-label="${label}" title="${label}"${id == null ? ' disabled' : ''}>${icon('chevron')}</button>`;
+  close.insertAdjacentHTML('beforebegin',`<span class="tk-navs"><span class="tk-pos">${i+1} / ${ids.length}</span>${step(ids[i-1],'上一个任务（K）','up')}${step(ids[i+1],'下一个任务（J）','down')}</span>`);
+}
+
+/* ---------- 侧栏顶部的搜索：项目、任务、图纸、成员一起找，选中就打开 ---------- */
+function findResults(q){
+  const pick = (items,test,map) => items.filter(test).slice(0,5).map(map);
+  const groups = [
+    ['项目',pick(state.projects,p=>matches(q,p.code,p.name),p=>({action:'project',id:p.id,symbol:'folder',title:p.name,sub:p.code}))],
+    ['任务',pick(state.tasks,t=>matches(q,t.title,memberName(t.assignee_id)),t=>({action:'task',id:t.id,symbol:'task',title:t.title,sub:projectName(t.project_id)}))],
+    ['图纸',[...pick(packages(),s=>matches(q,s.name),s=>({action:'package',id:s.id,symbol:'folder',title:s.name,sub:projectName(s.project_id)})),
+      ...pick(state.drawings.filter(d=>!d.set_id),d=>matches(q,d.code,d.title),d=>({action:'drawing',id:d.id,symbol:'file',title:d.title,sub:d.code}))].slice(0,6)],
+    ['成员',isAdmin() ? pick(state.members,m=>matches(q,m.name,m.team),m=>({action:'member',id:m.id,symbol:'user',title:m.name,sub:m.team || roles[m.role]?.[0] || ''})) : []]
+  ].filter(([,list])=>list.length);
+  if(!groups.length) return `<p class="qf-none">没有匹配的结果</p>`;
+  return groups.map(([label,list])=>`<section><h3>${label}</h3>${list.map(e=>`<button type="button" class="qf-item" data-action="${e.action}" data-id="${e.id}">${icon(e.symbol)}<span class="qf-title">${esc(e.title)}</span><span class="qf-sub">${esc(e.sub)}</span></button>`).join('')}</section>`).join('');
+}
+function closeFind(clear=false){
+  document.querySelector('.qf-pop')?.remove();
+  if(clear){const input = document.querySelector('[data-quick-find]');if(input) input.value = '';}
+}
+function openFind(input){
+  const q = input.value.trim();
+  if(!q) return closeFind();
+  let pop = document.querySelector('.qf-pop');
+  if(!pop){pop = document.createElement('div');pop.className = 'qf-pop';pop.setAttribute('role','listbox');document.body.append(pop);}
+  const box = input.closest('.lk-find-box').getBoundingClientRect();
+  pop.style.left = `${box.left}px`;
+  pop.style.top = `${box.bottom+4}px`;
+  pop.innerHTML = findResults(q);
+}
+document.addEventListener('input',event=>{if(event.target.matches?.('[data-quick-find]')) openFind(event.target);});
+document.addEventListener('focusin',event=>{if(event.target.matches?.('[data-quick-find]') && event.target.value.trim()) openFind(event.target);});
+document.addEventListener('keydown',event=>{
+  const input = event.target.matches?.('[data-quick-find]'), item = event.target.matches?.('.qf-item');
+  if(!input && !item) return;
+  const items = [...document.querySelectorAll('.qf-pop .qf-item')];
+  if(event.key==='Escape'){closeFind(true);document.querySelector('[data-quick-find]')?.blur();return;}
+  if(event.key==='Enter' && input){event.preventDefault();items[0]?.click();return;}
+  if(!['ArrowDown','ArrowUp'].includes(event.key) || !items.length) return;
+  event.preventDefault();
+  const at = items.indexOf(event.target), next = event.key==='ArrowDown' ? at+1 : at-1;
+  if(next < 0) document.querySelector('[data-quick-find]')?.focus(); else items[Math.min(next,items.length-1)].focus();
+});
+document.addEventListener('click',event=>{
+  if(event.target.closest?.('.qf-item')) return closeFind(true);
+  if(!event.target.closest?.('.qf-pop, .lk-find')) closeFind();
+});
+window.addEventListener('hashchange',()=>closeFind(true));
+// 按「/」把光标放进搜索框（正在输入文字或开着对话框时不抢）。
+document.addEventListener('keydown',event=>{
+  if(event.key!=='/' || event.ctrlKey || event.metaKey || event.altKey || dialog.open || event.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  const input = document.querySelector('[data-quick-find]');
+  if(!input) return;
+  event.preventDefault();
+  if(document.querySelector('.shell.lk.is-rail')){document.querySelector('.shell.lk').classList.remove('is-rail');try{localStorage.setItem('desk.side','open');}catch{/* 记不住也不影响使用 */}}
+  input.focus();
+});
+
 /* ---------- 这几块的操作（由 views.js 的 viewAction 先交到这里） ---------- */
 function pageAction(button,action,id){
   switch(action){
@@ -332,6 +402,13 @@ function pageAction(button,action,id){
       viewState.calMonth = board.weekMonth || null;
       go('tasks');
       return true;
+    case 'side-find': {
+      // 侧栏收起时点搜索图标：先展开，再把光标放进搜索框。
+      document.querySelector('.shell.lk')?.classList.remove('is-rail');
+      try{localStorage.setItem('desk.side','open');}catch{/* 记不住也不影响使用 */}
+      document.querySelector('[data-quick-find]')?.focus();
+      return true;
+    }
     case 'side-toggle': {
       // 收起后只留一列图标；记在本机，下次打开还是这个状态。
       const shell = document.querySelector('.shell.lk'), rail = !shell?.classList.contains('is-rail');
@@ -359,3 +436,99 @@ document.addEventListener('keydown',event=>{
   const menu = document.querySelector('details.menu[open]');
   if(menu){menu.open = false;menu.querySelector('summary')?.focus();}
 });
+
+/* ---------- 交互上的细节（第十三版）：提示气泡、打开中的记录高亮、点空白处关闭、键盘上一条下一条、进入页面时的过渡 ---------- */
+// 1. 提示气泡：带 title 的控件悬停 0.4 秒后在下方出一个深色小气泡（Lark 的样子），代替浏览器自带的那种慢而且样式不一的提示。
+const tip = {timer:0, el:null, target:null};
+function hideTip(){
+  clearTimeout(tip.timer);
+  tip.el?.remove();
+  tip.el = null;
+  if(tip.target){
+    // 把 title 原样放回去：读屏软件和翻译都靠它。
+    if(tip.target.dataset.tip != null && !tip.target.hasAttribute('title')) tip.target.setAttribute('title',tip.target.dataset.tip);
+    delete tip.target.dataset.tip;
+    tip.target = null;
+  }
+}
+function showTip(target){
+  const text = target.dataset.tip;
+  if(!text || !target.isConnected) return;
+  const el = document.createElement('div');
+  el.className = 'tip';
+  el.setAttribute('role','tooltip');
+  el.textContent = text;
+  document.body.append(el);
+  const box = target.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
+  let top = box.bottom+6;
+  if(top+h > innerHeight-4){top = box.top-h-6;el.classList.add('above');}
+  el.style.left = `${Math.max(6,Math.min(innerWidth-w-6,box.left+box.width/2-w/2))}px`;
+  el.style.top = `${top}px`;
+  tip.el = el;
+}
+document.addEventListener('mouseover',event=>{
+  const target = event.target.closest?.('[title]');
+  if(target===tip.target && target) return;
+  hideTip();
+  // 名称被截断时用来显示全名的 title（表格、卡片里的长文字）不接管，短的控件提示才接管。
+  if(!target || !target.title || target.title.length > 40 || target.closest('.avatar, option, iframe')) return;
+  tip.target = target;
+  target.dataset.tip = target.title;
+  target.removeAttribute('title');
+  tip.timer = setTimeout(()=>showTip(target),400);
+});
+document.addEventListener('mouseout',event=>{
+  if(tip.target && !tip.target.contains(event.relatedTarget)) hideTip();
+});
+for(const name of ['mousedown','keydown','wheel']) document.addEventListener(name,hideTip,{capture:true,passive:true});
+window.addEventListener('hashchange',hideTip);
+
+// 2. 打开中的记录：详情开着的时候，背后列表或看板里的那一条保持高亮，关掉详情后眼睛能回到原处。
+const opened = {action:'',id:''};
+function markOpen(action,id){
+  Object.assign(opened,{action,id:String(id)});
+  document.querySelectorAll('.is-open').forEach(el=>el.classList.remove('is-open'));
+  document.querySelectorAll(`#main [data-action="${action}"][data-id="${opened.id}"]`).forEach(el=>(el.closest('tr, li, .kb-card, .td-card, .mw-row, .ht-row, .pq-item') || el).classList.add('is-open'));
+}
+document.addEventListener('click',event=>{
+  const hit = event.target.closest?.('#main [data-action][data-id]');
+  if(hit && ['task','drawing','package','personal','dispatch','inbox-set','member'].includes(hit.dataset.action)) Object.assign(opened,{action:hit.dataset.action,id:hit.dataset.id});
+},true);
+{
+  const box = document.getElementById('dialog');
+  new MutationObserver(()=>{
+    if(box.open && opened.id) markOpen(opened.action,opened.id);
+    if(!box.open){document.querySelectorAll('.is-open').forEach(el=>el.classList.remove('is-open'));opened.id = '';}
+  }).observe(box,{attributes:true,attributeFilter:['open']});
+  // 3. 点对话框外面的空白处：只是查看的对话框直接关掉；带表单的不关，免得丢了填到一半的内容。
+  box.addEventListener('mousedown',event=>{box.dataset.down = event.target===box ? '1' : '';});
+  box.addEventListener('click',event=>{
+    if(event.target!==box || box.dataset.down!=='1' || box.querySelector('form, .markup-frame, .review-stage, [aria-busy="true"]')) return;
+    closeDialog();
+  });
+}
+// 4. 任务面板开着时：J 下一个，K 上一个。
+document.addEventListener('keydown',event=>{
+  if(!['j','k','J','K'].includes(event.key) || event.ctrlKey || event.metaKey || event.altKey || event.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  const button = document.querySelector(`#dialog[open] .tk-nav.${event.key.toLowerCase()==='j' ? 'down' : 'up'}:not(:disabled)`);
+  if(button){event.preventDefault();button.click();}
+});
+// 5. 换页时内容轻轻淡入、进度条从左长出来；同一页里的局部刷新不重复播。
+function pageEnter(){
+  document.body.dataset.enter = '1';
+  clearTimeout(pageEnter.timer);
+  pageEnter.timer = setTimeout(()=>{delete document.body.dataset.enter;},700);
+}
+window.addEventListener('hashchange',pageEnter);
+window.addEventListener('DOMContentLoaded',pageEnter);
+// 6. 首页的项目卡片：滚不动的方向，箭头变灰；顶栏在页面滚动后才出现分隔的阴影。
+function syncCardNav(){
+  const row = document.querySelector('.pc-row'), nav = document.querySelector('.pc-nav');
+  if(!row || !nav) return;
+  const [prev,next] = nav.querySelectorAll('button');
+  prev.disabled = row.scrollLeft < 4;
+  next.disabled = row.scrollLeft+row.clientWidth > row.scrollWidth-4;
+}
+document.addEventListener('scroll',event=>{if(event.target.classList?.contains('pc-row')) syncCardNav();},true);
+window.addEventListener('resize',syncCardNav);
+window.addEventListener('scroll',()=>{document.querySelector('.lk-top')?.classList.toggle('is-scrolled',scrollY > 4);},{passive:true});

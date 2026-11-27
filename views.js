@@ -255,7 +255,7 @@ document.addEventListener('drop',event=>{
 });
 // 卡片不是 button（为了能拖动），键盘上用回车或空格打开。
 document.addEventListener('keydown',event=>{
-  if(!['Enter',' '].includes(event.key) || !event.target.matches?.('.kb-card, .mw-row[role=button]')) return;
+  if(!['Enter',' '].includes(event.key) || !event.target.matches?.('.kb-card, .mw-row[role=button], .td-card')) return;
   event.preventDefault();
   event.target.click();
 });
@@ -275,7 +275,7 @@ function drawingBoard(items,page='drawings'){
     const list = items.filter(e=>statuses.includes(e.status)).sort(key==='stamped' ? byRecent : byWait);
     const longest = maxOf(statuses);
     const worst = longest >= STALL_DAYS && longest === peak;
-    return `<section class="kb-col${worst ? ' is-worst' : ''}" aria-label="${label}"><header><span class="tag ${tone}">${label}</span><b>${list.length}</b>${longest ? `<span class="col-max${worst ? ' stall' : ''}" title="本环节最久的等待时间">${worst ? '<em>瓶颈</em>' : ''}<span>${longest} 天</span></span>` : ''}</header><ul>${list.map(e=>unitCard(e,inProject(page))).join('')}</ul>${key==='design' && upload ? `<button type="button" class="kb-add" data-action="drawing-batch"${addAttrs(page)}>${icon('plus')}<span>上传图纸包</span></button>` : ''}</section>`;
+    return `<section class="kb-col${worst ? ' is-worst' : ''}" data-step="${key}" aria-label="${label}"><header><span class="tag ${tone}">${label}</span><b>${list.length}</b>${longest ? `<span class="col-max${worst ? ' stall' : ''}" title="本环节最久的等待时间">${worst ? '<em>瓶颈</em>' : ''}<span>${longest} 天</span></span>` : ''}</header><ul>${list.map(e=>unitCard(e,inProject(page))).join('')}</ul>${key==='design' && upload ? `<button type="button" class="kb-add" data-action="drawing-batch"${addAttrs(page)}>${icon('plus')}<span>上传图纸包</span></button>` : ''}</section>`;
   };
   return `<div class="kb kb-wide" data-board="drawings">${FLOW_STEPS.filter(([, ,statuses])=>!f.status || statuses.includes(f.status)).map(column).join('')}</div>`;
 }
