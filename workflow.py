@@ -1395,7 +1395,8 @@ def decide_set(db, user, set_id, data):
         if decision == 'approve' and primary:
             sign_signature(db, d['id'], d['version'], SIGN_BY_STAGE[stage], user['id'])
     set_event(db, set_id, user['id'], event, note)
-    return {'status': status, 'count': len(drawings), 'waiting': left}
+    # 没有会签时返回内容与原来完全一致；有人还没通过时才多带一项 waiting。
+    return {'status': status, 'count': len(drawings), **({'waiting': left} if left else {})}
 
 
 def set_detail(db, user, set_id):
@@ -1792,7 +1793,7 @@ def decide_drawing(db, user, drawing_id, data):
     drawing_event(db, drawing_id, version, user['id'], event, note)
     if decision == 'approve' and drawing[REVIEWERS[stage]] == user['id']:
         sign_signature(db, drawing_id, version, SIGN_BY_STAGE[stage], user['id'])
-    return {'ok': True, 'status': status, 'waiting': left}
+    return {'ok': True, 'status': status, **({'waiting': left} if left else {})}
 
 
 def record_stamp(db, user, drawing_id, data, stamped_pdf=None, geometry=None):

@@ -58,7 +58,7 @@ with wf.database(path, write=True) as db:
     v = wf.view_drawing(db, m(b), did)
     check('pending list is now the last co-signer', v['pending_assignees'] == [b] and v['current_assignee_id'] == b and v['stage_signed'] == [a, d['reviewer_id']])
     r = wf.decide_drawing(db, m(b), did, {'decision': 'approve', 'stage': 'reviewing', 'version': d['version'], 'note': ''})
-    check('last co-sign moves the drawing to approval', r['status'] == 'approving' and r['waiting'] == [])
+    check('last co-sign moves the drawing to approval', r['status'] == 'approving' and 'waiting' not in r)
     check('sign-offs of a finished step are cleared', not db.execute("SELECT 1 FROM stage_signoffs WHERE kind='drawing' AND item_id=?", (did,)).fetchall())
     events = [e[0] for e in db.execute('SELECT action FROM drawing_events WHERE drawing_id=? ORDER BY id', (did,))]
     check('record shows two co-signs then the review pass', events[-3:] == ['cosigned', 'cosigned', 'reviewed'])
