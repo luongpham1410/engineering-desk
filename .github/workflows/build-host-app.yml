@@ -73,12 +73,14 @@ jobs:
           $suite = $LASTEXITCODE
           & $python -E -s -B -X utf8 test_cosign.py 2>&1 | ForEach-Object { "$_" }
           $cosign = $LASTEXITCODE
+          & $python -E -s -B -X utf8 test_tasklink.py 2>&1 | ForEach-Object { "$_" }
+          $tasklink = $LASTEXITCODE
           if (-not $hadData -and (Test-Path -LiteralPath data)) { Remove-Item -LiteralPath data -Recurse -Force }
           Get-ChildItem -Recurse -Directory -Filter '__pycache__' | Remove-Item -Recurse -Force
           $after = (Get-ChildItem -Recurse -File | Measure-Object).Count
           Pop-Location
-          "## Server tests on Windows`n- Workflow regression suite: exit code $suite`n- Co-signing checks: exit code $cosign" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          if ($suite -ne 0 -or $cosign -ne 0) { throw 'The server tests failed. Nothing is published.' }
+          "## Server tests on Windows`n- Workflow regression suite: exit code $suite`n- Co-signing checks: exit code $cosign`n- Task-link checks: exit code $tasklink" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          if ($suite -ne 0 -or $cosign -ne 0 -or $tasklink -ne 0) { throw 'The server tests failed. Nothing is published.' }
           if ($after -ne $before) { throw "The tests left $($after - $before) file(s) in the source folder." }
           $global:LASTEXITCODE = 0
 
@@ -107,8 +109,9 @@ jobs:
           if ($app -notmatch 'data-lang-switch') { throw 'app.js has no language button.' }
           $views = (Invoke-WebRequest "$base/views.js" -UseBasicParsing).StatusCode
           $style = (Invoke-WebRequest "$base/refine.css" -UseBasicParsing).StatusCode
-          if ($views -ne 200 -or $style -ne 200) { throw 'The view script or the style sheet of the redesigned interface is not served.' }
-          if ($app -notmatch 'lk-top' -or $page -notmatch 'views\.js') { throw 'The pages are not the redesigned interface.' }
+          $project = (Invoke-WebRequest "$base/project.js" -UseBasicParsing).StatusCode
+          if ($views -ne 200 -or $style -ne 200 -or $project -ne 200) { throw 'The view script, the project page script or the style sheet of the redesigned interface is not served.' }
+          if ($app -notmatch 'lk-top' -or $page -notmatch 'views\.js' -or $page -notmatch 'project\.js') { throw 'The pages are not the redesigned interface.' }
           "Host answers on $base; demo mode: $($session.demo); password-free trial: $($session.passwordless)"
 
       - name: Render the sign-in page in Edge and look for the English button

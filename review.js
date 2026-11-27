@@ -44,7 +44,7 @@
   button('history-tools','save','保存批注','Save',()=>flush());
   button('view-actions','out','缩小','ZoomOut',()=>resize(zoom/1.25));button('view-actions','in','放大','ZoomIn',()=>resize(zoom*1.25));
   button('view-actions','width','适应宽度','Maximize',()=>{fit='width';resize(1);});button('view-actions','fit','整页显示','Scan',()=>{fit='page';resize(1);});
-  button('view-actions','full','全屏审阅','Expand',async()=>{
+  button('view-actions','full','全屏查阅','Expand',async()=>{
     if(document.fullscreenElement)return document.exitFullscreen();
     try{await document.documentElement.requestFullscreen();}catch{if(embedded)parent.postMessage({deskReview:'expand'},location.origin);else msg('请使用窗口最大化或 F11 全屏');}
   });
@@ -97,7 +97,7 @@
       const own=d.layers.find(l=>d.editable&&l.actor_id===d.actor&&l.stage===d.stage);
       fixed=d.layers.filter(l=>l!==own).flatMap(l=>l.marks);mine=own?.marks||[];revision=own?.revision||0;
       dirty=failed=false;undo=[];redo=[];gesture=null;movableIndex=-1;hoverPoint=null;if(!d.editable)tool='hand';
-      document.title=`${d.title} · 图纸审阅`;$('title').textContent=d.title;$('code').textContent=`${d.code}  /  V${version}`;$('permission').textContent=d.editable?'可批注':'只读';
+      document.title=`${d.title} · 图纸查阅`;$('title').textContent=d.title;$('code').textContent=`${d.code}  /  V${version}`;$('permission').textContent=d.editable?'可批注':'只读';
       counter.textContent=`${n} / ${d.pages}`;stage.scrollTo(0,0);resize();draw();msg(d.layers.length?'已载入批注':'');
       const u=new URL(location.href);u.searchParams.set('page',n);window.history.replaceState(null,'',u);return true;
     }catch(e){msg(e.message||'图纸加载失败',true);return false;}finally{loading=false;controls();}

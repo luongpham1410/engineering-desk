@@ -6,7 +6,7 @@ const groups = [
   ['developer', '开发者', '维护成员目录，分配业务角色'],
   ['owner', '超级管理员', '设置一级管理员，管理全公司'],
   ['admin', '一级管理员', '建项目、派任务、授予二级管理员、看全量数据'],
-  ['lead', '二级管理员', '接收任务后继续下派，或自己处理'],
+  ['lead', '二级管理员', '接收任务后继续派发，或自己处理'],
   ['member', '成员 / 盖章员', '处理分派给自己的任务与图纸节点'],
 ];
 const roleLabel = Object.fromEntries(groups.map(([role, label]) => [role, label]));

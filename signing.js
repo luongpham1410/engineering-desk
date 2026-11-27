@@ -40,7 +40,7 @@ function openSigning(item,pack){
   const path=pack?'sets':'drawings',back=pack?'package':'drawing';
   return asyncDetail('图纸电子签名',()=>Promise.all([api('me/signature'),api(`${path}/${item.id}`)]),([profile,detail])=>{
     const current=pack?detail.set:detail.drawing;
-    if(!current.can_decide||current.status!==item.status){openDialog('审批节点已变化',btn('重新打开',back,{id:item.id}));return;}
+    if(!current.can_decide||current.status!==item.status){openDialog('审签环节已变化',btn('重新打开',back,{id:item.id}));return;}
     if(!profile.key){
       openDialog('请先设置个人签名',`<p>当前账号为 ${esc(state.user.name)}。首次审签需要先保存本人的签名。</p>`,
         {footer:btn('返回',back,{id:item.id})+'<button class="button primary" type="button" data-setup>设置个人签名</button>'});

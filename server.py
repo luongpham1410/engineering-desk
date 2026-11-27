@@ -65,6 +65,7 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'),
           '/signing.js': ('signing.js', 'text/javascript; charset=utf-8'),
           '/overview.js': ('overview.js', 'text/javascript; charset=utf-8'),
           '/views.js': ('views.js', 'text/javascript; charset=utf-8'),
+          '/project.js': ('project.js', 'text/javascript; charset=utf-8'),
           '/overview.css': ('overview.css', 'text/css; charset=utf-8'),
           # 界面细化：对比度、字号、表格、概览布局等，在原有样式之上生效。
           '/refine.css': ('refine.css', 'text/css; charset=utf-8'),
@@ -766,7 +767,7 @@ class Handler(BaseHTTPRequestHandler):
         query = parse_qs(urlsplit(self.path).query)
         pick = lambda name: (query.get(name) or [''])[0]  # noqa: E731 - tiny local helper
         people = {'checker_id': pick('checker'), 'reviewer_id': pick('reviewer'),
-                  'approver_id': pick('approver'), 'stamper_id': pick('stamper')}
+                  'approver_id': pick('approver'), 'stamper_id': pick('stamper'), 'task_id': pick('task')}
         project_id = pick('project')
         folder = unquote(self.headers.get('X-Folder', ''))
         # The top folder is the package: every sheet dropped with it is reviewed together.

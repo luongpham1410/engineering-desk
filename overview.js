@@ -2,20 +2,20 @@
 
 const boardColors = ['#3370FF','#2EA121','#DE7802','#7F3BF5','#078372','#D83931','#4954E6','#D99904'];
 const boardShortcuts = ['attendance','bom'];
-const board = {project:null, month:null, day:'', wheelAt:0, filter:'all', flow:'', counts:{all:0,late:0,week:0}};
-function resetOverview(){Object.assign(board,{project:null,month:null,day:'',wheelAt:0,filter:'all',flow:''});}
+const board = {project:null, month:null, day:'', wheelAt:0, filter:'all', flow:'', tab:'todo', week:0, weekMonth:null, days:new Map(), counts:{all:0,late:0,week:0}};
+function resetOverview(){Object.assign(board,{project:null,month:null,day:'',wheelAt:0,filter:'all',flow:'',tab:'todo',week:0,weekMonth:null});}
 function boardKey(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
 function boardLink(kind,id){return `#projects/${kind}/${encodeURIComponent(id)}`;}
 function openProjectRoute(){
   const [kind,id] = navRoute().rest;
-  if(!['project','task','dispatch','personal'].includes(kind) || !/^\d+$/.test(id || '')) return;
+  // 项目有自己的页面（project.js 的 projectPage），这里只处理要用弹窗打开的几种记录。
+  if(!['task','dispatch','personal'].includes(kind) || !/^\d+$/.test(id || '')) return;
   history.replaceState(null,'',`${location.pathname}${location.search}#projects`);
-  const item = fromId(({project:state.projects,task:state.tasks,dispatch:state.dispatch_requests,personal:myPersonalTasks()})[kind] || [],id);
-  if(!item) return showToast('记录已不可见，请刷新项目管理。',true);
+  const item = fromId(({task:state.tasks,dispatch:state.dispatch_requests,personal:myPersonalTasks()})[kind] || [],id);
+  if(!item) return showToast('记录已不可见，请刷新项目页。',true);
   if(kind==='personal') personalForm(item);
   else if(kind==='dispatch') showDispatch(id);
-  else if(kind==='task') showTask(item);
-  else showProject(item);
+  else showTask(item);
 }
 function boardButton(action,id,label,symbol,extra=''){
   return `<button type="button" class="op-btn ${extra}" data-action="board-${action}" data-id="${esc(id)}" title="${esc(label)}" aria-label="${esc(label)}">${icon(symbol)}</button>`;
@@ -23,15 +23,14 @@ function boardButton(action,id,label,symbol,extra=''){
 function boardHeading(label,title,controls=''){
   return `<header class="op-head"><div><small>${label}</small><h2>${title}</h2></div>${controls}</header>`;
 }
+// 行本身可以点开；行里还可以带一个直接办事的按钮（签收、开始、完成），所以行不能是 <button>。
 function homeRow(e){
-  // 一行 = 一件事：类型图标、名称、所属项目、状态、时间。都在当前页直接打开详情，关掉以后仍然留在「我的工作」。
   const symbol = {task:'task',personal:'clock',dispatch:'users',set:'folder',drawing:'file'}[e.type];
   const action = {task:'task',personal:'personal',dispatch:'dispatch',set:'inbox-set',drawing:'drawing'}[e.type];
-  return `<li><button type="button" class="mw-row" data-action="${action}" data-id="${e.id}"><span class="type ${e.type}">${icon(symbol)}</span><span class="mw-title">${esc(e.title)}</span><span class="mw-proj">${e.project ? chip(e.project) : ''}</span><span class="mw-state">${e.state}</span><span class="mw-when">${e.when}</span></button></li>`;
+  return `<li><div class="mw-row" role="button" tabindex="0" data-action="${action}" data-id="${e.id}"><span class="type ${e.type}">${icon(symbol)}</span><span class="mw-title">${esc(e.title)}</span><span class="mw-proj">${e.project ? chip(e.project) : ''}</span><span class="mw-state">${e.state}</span><span class="mw-when">${e.when}</span></div></li>`;
 }
-function boardInbox(){
-  // 我的工作回答两个问题（参照 Jira「For you」与 Lark 审批中心的「待办 / 我发起的」）：
-  // 现在有什么等我处理；在审的图纸卡在哪一个环节、在谁手里、等了多久。
+// 「待我处理」的唯一口径：导航上的数字、这一栏的数字都从这里来。
+function actionItems(){
   const uid = state.user.id;
   const open = item => project(item.project_id)?.status!=='closed';
   const soon = boardKey(new Date(Date.now()+7*864e5));
@@ -39,55 +38,139 @@ function boardInbox(){
     const due = t.due_at ? String(t.due_at).slice(0,10) : '';
     return {late:Boolean(due) && isLate(t), week:Boolean(due) && !isLate(t) && due<=soon, when:dueLabel(t)};
   };
-  const waiting = [...todoMap(state).values()].filter(({kind,item})=>['drawing','set'].includes(kind) && open(item))
-    .map(({kind,item})=>({type:kind,id:item.id,title:item.title || item.name,project:projectName(item.project_id),state:tag(drawingStatus,item.status),when:waitChip(item),late:isStalled(item),days:waitDays(item)}))
+  const drawings = [...todoMap(state).values()].filter(({kind,item})=>['drawing','set'].includes(kind) && open(item))
+    .map(({kind,item})=>({type:kind,id:item.id,title:item.title || item.name,project:projectName(item.project_id),state:tag(drawingStatus,item.status),when:waitChip(item),stall:isStalled(item),days:waitDays(item)}))
     .sort((x,y)=>y.days-x.days);
-  const approvals = (state.dispatch_requests || []).filter(r=>r.needs_ack || r.status==='pending' && r.approver_id===uid)
-    .map(r=>({type:'dispatch',id:r.id,title:r.title,project:r.project_name,state:`<span class="tag ${r.needs_ack ? 'red' : 'blue'}">${r.needs_ack ? '派工退回' : '待审批'}</span>`,when:''}));
-  // 我名下未完成的任务：进行中的排前面，待开始的也列出来，否则被派了任务的人在这里看不到它。
+  const requests = (state.dispatch_requests || []).filter(r=>r.needs_ack || r.status==='pending' && r.approver_id===uid)
+    .map(r=>({type:'dispatch',id:r.id,title:r.title,project:r.project_name,state:`<span class="tag ${r.needs_ack ? 'red' : 'blue'}">${r.needs_ack ? '已退回' : '待审批'}</span>`,when:''}));
   const order = t => (isLate(t) ? 0 : t.status==='progress' ? 1 : 2);
-  const mine = [...state.tasks.filter(t=>taskMine(t) && t.status!=='done').sort((x,y)=>order(x)-order(y) || byDue(x,y)).map(t=>({type:'task',id:t.id,title:t.title,project:projectName(t.project_id),state:receiptChip(t) || tag(taskStatus,t.status),...dueOf(t)})),
-    ...myPersonalTasks().filter(t=>t.status==='progress').map(t=>({type:'personal',id:t.id,title:t.title,project:'',state:chip('临时任务'),...dueOf(t)}))];
-  const all = [...waiting,...approvals,...mine];
-  const counts = {all:all.length, late:all.filter(e=>e.late).length, week:all.filter(e=>e.week).length};
-  board.counts = counts;
-  if(!counts[board.filter]) board.filter = 'all';
-  const keep = e => board.filter==='all' || e[board.filter];
-  const group = (title,items) => {
-    const list = items.filter(keep);
-    return list.length ? `<section class="mw-group"><h3>${title}<b>${list.length}</b></h3><ul class="mw-list">${list.map(homeRow).join('')}</ul></section>` : '';
-  };
-  const chips = `<div class="seg" role="group" aria-label="筛选">${[['all','全部'],['late','逾期或卡住'],['week','7 天内到期']].map(([id,label])=>`<button type="button" data-action="board-filter" data-id="${id}" aria-pressed="${board.filter===id}"${id!=='all' && !counts[id] ? ' disabled' : ''}><span>${label}</span><b>${counts[id]}</b></button>`).join('')}</div>`;
-  const todo = group('待我处理的图纸',waiting)+group('待我审批的派工',approvals)+group('我的任务',mine);
-  const columns = (third,last) => `<div class="mw-cols" aria-hidden="true"><span></span><span>事项</span><span>项目</span><span>${third}</span><span>${last}</span></div>`;
-  return `<section class="home-panel" id="overview-tasks" aria-label="需要我处理"><header class="home-head"><h2>需要我处理</h2>${chips}</header>${todo ? columns('状态','期限')+todo : `<p class="home-empty">${all.length ? '没有符合筛选条件的事项' : '当前没有需要处理的事项'}</p>`}</section>${boardFlow()}`;
+  // 任务这一栏的「状态」位置放下一步的动作：签收、开始或完成，点一下就办了。
+  const tasks = [...state.tasks.filter(t=>taskMine(t) && t.status!=='done').sort((x,y)=>order(x)-order(y) || byDue(x,y)).map(t=>({type:'task',id:t.id,title:t.title,project:projectName(t.project_id),state:stepButton(t) || tag(taskStatus,t.status),...dueOf(t)})),
+    ...myPersonalTasks().filter(t=>t.status==='progress').map(t=>({type:'personal',id:t.id,title:t.title,project:'个人任务',state:`<button type="button" class="mini-act" data-action="view-check" data-id="p${t.id}" data-done="0">完成</button>`,...dueOf(t)}))];
+  return {drawings,requests,tasks,all:[...drawings,...requests,...tasks]};
 }
-function boardFlow(){
-  // 在审图纸：不在我手里、但我看得到的在途图纸，按等待时间从长到短排列，回答「卡在哪一步、谁手里、多久了」。
+function actionCount(){return state?.user ? actionItems().all.length : 0;}
+// 在审图纸：不在我手里、但我看得到的，按等待时间从长到短。
+function flowItems(){
   const uid = state.user.id;
   const units = flowUnits().filter(e=>inFlight(e) && project(e.project_id)?.status!=='closed' && !holdersOf(e).includes(uid));
-  const sent = units.filter(e=>e.author_id===uid);
-  if(!units.length) return '';
-  if(!['sent','all'].includes(board.flow) || (board.flow==='sent' && !sent.length)) board.flow = sent.length ? 'sent' : 'all';
-  const list = (board.flow==='sent' ? sent : units).sort(byWait);
-  const shown = list.slice(0,8);
-  const row = e => `<li><button type="button" class="mw-row mw-flow" data-action="${e.pack ? 'inbox-set' : 'drawing'}" data-id="${e.id}"><span class="type ${e.pack ? 'set' : 'drawing'}">${icon(e.pack ? 'folder' : 'file')}</span><span class="mw-title">${esc(e.title)}</span><span class="mw-proj">${chip(projectName(e.project_id))}</span><span class="mw-state">${tag(drawingStatus,e.status)}</span><span class="mw-holder">${holderHtml(e)}</span><span class="mw-when">${waitChip(e)}</span></button></li>`;
-  const scope = `<div class="seg" role="group" aria-label="范围">${[['sent','我提交的',sent.length],['all','全部可见',units.length]].map(([id,label,count])=>`<button type="button" data-action="board-flow" data-id="${id}" aria-pressed="${board.flow===id}"${count ? '' : ' disabled'}><span>${label}</span><b>${count}</b></button>`).join('')}</div>`;
-  return `<section class="home-panel" aria-label="在审图纸"><header class="home-head"><h2>在审图纸</h2>${scope}<a class="text-button" href="#drawings" data-action="board-open-flow">查看流程看板</a></header><div class="mw-cols mw-flow" aria-hidden="true"><span></span><span>事项</span><span>项目</span><span>环节</span><span>当前处理人</span><span>等待</span></div><ul class="mw-list">${shown.map(row).join('')}</ul>${list.length > shown.length ? `<p class="mw-more">按等待时间显示前 ${shown.length} 项，共 ${list.length} 项。</p>` : ''}</section>`;
+  return {units,sent:units.filter(e=>e.author_id===uid)};
 }
-function boardProjects(){
-  // 我能看到的进行中项目：按截止日期排序，给出编号、截止日期和数得出来的交付情况，点开看详情。
-  const items = state.projects.filter(p=>p.status!=='closed').sort((x,y)=>String(x.due_at||'9999').localeCompare(String(y.due_at||'9999')) || byRecent(x,y));
-  const shown = items.slice(0,8);
-  const today = boardKey(new Date());
-  const row = p => `<li><button type="button" class="pj-row" data-action="project" data-id="${p.id}"><span class="pj-main"><b>${esc(p.name)}</b><small><span class="mono">${esc(p.code)}</span>${p.due_at ? `<span class="due${p.due_at.slice(0,10) < today ? ' late' : ''}">截止 ${esc(p.due_at.slice(0,10))}</span>` : ''}</small></span>${progressBar(p)}</button></li>`;
-  return `<section class="home-panel" id="home-projects" aria-label="我的项目"><header class="home-head"><h2>我的项目</h2><span class="home-count">${items.length}</span><a class="text-button" href="#projects">全部项目</a></header>${shown.length ? `<ul class="mw-list">${shown.map(row).join('')}</ul>` : '<p class="home-empty">暂无进行中的项目</p>'}</section>`;
+/* 首页左栏：一个面板两个页签——「待我处理」是要我动手的，「在审图纸」是我在等别人的。 */
+function boardInbox(){
+  const {drawings,requests,tasks,all} = actionItems();
+  const {units,sent} = flowItems();
+  const tab = board.tab==='flow' && units.length ? 'flow' : 'todo';
+  const tabs = `<div class="home-tabs" role="tablist" aria-label="我的工作">${[['todo','待我处理',all.length],['flow','在审图纸',units.length]].map(([id,label,count])=>`<button type="button" role="tab" data-action="board-tab" data-id="${id}" aria-selected="${tab===id}"${id==='flow' && !count ? ' disabled' : ''}><span>${label}</span><b>${count}</b></button>`).join('')}</div>`;
+  const add = Array.isArray(state.personal_tasks) ? `<button type="button" class="button icon compact home-add" data-action="new-personal" aria-label="新建个人任务" title="新建个人任务">${icon('plus')}</button>` : '';
+  let tools, body;
+  if(tab==='todo'){
+    const counts = {all:all.length, late:all.filter(e=>e.late).length, stall:all.filter(e=>e.stall).length, week:all.filter(e=>e.week).length};
+    if(!counts[board.filter]) board.filter = 'all';
+    const keep = e => board.filter==='all' || e[board.filter];
+    const group = (title,items) => {
+      const list = items.filter(keep);
+      return list.length ? `<section class="mw-group"><h3>${title}<b>${list.length}</b></h3><ul class="mw-list">${list.map(homeRow).join('')}</ul></section>` : '';
+    };
+    // 只显示有内容的筛选项：数字为 0 的不占地方；只剩「全部」时整行不出现。
+    const options = [['all','全部'],['late','逾期'],['stall','滞留'],['week','7 天内截止']].filter(([id])=>id==='all' || counts[id]);
+    tools = options.length > 1 ? `<div class="seg" role="group" aria-label="筛选">${options.map(([id,label])=>`<button type="button" data-action="board-filter" data-id="${id}" aria-pressed="${board.filter===id}"><span>${label}</span><b>${counts[id]}</b></button>`).join('')}</div>` : '';
+    body = group('图纸',drawings)+group('派发申请',requests)+group('任务',tasks) || `<p class="home-empty">暂无</p>`;
+  }else{
+    if(!['sent','all'].includes(board.flow) || (board.flow==='sent' && !sent.length)) board.flow = sent.length ? 'sent' : 'all';
+    const list = (board.flow==='sent' ? sent : units).sort(byWait);
+    const row = e => `<li><button type="button" class="mw-row mw-flow" data-action="${e.pack ? 'inbox-set' : 'drawing'}" data-id="${e.id}"><span class="type ${e.pack ? 'set' : 'drawing'}">${icon(e.pack ? 'folder' : 'file')}</span><span class="mw-title">${esc(e.title)}</span><span class="mw-proj">${chip(projectName(e.project_id))}</span><span class="mw-state">${tag(drawingStatus,e.status)}</span><span class="mw-holder">${holderHtml(e)}</span><span class="mw-when">${waitChip(e)}</span></button></li>`;
+    tools = `${sent.length && sent.length < units.length ? `<div class="seg" role="group" aria-label="范围">${[['sent','我提交的',sent.length],['all','全部',units.length]].map(([id,label,count])=>`<button type="button" data-action="board-flow" data-id="${id}" aria-pressed="${board.flow===id}"><span>${label}</span><b>${count}</b></button>`).join('')}</div>` : ''}<a class="text-button" href="#drawings" data-action="board-open-flow">看板</a>`;
+    body = `<ul class="mw-list">${list.map(row).join('')}</ul>`;
+  }
+  return `<section class="home-panel home-work" id="overview-tasks" aria-label="${tab==='todo' ? '待我处理' : '在审图纸'}"><header class="home-head">${tabs}${add}</header>${tools ? `<div class="home-tools">${tools}</div>` : ''}<div class="home-body">${body}</div></section>`;
 }
+/* ---------- 首页顶部：进行中的项目，一个项目一张卡片，最需要处理的排在最前，可以左右滚动 ----------
+   卡片上放的是打开项目之前就要知道的几件事：什么时候截止、任务完成了几个、图纸盖了几张、
+   哪里卡住了（逾期的任务数、等得最久的审签环节和天数）、谁在做。卡片的属性自上而下排列，参照 Notion 看板卡片。 */
+function projectStuck(p){
+  const st = p.stats || {};
+  return st.waiting_since ? Math.max(0,dayGap(dayOf(st.waiting_since),dayOf(todayDate()))) : 0;
+}
+// 紧急程度：先看有没有要处理的问题（项目已过截止日期、有逾期任务、有图纸等了 3 天以上），再按截止日期从近到远。
+function projectUrgency(p){
+  const st = p.stats || {}, late = p.due_at && daysLeft(p.due_at) < 0;
+  return (late ? 4 : 0)+(st.tasks_late ? 2 : 0)+(projectStuck(p) >= STALL_DAYS ? 1 : 0);
+}
+// 卡片最下面一行写「现在卡在哪」：有在审图纸就写等得最久的那一件（环节、处理人、天数），没有就写下一个要到期的任务。
+function projectNow(p){
+  const unit = flowUnits().filter(e=>e.project_id===p.id && inFlight(e)).sort(byWait)[0];
+  if(unit){
+    const names = holdersOf(unit).filter(id=>id != null).map(memberName);
+    return `<span class="pc-now">${icon('clock')}<span class="pc-now-text"><span>${FLOW_LABEL[unit.status]}</span>${names.length ? `<span class="doc-with">${esc(names[0])}</span>` : ''}</span>${waitChip(unit)}</span>`;
+  }
+  const next = state.tasks.filter(t=>t.project_id===p.id && t.status!=='done' && t.due_at).sort(byDue)[0];
+  if(next) return `<span class="pc-now">${icon('task')}<span class="pc-now-text"><span>${esc(next.title)}</span></span>${dueLabel(next)}</span>`;
+  return `<span class="pc-now is-quiet">${icon('clock')}<span class="pc-now-text"><span>无在审图纸</span></span></span>`;
+}
+function projectCard(p){
+  const st = p.stats || {}, counts = sheetCounts(p), total = SHEET_ORDER.reduce((sum,key)=>sum+counts[key],0);
+  const flight = counts.checking+counts.reviewing+counts.approving+counts.awaiting_stamp;
+  const people = [...new Set((p.assignments || []).map(a=>a.assignee_id))].map(member).filter(Boolean);
+  const faces = people.slice(0,4).map(m=>`<span class="pc-face" title="${esc(m.name)}">${avatar(m)}</span>`).join('')+(people.length > 4 ? `<span class="pc-more">+${people.length-4}</span>` : '');
+  const sheetBar = `<span class="dv-bar" aria-hidden="true">${SHEET_ORDER.filter(key=>counts[key]).map(key=>`<i class="f-${key}" style="flex:${counts[key]}"></i>`).join('')}</span>`;
+  const taskBar = `<span class="dv-bar" aria-hidden="true">${st.tasks_done ? `<i class="f-stamped" style="flex:${st.tasks_done}"></i>` : ''}${st.tasks > st.tasks_done ? `<i class="f-rest" style="flex:${st.tasks-st.tasks_done}"></i>` : ''}</span>`;
+  const stat = (label,done,all,bar,extra='') => `<span class="pc-stat"><span class="pc-k">${label}</span><span class="pc-v"><b>${done}</b><span>/${all}</span>${extra}</span>${bar}</span>`;
+  return `<li><a class="pc" href="${boardLink('project',p.id)}"><span class="pc-top"><span class="mono pc-code">${esc(p.code)}</span><span class="pc-due">${dueFact(p.due_at)}</span></span><strong class="pc-name">${esc(p.name)}</strong>
+    <span class="pc-stats">${stat('任务',st.tasks_done || 0,st.tasks || 0,taskBar,st.tasks_late ? `<span class="wait stall">逾期 ${st.tasks_late}</span>` : '')}${stat('图纸',counts.stamped,total,sheetBar,flight ? `<span class="pc-flight">在审 ${flight}</span>` : '')}</span>
+    ${projectNow(p)}
+    <span class="pc-foot"><span class="pc-faces">${faces || '<span class="pc-none">尚未派发</span>'}</span>${icon('arrow')}</span></a></li>`;
+}
+function homeProjects(){
+  const items = state.projects.filter(p=>p.status!=='closed').sort((x,y)=>projectUrgency(y)-projectUrgency(x) || String(x.due_at||'9999').localeCompare(String(y.due_at||'9999')) || byRecent(x,y));
+  const arrows = items.length > 3 ? `<span class="pc-nav"><button type="button" class="button icon compact cal-prev" data-action="view-cards-scroll" data-id="-1" aria-label="向左" title="向左">${icon('chevron')}</button><button type="button" class="button icon compact" data-action="view-cards-scroll" data-id="1" aria-label="向右" title="向右">${icon('chevron')}</button></span>` : '';
+  return `<section class="home-projects" id="home-projects" aria-label="项目"><header class="home-bar"><h2>项目</h2><span class="home-count">${items.length}</span><a class="text-button" href="#projects">全部</a>${arrows}</header>${items.length ? `<ul class="pc-row" tabindex="0">${items.map(projectCard).join('')}</ul>` : `<p class="home-empty">暂无</p>`}</section>`;
+}
+/* ---------- 任务概览：看得到的全部任务的几个数，加上最近要到期的几条 ---------- */
+function homeTasks(){
+  const open = t => project(t.project_id)?.status!=='closed';
+  const tasks = state.tasks.filter(open), todo = tasks.filter(t=>t.status!=='done');
+  const soon = boardKey(new Date(Date.now()+7*864e5));
+  const late = todo.filter(isLate), week = todo.filter(t=>t.due_at && !isLate(t) && String(t.due_at).slice(0,10) <= soon);
+  const stat = (id,label,count,tone='') => `<button type="button" class="ht-stat ${tone}" data-action="view-open-tasks" data-id="${id}"><b>${count}</b><span>${label}</span></button>`;
+  const stats = `<div class="ht-stats">${stat('late','已逾期',late.length,late.length ? 'late' : '')}${stat('week','7 天内截止',week.length)}${stat('progress','进行中',tasks.filter(t=>t.status==='progress').length)}${stat('pending','待开始',tasks.filter(t=>t.status==='pending').length)}</div>`;
+  const next = [...late,...todo.filter(t=>t.due_at && !isLate(t))].sort(byDue).slice(0,6);
+  const row = t => `<li><button type="button" class="ht-row" data-action="task" data-id="${t.id}"><span class="ht-title">${esc(t.title)}</span><span class="ht-who">${who(t.assignee_id)}</span>${dueLabel(t)}</button></li>`;
+  return `<section class="home-panel" aria-label="任务概览"><header class="home-head"><h2>任务概览</h2><a class="text-button" href="#tasks">全部</a></header>${stats}${next.length ? `<h3 class="ht-sub">近期截止</h3><ul class="mw-list">${next.map(row).join('')}</ul>` : ''}</section>`;
+}
+/* ---------- 截止日历：横向铺满一整行的两周（本周和下周），每天一格，格子里是当天到期的任务、项目和个人任务 ---------- */
+function homeWeeksContents(){
+  const today = dayOf(todayDate()), monday = addDays(today,-((today.getDay()+6)%7)), start = addDays(monday,(board.week || 0)*14);
+  const dispatch = canRootTask() && state.projects.some(p=>p.status!=='closed'), personal = !dispatch && Array.isArray(state.personal_tasks);
+  const days = board.days;
+  days.clear();
+  const push = (due,entry)=>{const key = String(due).slice(0,10);if(!days.has(key)) days.set(key,[]);days.get(key).push(entry);};
+  for(const t of state.tasks) if(t.due_at && t.status!=='done') push(t.due_at,{action:'task',id:t.id,title:t.title,tone:taskTone(t),symbol:''});
+  for(const p of state.projects) if(p.due_at && p.status!=='closed') push(p.due_at,{action:'project',id:p.id,title:p.name,tone:'mile',symbol:'folder'});
+  for(const t of myPersonalTasks()) if(t.due_at && t.status==='progress') push(t.due_at,{action:'personal',id:t.id,title:t.title,tone:'own',symbol:'clock'});
+  board.weekMonth = new Date(start.getFullYear(),start.getMonth(),1);
+  const todayKey = todayDate();
+  const item = e => `<button type="button" class="cal-item ${e.tone}" data-action="${e.action}" data-id="${e.id}" title="${esc(e.title)}">${e.symbol ? icon(e.symbol) : ''}<span>${esc(e.title)}</span></button>`;
+  let cells = '';
+  for(let i = 0; i < 14; i++){
+    const d = addDays(start,i), key = dayKey(d), list = days.get(key) || [];
+    const shown = list.length > 3 ? list.slice(0,2) : list;
+    // 每周第一格和每月 1 日写上月份，其余只写日。
+    const label = i % 7===0 || d.getDate()===1 ? `${d.getMonth()+1}/${d.getDate()}` : `${d.getDate()}`;
+    const add = key < todayKey || !(dispatch || personal) ? '' : `<button type="button" class="cal-add" data-action="${dispatch ? 'new-task' : 'new-personal'}" data-due="${key}" aria-label="${dispatch ? '派发任务' : '新建个人任务'} ${key}" title="${dispatch ? '派发任务' : '新建个人任务'}">${icon('plus')}</button>`;
+    cells += `<div class="hw-cell${key===todayKey ? ' today' : ''}${key < todayKey ? ' past' : ''}${i % 7 > 4 ? ' rest' : ''}"><span class="cal-num">${label}</span>${add}${shown.map(item).join('')}${list.length > shown.length ? `<button type="button" class="cal-more" data-action="view-home-day" data-id="${key}">+${list.length-shown.length}</button>` : ''}</div>`;
+  }
+  const legend = `<div class="gt-legend" aria-label="颜色说明">${[['plan','待开始'],['run','进行中'],['late','已逾期'],['mile','项目截止'],['own','个人任务']].map(([tone,label])=>`<span><i class="${tone}"></i>${label}</span>`).join('')}</div>`;
+  return `<header class="home-head"><h2>截止日历</h2><span class="mc-nav"><button type="button" class="button icon compact cal-prev" data-action="view-home-weeks" data-id="-1" aria-label="前两周" title="前两周">${icon('chevron')}</button><button type="button" class="button compact" data-action="view-home-weeks" data-id="0">今天</button><button type="button" class="button icon compact" data-action="view-home-weeks" data-id="1" aria-label="后两周" title="后两周">${icon('chevron')}</button></span>${legend}<button type="button" class="text-button" data-action="view-open-cal">日历</button></header>
+    <div class="hw-week" aria-hidden="true">${[...'一二三四五六日'].map(d=>`<span>${d}</span>`).join('')}</div><div class="hw-grid">${cells}</div>`;
+}
+function homeCalendar(){return `<section class="home-panel hw" id="home-calendar" aria-label="截止日历">${homeWeeksContents()}</section>`;}
+function renderHomeWeeks(){const box = document.getElementById('home-calendar');if(box) box.innerHTML = homeWeeksContents();}
 function deckProjects(){return [...state.projects].sort((a,b)=>Number(a.status==='closed')-Number(b.status==='closed') || byRecent(a,b) || b.id-a.id);}
 function deckContents(){
   const projects=deckProjects(), n=projects.length;
   const i=Math.max(0,projects.findIndex(p=>p.id===board.project)), p=projects[i];
-  if(!p) return boardHeading('03 / PORTFOLIO','项目卡片')+`<div class="deck-empty"><div class="empty-wallet" aria-hidden="true"><i></i><i></i><i>${icon('folder')}</i></div><p>暂无分配给你的项目</p></div>`;
+  if(!p) return boardHeading('03 / PORTFOLIO','项目卡片')+`<div class="deck-empty"><div class="empty-wallet" aria-hidden="true"><i></i><i></i><i>${icon('folder')}</i></div><p>暂无派发给你的项目</p></div>`;
   board.project=p.id;
   const tasks=state.tasks.filter(t=>t.project_id===p.id);
   const counter=`<div class="op-controls"><span>${i+1} / ${n}</span>${n>1 ? boardButton('flip',-1,'上一项目','chevron','op-prev')+boardButton('flip',1,'下一项目','chevron') : ''}</div>`;
@@ -96,7 +179,7 @@ function deckContents(){
   const row=(label,value)=>`<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`;
   const senders=[...new Set(tasks.filter(t=>t.parent_id==null).map(t=>memberName(t.created_by)))];
   const cover=`<div class="deck-cover"><div class="op-card-meta"><span>${icon('folder')} ${esc(p.code)}</span><span>${esc(projectStatus[p.status][0])}</span></div><h3>${esc(p.name)}</h3>${p.description ? `<p class="op-project-desc">${esc(p.description)}</p>` : ''}<div class="op-meter"><label>项目进度 <b>${p.progress || 0}%</b></label><progress max="100" value="${p.progress || 0}"></progress></div></div>`;
-  const details=`<div class="deck-pocket"><dl class="op-facts">${row('项目创建人',memberName(p.created_by))}${row('派发人',senders.join('、') || '尚未派工')}${row('截止日期',p.due_at || '未设置')}</dl><h4>模块负责人</h4><dl class="op-facts op-modules">${assignmentGroups(p).map(([title,people])=>row(title,people)).join('') || row('设计任务','待分配')}${row('项目总负责人',memberName(p.reviewer_id))}</dl><a class="op-detail" href="${boardLink('project',p.id)}">项目详情 ${icon('arrow')}</a></div>`;
+  const details=`<div class="deck-pocket"><dl class="op-facts">${row('项目创建人',memberName(p.created_by))}${row('派发人',senders.join('、') || '尚未派发')}${row('截止日期',p.due_at || '未设置')}</dl><h4>模块负责人</h4><dl class="op-facts op-modules">${assignmentGroups(p).map(([title,people])=>row(title,people)).join('') || row('设计任务','待派发')}${row('审核人',memberName(p.reviewer_id))}</dl><a class="op-detail" href="${boardLink('project',p.id)}">项目详情 ${icon('arrow')}</a></div>`;
   return `${boardHeading('03 / PORTFOLIO','项目卡片',counter)}<div class="op-stack" style="--layers:${count}">${peek}<article class="op-front">${cover}${details}</article></div>`;
 }
 function animateDeck(stack,previous,oldHeight,forward){
@@ -142,7 +225,7 @@ function calendarContents(){
   let cells=Array.from({length:(new Date(year,month,1).getDay()+6)%7},()=>'<span></span>').join('');
   for(let d=1;d<=new Date(year,month+1,0).getDate();d++){
     const key=`${prefix}-${String(d).padStart(2,'0')}`, dots=[...(marks.get(key)||[])];
-    cells+=`<button type="button" class="op-day${key===boardKey(today)?' today':''}" data-action="board-day" data-id="${key}" aria-pressed="${key===board.day}" aria-label="${key}${dots.map(k=>k==='project'?' 项目截止':k==='personal'?' 临时任务截止':' 任务截止').join('')}">${d}<i>${dots.map(k=>`<b class="dot-${k}"></b>`).join('')}</i></button>`;
+    cells+=`<button type="button" class="op-day${key===boardKey(today)?' today':''}" data-action="board-day" data-id="${key}" aria-pressed="${key===board.day}" aria-label="${key}${dots.map(k=>k==='project'?' 项目截止':k==='personal'?' 个人任务截止':' 任务截止').join('')}">${d}<i>${dots.map(k=>`<b class="dot-${k}"></b>`).join('')}</i></button>`;
   }
   const agenda=events.filter(e=>!board.day || e.due===board.day);
   return `${boardHeading('04 / SCHEDULE','截止日历',`<div class="op-controls">${boardButton('month',-1,'上个月','chevron','op-prev')}${boardButton('month',0,'返回本月','clock')}${boardButton('month',1,'下个月','chevron')}</div>`)}<div class="op-cal-title"><b>${year} 年 ${month+1} 月</b><small><i class="dot-project"></i>项目 <i class="dot-task"></i>任务 <i class="dot-personal"></i>临时</small></div><div class="op-days">${[...'一二三四五六日'].map(d=>`<small>${d}</small>`).join('')}${cells}</div><div class="op-agenda-title">${board.day || '本月截止事项'}<span>${agenda.length} 项</span></div><ul class="op-agenda">${agenda.map(e=>`<li><a href="${boardLink(e.kind,e.id)}"><i class="dot-${e.kind}"></i><time>${e.due.slice(5)}</time><span>${esc(e.name)}</span></a></li>`).join('') || '<li class="op-quiet">没有截止事项</li>'}</ul>`;
@@ -204,6 +287,7 @@ function shortcutBar(){const keys=state.overview_prefs?.shortcuts || [];
 function boardAction(action,id){
   if(action==='board-filter'){board.filter=id;return render();}
   if(action==='board-flow'){board.flow=id;return render();}
+  if(action==='board-tab'){board.tab=id;render();document.querySelector(`.home-tabs [data-id="${id}"]`)?.focus({preventScroll:true});return;}
   if(action==='board-open-flow'){viewState.drawings='board';filters.drawings.scope='all';return go('drawings');}
   if(action==='board-flip') return flipProject(Number(id));
   if(action==='board-project') return flipProject(0,Number(id));
@@ -211,11 +295,8 @@ function boardAction(action,id){
   if(action==='board-day'){board.day=board.day===id?'':id;return renderCalendar();}
   if(action==='board-share') return shareForm(id);
   if(action==='board-shortcuts') return dialogForm('设置快捷指令',boardShortcuts.map(k=>`<label class="op-option"><input type="checkbox" name="shortcut" value="${k}" ${(state.overview_prefs?.shortcuts || []).includes(k)?'checked':''}>${icon(nav[k][1])}${esc(nav[k][0])}<small>预留模块</small></label>`).join(''),{form:'board-shortcuts',commit:'保存'});
-  if(action==='board-dispatch') return openDialog('跨组派工',dispatchTable(state.dispatch_requests),{wide:true});
+  if(action==='board-dispatch') return openDialog('跨组派发',dispatchTable(state.dispatch_requests),{wide:true});
 }
 function overview(){
-  const inbox = boardInbox(), c = board.counts;
-  // 标题下面一句话先说结论：有多少事要处理，其中多少已经逾期或卡住。
-  const summary = !c.all ? '当前没有等你处理的事项。' : c.late ? `有 ${c.all} 项等你处理，其中 ${c.late} 项已逾期或卡住。` : `有 ${c.all} 项等你处理，没有逾期或卡住的事项。`;
-  return `<div id="ops-board" class="home"><header class="page-head"><div><h1>我的工作</h1><p>${summary}</p></div></header><div class="home-grid"><div class="home-main">${inbox}</div><aside class="home-side">${boardProjects()}</aside></div></div>`;
+  return `<div id="ops-board" class="home"><header class="page-head"><div><h1>首页</h1></div></header>${homeProjects()}<div class="home-grid"><div class="home-main">${boardInbox()}</div><aside class="home-side">${homeTasks()}</aside></div>${homeCalendar()}</div>`;
 }

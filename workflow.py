@@ -240,7 +240,7 @@ def migrate(db):
                     ('pet_size', 'INTEGER NOT NULL DEFAULT 100'), ('overview_prefs', "TEXT NOT NULL DEFAULT '{}'")],
         'projects': [('progress', 'INTEGER NOT NULL DEFAULT 0'), ('due_at', "TEXT NOT NULL DEFAULT ''"),
                      *[(key, 'INTEGER REFERENCES members(id)') for key in ('reviewer_id','approver_id','stamper_id')]],
-        'drawing_sets': [('revision', 'INTEGER NOT NULL DEFAULT 1')],
+        'drawing_sets': [('revision', 'INTEGER NOT NULL DEFAULT 1'), ('task_id', 'INTEGER')],
         'drawing_signatures': [('seal_key', 'TEXT'), ('ink_key','TEXT'), ('ink_boxes','TEXT')],
         'drawing_bundles': [('revision', 'INTEGER')],
         'tasks': [('received_at', 'TEXT'), ('progress', 'INTEGER NOT NULL DEFAULT 0')],
@@ -257,7 +257,7 @@ def migrate(db):
         'drawings': [('stamped_pdf', 'BLOB'), ('stamp_page', 'INTEGER'),
                      ('folder', "TEXT NOT NULL DEFAULT ''"),
                      ('set_id', 'INTEGER REFERENCES drawing_sets(id)'),
-                     ('stamp_x', 'REAL'), ('stamp_y', 'REAL'), ('stamp_size', 'REAL')],
+                     ('stamp_x', 'REAL'), ('stamp_y', 'REAL'), ('stamp_size', 'REAL'), ('task_id', 'INTEGER')],
     }
     for table, columns in additions.items():
         present = {r[1] for r in db.execute(f'PRAGMA table_info({table})')}
@@ -1246,6 +1246,23 @@ def permissions_set(s, user, project, drawings=None):
     return record
 
 
+def link_task(db, user, project_id, value):
+    """A drawing or package may be filed under one task of the same project.
+
+    Filing the first document under a task that has not started moves it to 进行中:
+    the upload itself is the evidence that work began.
+    """
+    if value in (None, '', 0, '0'):
+        return None
+    task_id = ident(value, '关联任务')
+    task = db.execute('SELECT * FROM tasks WHERE id=?', (task_id,)).fetchone()
+    require(task and task['project_id'] == project_id, '关联任务不属于这个项目。', 409)
+    require(manages(user) or user['id'] in (task['assignee_id'], task['created_by']), '只能关联自己负责或派发的任务。', 403)
+    if task['status'] == 'pending':
+        db.execute("UPDATE tasks SET status='progress',updated_at=? WHERE id=?", (now(), task_id))
+    return task_id
+
+
 def open_set(db, user, project_id, name, people):
     """A folder drop is one review package; re-uploading the folder reuses it."""
     name = clean_folder(name)[:120]
@@ -1253,6 +1270,9 @@ def open_set(db, user, project_id, name, people):
     row = db.execute('SELECT * FROM drawing_sets WHERE project_id=? AND name=?', (project_id, name)).fetchone()
     if row:
         require(row['author_id']==user['id'], '仅图纸包设计人可以修改此包。',403)
+        if people.get('task_id') and not row['task_id']:
+            db.execute('UPDATE drawing_sets SET task_id=? WHERE id=?', (link_task(db, user, project_id, people.get('task_id')), row['id']))
+            return one(db, 'drawing_sets', row['id'])
         return dict(row)
     project = one(db,'projects',project_id)
     check_route(db,project)
@@ -1267,9 +1287,10 @@ def open_set(db, user, project_id, name, people):
     for person in set(stages + [stamper]):
         require(one(db, 'members', person)['active'],'不能指派已停用的人员。',409)
     t = now()
-    set_id = db.execute('''INSERT INTO drawing_sets(project_id,name,author_id,checker_id,reviewer_id,approver_id,stamper_id,status,created_at,updated_at)
-                           VALUES (?,?,?,?,?,?,?,'draft',?,?)''',
-                        (project_id, name, user['id'], checker, reviewer, approver, stamper, t, t)).lastrowid
+    task_id = link_task(db, user, project_id, people.get('task_id'))
+    set_id = db.execute('''INSERT INTO drawing_sets(project_id,name,author_id,checker_id,reviewer_id,approver_id,stamper_id,status,created_at,updated_at,task_id)
+                           VALUES (?,?,?,?,?,?,?,'draft',?,?,?)''',
+                        (project_id, name, user['id'], checker, reviewer, approver, stamper, t, t, task_id)).lastrowid
     set_event(db, set_id, user['id'], 'created', '')
     return one(db, 'drawing_sets', set_id)
 
@@ -1487,11 +1508,12 @@ def create_drawing(db, user, data, folder='', set_id=None):
         require(one(db, 'members', person)['active'], '不能指派已停用的人员。',409)
     require(stamper not in stages, '内勤盖章人须独立于设计和审签岗位。',409)
     require(not db.execute('SELECT 1 FROM drawings WHERE project_id=? AND code=?', (project_id, code)).fetchone(), '此项目已存在该图号。', 409)
+    task_id = None if set_id else link_task(db, user, project_id, data.get('task_id'))
     t = now()
-    drawing_id = db.execute('''INSERT INTO drawings(project_id,set_id,code,title,description,folder,author_id,checker_id,reviewer_id,approver_id,stamper_id,status,created_at,updated_at)
-                               VALUES (?,?,?,?,?,?,?,?,?,?,?,'draft',?,?)''',
+    drawing_id = db.execute('''INSERT INTO drawings(project_id,set_id,code,title,description,folder,author_id,checker_id,reviewer_id,approver_id,stamper_id,status,created_at,updated_at,task_id)
+                               VALUES (?,?,?,?,?,?,?,?,?,?,?,'draft',?,?,?)''',
                             (project_id, set_id, code, title, description, folder[:180], user['id'],
-                             checker, reviewer, approver, stamper, t, t)).lastrowid
+                             checker, reviewer, approver, stamper, t, t, task_id)).lastrowid
     drawing_event(db, drawing_id, 0, user['id'], 'created', '')
     return drawing_id
 
@@ -2131,7 +2153,7 @@ def delivery_action(db,user,kind,item,action,data):
     return {'ok':True,'digest':digest}
 
 
-DRAWING_LIST = ','.join('d.'+key for key in ('id','project_id','set_id','code','title','description','folder','author_id','checker_id','reviewer_id','approver_id','stamper_id','status','version','stamp_reference','stamp_provider','stamp_page','stamp_x','stamp_y','stamp_size','created_at','updated_at'))+', d.stamped_pdf IS NOT NULL AS has_stamped_pdf'
+DRAWING_LIST = ','.join('d.'+key for key in ('id','project_id','set_id','code','title','description','folder','author_id','checker_id','reviewer_id','approver_id','stamper_id','status','version','stamp_reference','stamp_provider','stamp_page','stamp_x','stamp_y','stamp_size','created_at','updated_at','task_id'))+', d.stamped_pdf IS NOT NULL AS has_stamped_pdf'
 
 
 # 进入当前审签环节的时间：取最近一次改变环节的流转记录，用来计算「已等待多久」。
