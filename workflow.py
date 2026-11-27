@@ -853,8 +853,11 @@ def set_project_progress(db, user, project_id, data):
 def permissions_task(task, user, project):
     active = project['status'] != 'closed'
     owner = task['assignee_id'] == user['id']
+    # 状态由谁改：负责人自己签收、开始、完成；一级管理员可以代为开始和完成。
+    # 派发人不能替人完成，但可以把已完成的任务退回重做（重新打开）。
     return {**task, 'can_delegate': active and task['status'] != 'done' and owner and user['role'] in ('lead','admin','owner'),
-            'can_update': active and (manages(user) or owner)}
+            'can_update': active and (manages(user) or owner),
+            'can_reopen': active and task['status'] == 'done' and (manages(user) or owner or task['created_by'] == user['id'])}
 
 
 def dispatch_directory(db, user):
@@ -1030,7 +1033,9 @@ def update_task(db, user, task_id, data):
     task = one(db, 'tasks', task_id)
     project = one(db, 'projects', task['project_id'])
     require(can_view_project(db, user, project['id']), '记录不存在或不可访问。', 404)
-    require(permissions_task(task, user, project)['can_update'], '只能处理自己负责的任务。', 403)
+    allowed = permissions_task(task, user, project)
+    reopening = task['status'] == 'done' and data.get('status') == 'progress' and allowed['can_reopen']
+    require(allowed['can_update'] or reopening, '只能处理自己负责的任务。', 403)
     status = choice(data, 'status', '任务状态', TASK_STATES)
     if status == 'done':
         require(not db.execute("SELECT 1 FROM dispatch_requests WHERE parent_id=? AND status='pending' LIMIT 1", (task_id,)).fetchone(), '请先处理下派的跨组申请。', 409)
@@ -1041,6 +1046,9 @@ def update_task(db, user, task_id, data):
     progress = data.get('progress', task['progress'] if task['status']=='progress' else 0) if status=='progress' else (100 if status=='done' else 0)
     require(type(progress) is int and 0 <= progress <= (99 if status=='progress' else 100), '进行中任务的进度应为 0–99 的整数。')
     db.execute('UPDATE tasks SET status=?,progress=?,updated_at=? WHERE id=?', (status, progress, now(), task_id))
+    # 子任务一动起来，还没开始的上级任务跟着进入进行中：事实上它已经在做了。
+    if status in ('progress', 'done') and task['parent_id']:
+        db.execute("UPDATE tasks SET status='progress',updated_at=? WHERE id=? AND status='pending'", (now(), task['parent_id']))
 
 
 def save_overview_prefs(db, user, data):
@@ -2170,7 +2178,9 @@ def project_stats(db, projects, scope, params):
     """
     index = {p['id']: p for p in projects}
     for p in projects:
-        p['stats'] = {'tasks': 0, 'tasks_done': 0, 'tasks_late': 0, 'sheets': {}, 'waiting_since': '', 'waiting_status': ''}
+        p['stats'] = {'tasks': 0, 'tasks_done': 0, 'tasks_late': 0, 'sheets': {}, 'waiting_since': '', 'waiting_status': '',
+                      'by_status': {'pending': 0, 'progress': 0, 'done': 0}, 'due_week': 0,
+                      'base': {'created': 0, 'done': 0}, 'weeks': [], 'load': [], 'stages': {}}
     for pid, total, done, late in db.execute(f'''SELECT project_id, COUNT(*), SUM(status='done'),
             SUM(status<>'done' AND due_at<>'' AND due_at<:today) FROM tasks
             WHERE project_id IN ({scope}) GROUP BY project_id''', {**params, 'today': now()[:10]}):
@@ -2185,7 +2195,103 @@ def project_stats(db, projects, scope, params):
             SELECT d.project_id, d.status, COALESCE({SHEET_SINCE}, d.updated_at)
               FROM drawings d WHERE d.set_id IS NULL AND d.status IN {IN_FLIGHT})
             WHERE project_id IN ({scope}) ORDER BY since DESC''', params):
-        index[pid]['stats'].update(waiting_since=since, waiting_status=status)
+        stats = index[pid]['stats']
+        stats.update(waiting_since=since, waiting_status=status)
+        # 每个环节有几件在等、等得最久的一件从哪天开始等：这一圈按时间从近到远，最后写进去的就是最早的。
+        stage = stats['stages'].setdefault(status, {'n': 0, 'since': since})
+        stage['n'] += 1
+        stage['since'] = since
+    project_history(db, index, scope, params)
+
+
+HISTORY_WEEKS = 8
+
+
+def project_history(db, index, scope, params):
+    """项目概览页的几张图要用的汇总数：近 8 周每周新派发、完成的任务数和盖章的图纸数，每个人名下的任务数。
+
+    仍然只有数量，没有任务或图纸的内容，所以项目参与人看到的是同一组数字。
+    任务没有单独的完成时间，这里用「已完成」任务最后一次改动的时间。
+    """
+    today = datetime.now().date()
+    monday = today - timedelta(days=today.weekday())
+    starts = [(monday - timedelta(weeks=n)).isoformat() for n in range(HISTORY_WEEKS - 1, -1, -1)]
+    soon = (today + timedelta(days=7)).isoformat()
+    today = today.isoformat()
+    for p in index.values():
+        p['stats']['weeks'] = [{'start': start, 'created': 0, 'done': 0, 'stamped': 0} for start in starts]
+
+    def slot(stats, moment):
+        day = str(moment or '')[:10]
+        if day < starts[0]:
+            return None
+        for week in reversed(stats['weeks']):
+            if day >= week['start']:
+                return week
+        return None
+
+    load = {}
+    for pid, assignee, status, due, created, updated in db.execute(f'''SELECT project_id,assignee_id,status,due_at,created_at,updated_at
+            FROM tasks WHERE project_id IN ({scope})''', params):
+        stats = index[pid]['stats']
+        stats['by_status'][status] += 1
+        late = status != 'done' and bool(due) and due[:10] < today
+        if status != 'done' and due and today <= due[:10] <= soon:
+            stats['due_week'] += 1
+        week = slot(stats, created)
+        if week:
+            week['created'] += 1
+        else:
+            stats['base']['created'] += 1
+        if status == 'done':
+            week = slot(stats, updated)
+            if week:
+                week['done'] += 1
+            else:
+                stats['base']['done'] += 1
+        row = load.setdefault((pid, assignee), {'id': assignee, 'open': 0, 'late': 0, 'done': 0})
+        row['done' if status == 'done' else 'open'] += 1
+        row['late'] += late
+    for (pid, _), row in load.items():
+        index[pid]['stats']['load'].append(row)
+    for pid, moment in db.execute(f'''SELECT d.project_id, e.created_at FROM drawing_events e JOIN drawings d ON d.id=e.drawing_id
+            WHERE e.action='stamped' AND e.created_at>=:first AND d.project_id IN ({scope})''', {**params, 'first': starts[0]}):
+        week = slot(index[pid]['stats'], moment)
+        if week:
+            week['stamped'] += 1
+
+
+FEED_DAYS = 30
+FEED_LIMIT = 240
+FEED_PER_RECORD = 3
+
+
+def activity_feed(db, user, scope, params):
+    """近 30 天的审签动态：谁在哪张图纸、哪个图纸包上做了什么。通知和项目概览页的「最近动态」都用它。
+
+    范围和图纸库一致：管理员看得到的项目里的全部动态，其他人只看到自己参与审签的图纸。
+    图纸包里的单张图纸不单独列出，只列图纸包本身的动态。
+    每张图纸、每个图纸包只留最近的几步，这样动态多的项目不会把别的项目挤掉。
+    """
+    uid = user['id']
+    since = (datetime.now() - timedelta(days=FEED_DAYS)).isoformat(timespec='seconds')
+    args = {**params, 'uid': uid, 'since': since}
+    involved = ':uid IN ({0}.author_id,{0}.checker_id,{0}.reviewer_id,{0}.approver_id,{0}.stamper_id)'
+    wide = manages(user)
+    sheets = rows(db, f'''SELECT 'drawing' AS kind, e.id, e.drawing_id AS ref, d.title, d.code, d.project_id, d.author_id,
+              e.actor_id, e.action, e.note, e.created_at, ({involved.format('d')}) AS mine
+            FROM (SELECT x.*, ROW_NUMBER() OVER (PARTITION BY x.drawing_id ORDER BY x.id DESC) AS recent
+                  FROM drawing_events x WHERE x.created_at>=:since) e JOIN drawings d ON d.id=e.drawing_id
+            WHERE d.set_id IS NULL AND e.recent<={FEED_PER_RECORD} AND d.project_id IN ({scope})
+              AND ({'1' if wide else involved.format('d')}) ORDER BY e.id DESC LIMIT {FEED_LIMIT}''', args)
+    packs = rows(db, f'''SELECT 'set' AS kind, e.id, e.set_id AS ref, s.name AS title, '' AS code, s.project_id, s.author_id,
+              e.actor_id, e.action, e.note, e.created_at, ({involved.format('s')}) AS mine
+            FROM (SELECT x.*, ROW_NUMBER() OVER (PARTITION BY x.set_id ORDER BY x.id DESC) AS recent
+                  FROM set_events x WHERE x.created_at>=:since) e JOIN drawing_sets s ON s.id=e.set_id
+            WHERE e.recent<={FEED_PER_RECORD} AND s.project_id IN ({scope})
+              AND ({'1' if wide else involved.format('s')}) ORDER BY e.id DESC LIMIT {FEED_LIMIT}''', args)
+    feed = sorted(sheets + packs, key=lambda e: (e['created_at'], e['id']), reverse=True)
+    return feed[:FEED_LIMIT]
 
 
 def state(db, user):
@@ -2253,7 +2359,7 @@ def state(db, user):
             'personal_tasks': rows(db, '''SELECT id,title,description,due_at,status,updated_at FROM personal_tasks
                 WHERE owner_id=? ORDER BY status='done',due_at='',due_at,id DESC''',(uid,)),
             'drawings': [permissions_drawing(d, user, index[d['project_id']]) for d in drawings],
-            'sets': packages, 'modules': MODULES,
+            'sets': packages, 'modules': MODULES, 'feed': activity_feed(db, user, scope, params),
             'conversion': {'pending': counts.get('pending', 0), 'running': counts.get('running', 0),
                            'failed': counts.get('failed', 0), 'ready': counts.get('ready', 0)}}
 

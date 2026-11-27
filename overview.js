@@ -2,8 +2,8 @@
 
 const boardColors = ['#3370FF','#2EA121','#DE7802','#7F3BF5','#078372','#D83931','#4954E6','#D99904'];
 const boardShortcuts = ['attendance','bom'];
-const board = {project:null, month:null, day:'', wheelAt:0, filter:'all', flow:'', tab:'todo', tfilter:'all', week:0, weekMonth:null, days:new Map(), counts:{all:0,late:0,week:0}};
-function resetOverview(){Object.assign(board,{project:null,month:null,day:'',wheelAt:0,filter:'all',flow:'',tab:'todo',tfilter:'all',week:0,weekMonth:null});}
+const board = {project:null, month:null, day:'', wheelAt:0, filter:'all', flow:'', tab:'todo', tfilter:'all', pfilter:'all', allOpen:false, week:0, weekMonth:null, days:new Map(), counts:{all:0,late:0,week:0}};
+function resetOverview(){Object.assign(board,{project:null,month:null,day:'',wheelAt:0,filter:'all',flow:'',tab:'todo',tfilter:'all',pfilter:'all',allOpen:false,week:0,weekMonth:null});}
 function boardKey(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
 function boardLink(kind,id){return `#projects/${kind}/${encodeURIComponent(id)}`;}
 function openProjectRoute(){
@@ -39,13 +39,13 @@ function actionItems(){
     return {late:Boolean(due) && isLate(t), week:Boolean(due) && !isLate(t) && due<=soon, when:dueLabel(t)};
   };
   const drawings = [...todoMap(state).values()].filter(({kind,item})=>['drawing','set'].includes(kind) && open(item))
-    .map(({kind,item})=>({type:kind,id:item.id,title:item.title || item.name,project:projectName(item.project_id),state:tag(drawingStatus,item.status),when:waitChip(item),stall:isStalled(item),days:waitDays(item)}))
+    .map(({kind,item})=>({type:kind,id:item.id,title:item.title || item.name,project:projectName(item.project_id),pid:item.project_id,state:tag(drawingStatus,item.status),when:waitChip(item),stall:isStalled(item),days:waitDays(item)}))
     .sort((x,y)=>y.days-x.days);
   const requests = (state.dispatch_requests || []).filter(r=>r.needs_ack || r.status==='pending' && r.approver_id===uid)
     .map(r=>({type:'dispatch',id:r.id,title:r.title,project:r.project_name,state:`<span class="tag ${r.needs_ack ? 'red' : 'blue'}">${r.needs_ack ? '已退回' : '待审批'}</span>`,when:''}));
   const order = t => (isLate(t) ? 0 : t.status==='progress' ? 1 : 2);
   // 任务这一栏的「状态」位置放下一步的动作：签收、开始或完成，点一下就办了。
-  const tasks = [...state.tasks.filter(t=>taskMine(t) && t.status!=='done').sort((x,y)=>order(x)-order(y) || byDue(x,y)).map(t=>({type:'task',id:t.id,title:t.title,project:projectName(t.project_id),state:stepButton(t) || tag(taskStatus,t.status),...dueOf(t)})),
+  const tasks = [...state.tasks.filter(t=>taskMine(t) && t.status!=='done').sort((x,y)=>order(x)-order(y) || byDue(x,y)).map(t=>({type:'task',id:t.id,title:t.title,project:projectName(t.project_id),pid:t.project_id,state:stepButton(t) || tag(taskStatus,t.status),...dueOf(t)})),
     ...myPersonalTasks().filter(t=>t.status==='progress').map(t=>({type:'personal',id:t.id,title:t.title,project:'个人任务',state:`<button type="button" class="mini-act" data-action="view-check" data-id="p${t.id}" data-done="0">完成</button>`,...dueOf(t)}))];
   return {drawings,requests,tasks,all:[...drawings,...requests,...tasks]};
 }
@@ -60,7 +60,7 @@ function flowItems(){
 function todoCard(e){
   const symbol = {task:'task',personal:'clock',dispatch:'users',set:'folder',drawing:'file'}[e.type];
   const action = {task:'task',personal:'personal',dispatch:'dispatch',set:'inbox-set',drawing:'drawing'}[e.type];
-  return `<li><article class="td-card" role="button" tabindex="0" data-action="${action}" data-id="${e.id}"><header><span class="type ${e.type}">${icon(symbol)}</span><h4>${esc(e.title)}</h4></header>${e.project ? `<p class="kb-chips">${chip(e.project)}</p>` : ''}<footer><span class="td-state">${e.state}</span><span class="td-when">${e.when}</span></footer></article></li>`;
+  return `<li><article class="td-card" role="button" tabindex="0" data-action="${action}" data-id="${e.id}"><header><span class="type ${e.type}">${icon(symbol)}</span><h4>${esc(e.title)}</h4></header>${e.project ? `<p class="kb-chips">${e.pid ? projectChip(e.pid) : chip(e.project)}</p>` : ''}<footer><span class="td-state">${e.state}</span><span class="td-when">${e.when}</span></footer></article></li>`;
 }
 function boardInbox(){
   const {drawings,requests,tasks,all} = actionItems();
@@ -76,11 +76,11 @@ function boardInbox(){
     const options = [['all','全部'],['late','逾期'],['stall','滞留'],['week','7 天内截止']].filter(([id])=>id==='all' || counts[id]);
     tools = options.length > 1 ? `<div class="chips" role="group" aria-label="筛选">${options.map(([id,label])=>`<button type="button" data-action="board-filter" data-id="${id}" aria-pressed="${board.filter===id}"><span>${label}</span><b>${counts[id]}</b></button>`).join('')}</div>` : '';
     const list = [...drawings,...requests,...tasks].filter(keep);
-    body = list.length ? `<ul class="td-list">${list.map(todoCard).join('')}</ul>` : `<p class="home-empty">暂无</p>`;
+    body = list.length ? `<ul class="td-list">${list.map(todoCard).join('')}</ul>` : quiet('check','没有等你处理的事项','派给你的任务和等你审签的图纸会排在这里。');
   }else{
     if(!['sent','all'].includes(board.flow) || (board.flow==='sent' && !sent.length)) board.flow = sent.length ? 'sent' : 'all';
     const list = (board.flow==='sent' ? sent : units).sort(byWait);
-    const card = e => `<li><article class="td-card" role="button" tabindex="0" data-action="${e.pack ? 'inbox-set' : 'drawing'}" data-id="${e.id}"><header><span class="type ${e.pack ? 'set' : 'drawing'}">${icon(e.pack ? 'folder' : 'file')}</span><h4>${esc(e.title)}</h4></header><p class="kb-chips">${chip(projectName(e.project_id))}${tag(drawingStatus,e.status)}</p><footer><span class="td-state">${holderHtml(e)}</span><span class="td-when">${waitChip(e)}</span></footer></article></li>`;
+    const card = e => `<li><article class="td-card" role="button" tabindex="0" data-action="${e.pack ? 'inbox-set' : 'drawing'}" data-id="${e.id}"><header><span class="type ${e.pack ? 'set' : 'drawing'}">${icon(e.pack ? 'folder' : 'file')}</span><h4>${esc(e.title)}</h4></header><p class="kb-chips">${projectChip(e.project_id)}${tag(drawingStatus,e.status)}</p><footer><span class="td-state">${holderHtml(e)}</span><span class="td-when">${waitChip(e)}</span></footer></article></li>`;
     tools = `${sent.length && sent.length < units.length ? `<div class="chips" role="group" aria-label="范围">${[['sent','我提交的',sent.length],['all','全部',units.length]].map(([id,label,count])=>`<button type="button" data-action="board-flow" data-id="${id}" aria-pressed="${board.flow===id}"><span>${label}</span><b>${count}</b></button>`).join('')}</div>` : ''}<a class="text-button" href="#drawings" data-action="board-open-flow">看板</a>`;
     body = `<ul class="td-list">${list.map(card).join('')}</ul>`;
   }
@@ -109,28 +109,98 @@ function projectNow(p){
   if(next) return `<span class="pc-now">${icon('task')}<span class="pc-now-text"><span>${esc(next.title)}</span></span>${dueLabel(next)}</span>`;
   return `<span class="pc-now is-quiet">${icon('clock')}<span class="pc-now-text"><span>无在审图纸</span></span></span>`;
 }
+/* 首页的项目卡片：一张卡片回答「这个项目现在怎么样」。
+   · 头部：方块标、名称、编号；右边是截止（逾期写天数）。
+   · 两个数：任务完成数（带逾期数）、图纸盖章数（带在审数），各配一条进度——图纸那条按审签环节分段。
+   · 一行「现在卡在哪」：等得最久的在审图纸在哪个环节、谁手里、几天；没有在审图纸就写下一个要到期的任务。
+   · 底部：成员头像；我自己在这个项目里还有没做完的任务，就写出「我的任务 n」。
+   点卡片出项目弹窗，不直接跳页。 */
 function projectCard(p){
   const st = p.stats || {}, counts = sheetCounts(p), total = SHEET_ORDER.reduce((sum,key)=>sum+counts[key],0);
+  const flight = counts.checking+counts.reviewing+counts.approving+counts.awaiting_stamp;
   const people = [...new Set((p.assignments || []).map(a=>a.assignee_id))].map(member).filter(Boolean);
   const faces = people.slice(0,4).map(m=>`<span class="pc-face" title="${esc(m.name)}">${avatar(m)}</span>`).join('')+(people.length > 4 ? `<span class="pc-more">+${people.length-4}</span>` : '');
+  const mine = state.tasks.filter(t=>t.project_id===p.id && taskMine(t) && t.status!=='done').length;
   const sheetBar = `<span class="dv-bar" aria-hidden="true">${SHEET_ORDER.filter(key=>counts[key]).map(key=>`<i class="f-${key}" style="flex:${counts[key]}"></i>`).join('')}</span>`;
-  // 自上而下：编号与截止、名称、现在卡在哪、成员与任务数；最底下一条图纸进度（按环节分段）。
-  return `<li><a class="pc" href="${boardLink('project',p.id)}"><span class="pc-top"><span class="mono pc-code">${esc(p.code)}</span><span class="pc-due">${dueFact(p.due_at)}</span></span><strong class="pc-name">${esc(p.name)}</strong>
+  const taskBar = `<span class="dv-bar" aria-hidden="true">${st.tasks_done ? `<i class="f-stamped" style="flex:${st.tasks_done}"></i>` : ''}${st.tasks > st.tasks_done ? `<i class="f-rest" style="flex:${st.tasks-st.tasks_done}"></i>` : ''}</span>`;
+  const stat = (label,done,all,bar,extra='') => `<span class="pc-stat" title="${label==='图纸' ? '已盖章 / 全部图纸' : '已完成 / 全部任务'}"><span class="pc-k">${label}</span><span class="pc-v"><b>${done}</b><i>/${all}</i>${extra}</span>${bar}</span>`;
+  return `<li><div class="pc" role="button" tabindex="0" data-action="project" data-id="${p.id}"><span class="pc-head">${projectTile(p)}<span class="pc-titles"><strong class="pc-name">${esc(p.name)}</strong><span class="mono pc-code">${esc(p.code)}</span></span></span>
+    <span class="pc-stats">${stat('任务',st.tasks_done || 0,st.tasks || 0,taskBar,st.tasks_late ? `<span class="wait stall">逾期 ${st.tasks_late}</span>` : '')}${stat('图纸',counts.stamped,total,sheetBar,flight ? `<span class="pc-flight">在审 ${flight}</span>` : '')}</span>
     ${projectNow(p)}
-    <span class="pc-foot"><span class="pc-faces">${faces || '<span class="pc-none">尚未派发</span>'}</span><span class="pc-tasks"><span>任务</span><b>${st.tasks_done || 0}/${st.tasks || 0}</b>${st.tasks_late ? `<span class="wait stall">逾期 ${st.tasks_late}</span>` : ''}</span></span>
-    <span class="pc-progress"><span class="pc-progress-label"><span>图纸已盖章</span><b>${counts.stamped}/${total}</b></span>${sheetBar}</span></a></li>`;
+    <span class="pc-foot"><span class="pc-faces">${faces || '<span class="pc-none">尚未派发</span>'}</span>${mine ? `<span class="pc-mine">我的任务 <b>${mine}</b></span>` : ''}<span class="pc-due">${dueFact(p.due_at)}</span></span></div></li>`;
+}
+/* 首页的项目区按项目个数换排法，哪一种都要把这一行排满、排整齐：
+   · 0 个：一句话说明项目从哪里来；能建项目的人给一个「新建项目」。
+   · 1–2 个：大卡片（projectFeature），一张卡片里有任务的环形进度、图纸各环节的张数和「现在卡在哪」。
+   · 3 个：三张普通卡片平分一行。
+   · 4 个以上：一行可以左右滚动的卡片，最需要处理的排在最前。
+   · 5 个以上：再加一排筛选（有逾期、审签滞留、14 天内截止、有我的任务），带数量。
+   · 超过 8 个：卡片只放最要紧的 8 个，其余的收在下面的紧凑列表里，点一下展开。 */
+const HOME_CARDS = 8;
+function projectFlags(p){
+  const st = p.stats || {}, left = p.due_at ? daysLeft(p.due_at) : null;
+  return {late:Boolean(st.tasks_late) || left != null && left < 0, stall:projectStuck(p) >= STALL_DAYS, soon:left != null && left >= 0 && left <= 14,
+    mine:state.tasks.some(t=>t.project_id===p.id && taskMine(t) && t.status!=='done')};
+}
+function projectFeature(p){
+  const st = p.stats || {}, counts = sheetCounts(p), total = SHEET_ORDER.reduce((sum,key)=>sum+counts[key],0);
+  const by = st.by_status || {pending:(st.tasks || 0)-(st.tasks_done || 0),progress:0,done:st.tasks_done || 0};
+  const flight = counts.checking+counts.reviewing+counts.approving;
+  const people = [...new Set((p.assignments || []).map(a=>a.assignee_id))].map(member).filter(Boolean);
+  const faces = people.slice(0,6).map(m=>`<span class="pc-face" title="${esc(m.name)}">${avatar(m)}</span>`).join('')+(people.length > 6 ? `<span class="pc-more">+${people.length-6}</span>` : '');
+  const mine = state.tasks.filter(t=>t.project_id===p.id && taskMine(t) && t.status!=='done').length;
+  const sheetBar = `<span class="dv-bar" aria-hidden="true">${SHEET_ORDER.filter(key=>counts[key]).map(key=>`<i class="f-${key}" style="flex:${counts[key]}"></i>`).join('')}</span>`;
+  const split = [['待开始','plan',by.pending],['进行中','run',by.progress],['已完成','done',by.done]].map(([label,tone,n])=>`<li><i class="sw ${tone}"></i><span>${label}</span><b>${n}</b></li>`).join('');
+  const stages = [['设计','s-draft',counts.draft+counts.returned],['在审','s-flight',flight],['待盖章','s-wait',counts.awaiting_stamp],['已盖章','s-stamped',counts.stamped]].map(([label,tone,n])=>`<li><i class="sw ${tone}"></i><span>${label}</span><b>${n}</b></li>`).join('');
+  return `<li><div class="pc pf" role="button" tabindex="0" data-action="project" data-id="${p.id}">
+    <div class="pf-id"><span class="pc-head">${projectTile(p,'lg')}<span class="pc-titles"><strong class="pc-name">${esc(p.name)}</strong><span class="mono pc-code">${esc(p.code)}</span></span></span>${p.description ? `<p class="pf-desc">${esc(p.description)}</p>` : ''}<span class="pf-meta"><span class="pc-faces">${faces || '<span class="pc-none">尚未派发</span>'}</span>${mine ? `<span class="pc-mine">我的任务 <b>${mine}</b></span>` : ''}<span class="pc-due">${dueFact(p.due_at)}</span></span></div>
+    <div class="pf-zone pf-tasks"><span class="pc-k">任务</span><div class="pf-ring">${st.tasks ? `${ringMeter(st.tasks_done || 0,st.tasks,'已完成')}<ul class="pf-legend">${split}${st.tasks_late ? `<li class="is-late"><i class="sw late"></i><span>其中逾期</span><b>${st.tasks_late}</b></li>` : ''}</ul>` : '<span class="pc-none">尚未派发</span>'}</div></div>
+    <div class="pf-zone pf-sheets"><span class="pc-k">图纸</span>${total ? `<span class="pc-v"><b>${counts.stamped}</b><i>/${total}</i><span class="pf-unit">已盖章</span></span>${sheetBar}<ul class="pf-legend">${stages}</ul>` : '<span class="pc-none">还没有图纸</span>'}${projectNow(p)}</div></div></li>`;
+}
+// 紧凑的一行一个项目：用在首页「其余项目」里。
+function projectLine(p){
+  const st = p.stats || {}, counts = sheetCounts(p), total = SHEET_ORDER.reduce((sum,key)=>sum+counts[key],0), flags = projectFlags(p);
+  const taskBar = `<span class="dv-bar" aria-hidden="true">${st.tasks_done ? `<i class="f-stamped" style="flex:${st.tasks_done}"></i>` : ''}${st.tasks > st.tasks_done ? `<i class="f-rest" style="flex:${st.tasks-st.tasks_done}"></i>` : ''}</span>`;
+  const sheetBar = `<span class="dv-bar" aria-hidden="true">${SHEET_ORDER.filter(key=>counts[key]).map(key=>`<i class="f-${key}" style="flex:${counts[key]}"></i>`).join('')}</span>`;
+  const meter = (label,done,all,bar) => `<span class="pl-meter" title="${label==='图纸' ? '已盖章 / 全部图纸' : '已完成 / 全部任务'}"><span class="pl-num"><span class="pc-k">${label}</span><b>${done}</b>/${all}</span>${bar}</span>`;
+  const flag = st.tasks_late ? `<span class="wait stall">逾期 ${st.tasks_late}</span>` : flags.stall ? `<span class="wait stall">等待 ${projectStuck(p)} 天</span>` : '';
+  return `<li><div class="pl-row" role="button" tabindex="0" data-action="project" data-id="${p.id}">${projectTile(p,'sm')}<span class="pl-name"><strong>${esc(p.name)}</strong><span class="mono">${esc(p.code)}</span></span>${meter('任务',st.tasks_done || 0,st.tasks || 0,taskBar)}${meter('图纸',counts.stamped,total,sheetBar)}<span class="pl-flag">${flag}</span><span class="pl-due">${dueFact(p.due_at)}</span></div></li>`;
 }
 function homeProjects(){
   const items = state.projects.filter(p=>p.status!=='closed').sort((x,y)=>projectUrgency(y)-projectUrgency(x) || String(x.due_at||'9999').localeCompare(String(y.due_at||'9999')) || byRecent(x,y));
-  const arrows = items.length > 3 ? `<span class="pc-nav"><button type="button" class="button icon compact cal-prev" data-action="view-cards-scroll" data-id="-1" aria-label="向左" title="向左">${icon('chevron')}</button><button type="button" class="button icon compact" data-action="view-cards-scroll" data-id="1" aria-label="向右" title="向右">${icon('chevron')}</button></span>` : '';
+  const n = items.length;
+  const closed = state.projects.length-n;
+  const wrap = (cls,head,body) => `<section class="home-projects ${cls}" id="home-projects" aria-label="项目"><header class="home-bar"><h2>项目</h2><span class="home-count">${n}</span>${head}</header>${body}</section>`;
+  const all = `<a class="text-button" href="#projects">全部</a>`;
+  if(!n) return wrap('is-none',closed ? all : '',quiet('folder',closed ? '没有进行中的项目' : '还没有项目',canProject() ? '新建一个项目，就可以开始派发任务和上传图纸。' : '有人给你派发任务，或者把你设为审签人之后，项目会出现在这里。',canProject() ? `<button type="button" class="button primary" data-action="new-project">${icon('plus')}新建项目</button>` : ''));
+  if(n <= 2) return wrap(`is-few n${n}`,all,`<ul class="pf-row">${items.map(projectFeature).join('')}</ul>`);
+  if(n===3) return wrap('is-three',all,`<ul class="pc-row pc-grid">${items.map(projectCard).join('')}</ul>`);
+  const flags = new Map(items.map(p=>[p.id,projectFlags(p)]));
+  const options = [['all','全部'],['late','有逾期'],['stall','审签滞留'],['soon','14 天内截止'],['mine','有我的任务']];
+  const counts = Object.fromEntries(options.map(([id])=>[id,id==='all' ? n : items.filter(p=>flags.get(p.id)[id]).length]));
+  if(!counts[board.pfilter]) board.pfilter = 'all';
+  const usable = options.filter(([id])=>id==='all' || counts[id]);
+  const chips = n >= 5 && usable.length > 1 ? `<div class="chips pc-filter" role="group" aria-label="筛选项目">${usable.map(([id,label])=>`<button type="button" class="${id==='late' ? 'is-late' : ''}" data-action="view-home-pfilter" data-id="${id}" aria-pressed="${board.pfilter===id}"><span>${label}</span><b>${counts[id]}</b></button>`).join('')}</div>` : '';
+  const match = items.filter(p=>board.pfilter==='all' || flags.get(p.id)[board.pfilter]);
+  const cards = board.pfilter==='all' ? match.slice(0,HOME_CARDS) : match, rest = board.pfilter==='all' ? match.slice(HOME_CARDS) : [];
+  const arrows = cards.length > 3 ? `<span class="pc-nav"><button type="button" class="button icon compact cal-prev" data-action="view-cards-scroll" data-id="-1" aria-label="向左" title="向左">${icon('chevron')}</button><button type="button" class="button icon compact" data-action="view-cards-scroll" data-id="1" aria-label="向右" title="向右">${icon('chevron')}</button></span>` : '';
   queueMicrotask(()=>{if(typeof syncCardNav==='function') syncCardNav();});
-  return `<section class="home-projects" id="home-projects" aria-label="项目"><header class="home-bar"><h2>项目</h2><span class="home-count">${items.length}</span><a class="text-button" href="#projects">全部</a>${arrows}</header>${items.length ? `<ul class="pc-row" tabindex="0">${items.map(projectCard).join('')}</ul>` : `<p class="home-empty">暂无</p>`}</section>`;
+  const more = rest.length ? `<div class="pl-more"><button type="button" class="pl-toggle" data-action="view-home-all" aria-expanded="${board.allOpen}">${icon('chevron')}<span>其余 ${rest.length} 个项目</span></button>${board.allOpen ? `<ul class="pl-list">${rest.map(projectLine).join('')}</ul>` : ''}</div>` : '';
+  return wrap('is-many',`${all}${arrows}`,`${chips}<ul class="pc-row${cards.length <= 3 ? ' pc-grid' : ''}" tabindex="0">${cards.map(projectCard).join('')}</ul>${more}`);
+}
+// 什么都还没有的人（刚加进来的成员、刚装好的主机）：不摆一排空栏，说清楚内容从哪里来。
+function homeFresh(){
+  const row = (symbol,title,text) => `<li><span class="hq-ico">${icon(symbol)}</span><strong>${title}</strong><span>${text}</span></li>`;
+  const lead = canProject() ? '先新建一个项目，再把任务派发给各组负责人。' : '有人给你派发任务，或者把你设为图纸的审签人之后，下面三处会开始有内容。';
+  return `<section class="home-fresh" aria-label="开始"><div class="hf-lead"><h2>这里还没有你的工作</h2><p>${lead}</p></div><ul class="hf-list">
+    ${row('folder','项目','你参与的项目出现在首页顶部和左侧栏。')}${row('task','任务','派给你的任务排在「待我处理」，签收后开始。')}${row('file','图纸','等你标准化、审核、批准或盖章的图纸也排在「待我处理」。')}</ul>
+    <div class="hf-acts">${canProject() ? `<button type="button" class="button primary" data-action="new-project">${icon('plus')}新建项目</button>` : ''}${Array.isArray(state.personal_tasks) ? `<button type="button" class="button" data-action="new-personal">${icon('plus')}新建个人任务</button>` : ''}<button type="button" class="button" data-action="view-tour">${icon('arrow')}看一遍引导</button><button type="button" class="button" data-action="view-help">${icon('help')}使用帮助</button></div></section>`;
 }
 /* ---------- 快捷入口：最常用的几个动作和页面，一排圆形图标 ---------- */
 function homeShortcuts(){
   const active = state.projects.some(p=>p.status!=='closed');
   const items = [canRootTask() && active ? ['派发任务','new-task','task'] : null, canDraw() && active ? ['上传图纸包','drawing-batch','upload'] : null, canDraw() && active ? ['新建单张图纸','new-drawing','file'] : null, Array.isArray(state.personal_tasks) ? ['新建个人任务','new-personal','clock'] : null,
-    ['连续翻图','viewer-list','layers'], canSearchGeneral() ? ['标准图库','#general','search'] : null, ['技术协议','#contracts','contract']].filter(Boolean);
+    ['连续翻图','viewer-list','layers'], canSearchGeneral() ? ['标准图库','#general','book'] : null, ['技术协议','#contracts','contract']].filter(Boolean);
   const inner = (label,symbol) => `<span class="sc-ico">${icon(symbol)}</span><span class="sc-label">${label}</span>`;
   return `<section class="home-short" aria-label="快捷入口"><h2>快捷入口</h2><div class="sc-row">${items.map(([label,action,symbol]) => action[0]==='#' ? `<a class="sc" href="${action}">${inner(label,symbol)}</a>` : `<button type="button" class="sc" data-action="${action}">${inner(label,symbol)}</button>`).join('')}</div></section>`;
 }
@@ -144,9 +214,9 @@ function homeTasks(){
   const chips = `<div class="chips" role="group" aria-label="筛选">${[['all','全部'],['late','已逾期'],['week','7 天内截止'],['progress','进行中'],['pending','待开始']].filter(([id])=>id==='all' || sets[id].length).map(([id,label])=>`<button type="button" class="${id==='late' ? 'is-late' : ''}" data-action="board-tfilter" data-id="${id}" aria-pressed="${board.tfilter===id}"><span>${label}</span><b>${sets[id].length}</b></button>`).join('')}</div>`;
   const order = t => (isLate(t) ? 0 : t.due_at ? 1 : 2);
   const list = [...sets[board.tfilter]].sort((x,y)=>order(x)-order(y) || byDue(x,y));
-  const shown = list.slice(0,8);
-  const row = t => `<li><button type="button" class="ht-row" data-action="task" data-id="${t.id}"><i class="ht-dot ${taskTone(t)}" aria-hidden="true"></i><span class="ht-title">${esc(t.title)}</span><span class="ht-proj">${chip(projectName(t.project_id))}</span><span class="ht-who">${who(t.assignee_id)}</span><span class="ht-due">${dueLabel(t)}</span></button></li>`;
-  return `<section class="home-panel home-tasks" aria-label="任务概览"><header class="home-head"><h2>任务概览</h2><a class="text-button" href="#tasks">全部任务</a></header><div class="home-tools">${chips}</div><div class="home-body">${shown.length ? `<ul class="mw-list">${shown.map(row).join('')}</ul>${list.length > shown.length ? `<a class="mw-more" href="#tasks">全部 ${list.length} 条</a>` : ''}` : `<p class="home-empty">暂无</p>`}</div></section>`;
+  const shown = list.slice(0,7);
+  const row = taskRowHtml;
+  return `<section class="home-panel home-tasks" aria-label="任务概览"><header class="home-head"><h2>${canRootTask() ? '任务概览' : '我的任务'}</h2><a class="text-button" href="#tasks">全部任务</a></header><div class="home-tools">${chips}</div><div class="home-body">${shown.length ? `<ul class="mw-list">${shown.map(row).join('')}</ul>${list.length > shown.length ? `<a class="mw-more" href="#tasks">全部 ${list.length} 条</a>` : ''}` : quiet('task',canRootTask() ? '没有未完成的任务' : '没有派给你的任务',tasks.length ? '看得到的任务都已完成。' : canRootTask() ? '' : '任务派发给你之后会出现在这里。',canRootTask() && state.projects.some(p=>p.status!=='closed') ? `<button type="button" class="button" data-action="new-task">${icon('plus')}派发任务</button>` : '')}</div></section>`;
 }
 /* ---------- 截止日历：横向铺满一整行的两周（本周和下周），每天一格，格子里是当天到期的任务、项目和个人任务 ---------- */
 function homeWeeksContents(){
@@ -312,5 +382,7 @@ function overview(){
   const now = new Date(), hour = now.getHours();
   const hello = hour < 5 ? '晚上好' : hour < 11 ? '上午好' : hour < 13 ? '中午好' : hour < 18 ? '下午好' : '晚上好';
   // 版式照手绘稿：项目卡片一行；快捷入口一行；任务概览（宽）和待办（窄）并排；日历铺满一行。
-  return `<div id="ops-board" class="home"><header class="home-hello"><h1>${hello}，${esc(state.user.name)}</h1><p><span>${todayDate()}</span><span class="home-wk">周${'日一二三四五六'[now.getDay()]}</span></p></header>${homeProjects()}${homeShortcuts()}<div class="home-grid"><div class="home-main">${homeTasks()}</div><aside class="home-side">${boardInbox()}</aside></div>${homeCalendar()}</div>`;
+  const nothing = !state.projects.length && !state.tasks.length && !actionItems().all.length;
+  const body = nothing ? `${homeFresh()}${homeShortcuts()}${homeCalendar()}` : `${homeProjects()}${homeShortcuts()}<div class="home-grid"><div class="home-main">${homeTasks()}</div><aside class="home-side">${boardInbox()}</aside></div>${homeCalendar()}`;
+  return `<div id="ops-board" class="home${nothing ? ' is-fresh' : ''}"><header class="home-hello"><h1>${hello}，${esc(state.user.name)}</h1><p><span>${todayDate()}</span><span class="home-wk">周${'日一二三四五六'[now.getDay()]}</span></p></header>${body}</div>`;
 }

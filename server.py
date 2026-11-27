@@ -66,6 +66,7 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'),
           '/overview.js': ('overview.js', 'text/javascript; charset=utf-8'),
           '/views.js': ('views.js', 'text/javascript; charset=utf-8'),
           '/project.js': ('project.js', 'text/javascript; charset=utf-8'),
+          '/dash.js': ('dash.js', 'text/javascript; charset=utf-8'),
           '/overview.css': ('overview.css', 'text/css; charset=utf-8'),
           # 界面细化：对比度、字号、表格、概览布局等，在原有样式之上生效。
           '/refine.css': ('refine.css', 'text/css; charset=utf-8'),

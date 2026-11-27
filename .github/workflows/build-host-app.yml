@@ -75,12 +75,14 @@ jobs:
           $cosign = $LASTEXITCODE
           & $python -E -s -B -X utf8 test_tasklink.py 2>&1 | ForEach-Object { "$_" }
           $tasklink = $LASTEXITCODE
+          & $python -E -s -B -X utf8 test_taskflow.py 2>&1 | ForEach-Object { "$_" }
+          $taskflow = $LASTEXITCODE
           if (-not $hadData -and (Test-Path -LiteralPath data)) { Remove-Item -LiteralPath data -Recurse -Force }
           Get-ChildItem -Recurse -Directory -Filter '__pycache__' | Remove-Item -Recurse -Force
           $after = (Get-ChildItem -Recurse -File | Measure-Object).Count
           Pop-Location
-          "## Server tests on Windows`n- Workflow regression suite: exit code $suite`n- Co-signing checks: exit code $cosign`n- Task-link checks: exit code $tasklink" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          if ($suite -ne 0 -or $cosign -ne 0 -or $tasklink -ne 0) { throw 'The server tests failed. Nothing is published.' }
+          "## Server tests on Windows`n- Workflow regression suite: exit code $suite`n- Co-signing checks: exit code $cosign`n- Task-link checks: exit code $tasklink`n- Task status, project overview and activity feed checks: exit code $taskflow" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          if ($suite -ne 0 -or $cosign -ne 0 -or $tasklink -ne 0 -or $taskflow -ne 0) { throw 'The server tests failed. Nothing is published.' }
           if ($after -ne $before) { throw "The tests left $($after - $before) file(s) in the source folder." }
           $global:LASTEXITCODE = 0
 
@@ -110,6 +112,8 @@ jobs:
           $views = (Invoke-WebRequest "$base/views.js" -UseBasicParsing).StatusCode
           $style = (Invoke-WebRequest "$base/refine.css" -UseBasicParsing).StatusCode
           $project = (Invoke-WebRequest "$base/project.js" -UseBasicParsing).StatusCode
+          $dash = (Invoke-WebRequest "$base/dash.js" -UseBasicParsing).StatusCode
+          if ($dash -ne 200 -or $page -notmatch 'dash\.js') { throw 'The project overview and notification script (dash.js) is not served or not loaded by the page.' }
           if ($views -ne 200 -or $style -ne 200 -or $project -ne 200) { throw 'The view script, the project page script or the style sheet of the redesigned interface is not served.' }
           if ($app -notmatch 'lk-top' -or $page -notmatch 'views\.js' -or $page -notmatch 'project\.js') { throw 'The pages are not the redesigned interface.' }
           "Host answers on $base; demo mode: $($session.demo); password-free trial: $($session.passwordless)"

@@ -45,22 +45,28 @@ const icons = {
   table:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/>',
   sidebar:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/>',
   collapse:'<path d="m11 17-5-5 5-5m7 10-5-5 5-5"/>',
+  expand:'<path d="M15 4h5v5M20 4l-6 6M9 20H4v-5M4 20l6-6"/>',
+  help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1 1-1.1 1.8M12 17h.01"/>',
+  link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   user:'<circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
   status:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.6"/>',
   text:'<path d="M5 6h14M12 6v13"/>',
-  hash:'<path d="M9 4 7 20M17 4l-2 16M4 9h16M3 15h16"/>'
+  hash:'<path d="M9 4 7 20M17 4l-2 16M4 9h16M3 15h16"/>',
+  bell:'<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9Z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/>',
+  chart:'<path d="M4 4v16h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
+  book:'<path d="M5 4.5A1.5 1.5 0 0 1 6.500 3H19v15H6.500A1.500 1.500 0 0 0 5 19.500Z"/><path d="M5 19.500A1.500 1.500 0 0 0 6.500 21H19"/><path d="M9 7.500h6M9 11h4"/>'
 };
 const nav = {
   overview:['首页','home'], tasks:['任务','task'], drawings:['图纸库','file'], projects:['项目','folder'], members:['成员','users'],
-  general:['标准图库','search'],
+  general:['标准图库','book'],
   attendance:['考勤','clock'], contracts:['技术协议','contract'], bom:['BOM','package']
 };
 // 通用图共享页面的编号，改这里就能换一台/一份共享库
 const GENERAL_DRAWINGS = 'TYwqWDIMbXwDktodU1CG6Hk1';
-const projectStatus = {active:['进行中','amber'],closed:['已关闭','gray']};
-const taskStatus = {pending:['待开始','blue'],progress:['进行中','amber'],done:['已完成','green']};
-const drawingStatus = {draft:['草稿','gray'],checking:['待标准化','blue'],reviewing:['待审核','blue'],approving:['待批准','blue'],returned:['已退回','red'],awaiting_stamp:['待盖章','amber'],stamped:['已盖章','green']};
-const roles = {developer:['开发者','purple'],owner:['超级管理员','purple'],admin:['一级管理员','blue'],lead:['二级管理员','green'],member:['成员','gray']};
+const projectStatus = {active:['进行中','blue'],closed:['已关闭','gray']};
+const taskStatus = {pending:['待开始','gray'],progress:['进行中','blue'],done:['已完成','green']};
+const drawingStatus = {draft:['草稿','gray'],checking:['待标准化','blue'],reviewing:['待审核','blue'],approving:['待批准','blue'],returned:['已退回','red'],awaiting_stamp:['待盖章','blue'],stamped:['已盖章','green']};
+const roles = {developer:['开发者','gray'],owner:['超级管理员','gray'],admin:['一级管理员','gray'],lead:['二级管理员','gray'],member:['成员','gray']};
 const disciplines = ['机械设计','电气设计','暖通设计'];
 const memberCategories = [...disciplines,'管理员','待确认'];
 let directoryView = '专业分类';
@@ -141,8 +147,11 @@ function time(value,withTime=false){
   return `<time datetime="${esc(value)}">${withTime && value.length > 10 ? `${day} ${pad(d.getHours())}:${pad(d.getMinutes())}` : day}</time>`;
 }
 function size(value){return value >= 1073741824 ? `${(value/1073741824).toFixed(2)} GB` : value >= 1048576 ? `${(value/1048576).toFixed(1)} MB` : value >= 1024 ? `${(value/1024).toFixed(1)} KB` : `${value} B`;}
-function avatar(m){const hue = [...String(m.name)].reduce((sum,ch)=>sum+ch.codePointAt(0),0)%6;return `<span aria-hidden="true" class="avatar ${esc(m.role)}" data-c="${hue}">${esc([...m.name].slice(-2).join('').toUpperCase())}</span>`;}
-function tag(map, key){const [text,tone] = map[key] || ['未知','gray'];return `<span class="tag ${tone}">${text}</span>`;}
+// 头像的底色按专业分组定：电气、文控、技术、机械、暖通各一种，其余是灰。同一个专业的人一眼看得出来。
+const teamHue = [['电气',0],['文控',1],['技术',2],['机械',3],['暖通',4]];
+function avatar(m){const hue = teamHue.find(([word])=>String(m.team || '').includes(word))?.[1] ?? 5;return `<span aria-hidden="true" class="avatar ${esc(m.role)}" data-c="${hue}">${esc([...m.name].slice(-2).join('').toUpperCase())}</span>`;}
+// 状态标签前面有一个小图形：空心圆＝没开始，扇形＝进行到哪一步，对勾＝完成，叹号＝有问题。角色不是状态，不带图形。
+function tag(map, key){const [text,tone] = map[key] || ['未知','gray'];return `<span class="tag ${map === roles ? 'plain' : 'st'} ${tone}" data-k="${esc(key)}">${text}</span>`;}
 function btn(text, effect, options={}){
   return `<button type="button" class="button ${options.primary ? 'primary' : ''} ${options.compact ? 'compact' : ''}" data-action="${esc(effect)}"${options.id == null ? '' : ` data-id="${esc(options.id)}"`}${options.project == null ? '' : ` data-project="${esc(options.project)}"`}${options.disabled ? ' disabled' : ''}>${options.icon ? icon(options.icon) : ''}${esc(text)}</button>`;
 }
@@ -151,7 +160,9 @@ function panelHead(title, sub='', extra=''){
   return `<header class="panel-heading"><div><h2>${esc(title)}</h2>${sub ? `<p>${esc(sub)}</p>` : ''}</div>${extra}</header>`;
 }
 function pageHead(title, sub='', extra=''){
-  return `<header class="page-head"><div><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>${extra ? `<div class="page-actions">${extra}</div>` : ''}</header>`;
+  // 标题前的图标块：和导航里这一页的图标相同。
+  const key = Object.keys(nav).find(name => nav[name][0] === title);
+  return `<header class="page-head"><div><h1><span>${esc(title)}</span></h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>${extra ? `<div class="page-actions">${extra}</div>` : ''}</header>`;
 }
 function empty(title, text='', extra=''){
   return `<div class="empty">${icon('inbox')}<strong>${esc(title)}</strong>${text ? `<span>${esc(text)}</span>` : ''}${extra}</div>`;
@@ -269,6 +280,7 @@ function noticesBox(){
   return box;
 }
 function notifyNew(entries){
+  if(typeof flagNew==='function') return flagNew(entries);
   const box = noticesBox();
   for(const {kind,item} of entries.slice(0,3)){
     const card = document.createElement('div');
@@ -395,21 +407,26 @@ function render(){
   let content;
   try { content = page === 'overview' ? (typeof overview==='function' && state.overview_prefs ? overview() : empty('首页等待后台升级','请在主机重启工作台后台，再刷新此页。','<a href="#projects">进入项目页</a>')) : page === 'projects' && typeof projectCtx==='function' && projectCtx() ? projectPage() : page === 'general' ? generalPage() : page === 'contracts' ? agreementsPage() : ['tasks','drawings'].includes(page) && typeof workPage==='function' ? workPage(page) : ['projects','members','tasks','drawings'].includes(page) ? listPage(page) : extension(page); }
   catch(error){ content=empty('此页面暂时不可用',error.message,'<a href="#overview">返回首页</a>'); }
-  const workNav = ['overview','projects','tasks','drawings'];
+  const workNav = ['overview','tasks','drawings'];
   const moreNav = [...(canViewDirectory() ? ['members'] : []),...(canSearchGeneral() ? ['general'] : []),'contracts'];
   // 侧栏「新建」：四个发起动作在任何页面都够得着，页面标题区只留本页的主操作。
   const hasActive = state.projects.some(p => p.status !== 'closed');
   const create = [canRootTask() && hasActive ? ['派发任务','new-task','task'] : null, canDraw() && hasActive ? ['上传图纸包','drawing-batch','folder'] : null, canDraw() && hasActive ? ['新建单张图纸','new-drawing','file'] : null, ['新建个人任务','new-personal','clock']].filter(Boolean);
-  root.innerHTML = `<div class="shell lk${rail ? ' is-rail' : ''}"><header class="lk-top">
-    <div class="lk-lead"><a class="lk-brand" href="#overview" title="首页"><span class="lk-mark" aria-hidden="true">${icon('layers')}</span><span class="lk-brand-text"><strong>国际技术部</strong><small><span>工程协同台</span>${session.demo ? ' · <span>演示环境</span>' : ''}</small></span></a></div>
-    <div class="lk-tools">${window.I18N ? `<button type="button" class="button compact" data-lang-switch></button>` : ''}<button type="button" class="button icon" data-action="refresh" aria-label="同步最新数据" title="同步最新数据">${icon('refresh')}</button><button type="button" class="button icon" data-action="settings" aria-label="设置" title="设置" aria-haspopup="dialog">${icon('settings')}</button><button type="button" class="identity" data-action="account" title="当前账号" aria-haspopup="dialog">${avatar(user)}<span><strong>${esc(user.name)}</strong><small>${roles[user.role][0]}</small></span>${icon('down')}</button></div>
-  </header><aside class="lk-side"><div class="lk-find"><label class="search lk-find-box">${icon('search')}<input type="search" data-quick-find autocomplete="off" aria-label="搜索项目、任务、图纸" placeholder="搜索"></label><button type="button" class="lk-find-icon" data-action="view-side-find" aria-label="搜索" title="搜索">${icon('search')}</button><button type="button" class="lk-toggle" data-action="view-side-toggle" aria-label="收起或展开导航" title="收起或展开导航" aria-pressed="${!rail}">${icon('collapse')}</button></div><nav class="lk-nav" aria-label="主导航">${workNav.map(link).join('')}</nav><nav class="lk-nav lk-more" aria-label="更多">${moreNav.map(link).join('')}</nav><section class="lk-new" aria-label="新建"><h2>新建</h2>${create.map(([text,action,symbol]) => `<button type="button" class="lk-link" data-action="${action}" title="${text}">${icon(symbol)}<span>${text}</span></button>`).join('')}</section></aside><main class="main" id="main" tabindex="-1">${content}</main></div>`;
+  // 外壳照 Jira 的排法：顶栏左边是收起按钮和名称，中间是搜索和「新建」，右边是工具和账号；侧栏是页面、项目列表、资料三段。
+  const createMenu = create.length ? `<details class="menu lk-create"><summary class="button primary" title="新建">${icon('plus')}<span>新建</span></summary><div class="menu-list" role="menu">${create.map(([text,action,symbol]) => `<button type="button" class="menu-item" role="menuitem" data-action="${action}">${icon(symbol)}<span>${text}</span></button>`).join('')}</div></details>` : '';
+  root.innerHTML = `<div class="shell lk jr${rail ? ' is-rail' : ''}"><header class="lk-top">
+    <div class="lk-lead"><button type="button" class="lk-toggle" data-action="view-side-toggle" aria-label="收起或展开导航" title="收起或展开导航" aria-pressed="${!rail}">${icon('sidebar')}</button><a class="lk-brand" href="#overview" title="首页"><span class="lk-mark" aria-hidden="true">${icon('layers')}</span><span class="lk-brand-text"><strong>国际技术部</strong><small><span>工程协同台</span>${session.demo ? ' · <span>演示环境</span>' : ''}</small></span></a></div>
+    <div class="lk-mid"><label class="search lk-find-box">${icon('search')}<input type="search" data-quick-find autocomplete="off" aria-label="搜索项目、任务、图纸" placeholder="搜索"><kbd aria-hidden="true">/</kbd></label>${createMenu}</div>
+    <div class="lk-tools">${window.I18N ? `<button type="button" class="button compact" data-lang-switch></button>` : ''}${typeof notifBell==='function' ? notifBell() : ''}<button type="button" class="button icon lk-help" data-action="view-help" aria-label="使用帮助" title="使用帮助" aria-haspopup="dialog">${icon('help')}</button><button type="button" class="button icon" data-action="refresh" aria-label="同步最新数据" title="同步最新数据">${icon('refresh')}</button><button type="button" class="button icon" data-action="settings" aria-label="设置" title="设置" aria-haspopup="dialog">${icon('settings')}</button><button type="button" class="identity" data-action="account" title="当前账号" aria-haspopup="dialog">${avatar(user)}<span><strong>${esc(user.name)}</strong><small>${roles[user.role][0]}</small></span>${icon('down')}</button></div>
+  </header><aside class="lk-side"><nav class="lk-nav" aria-label="主导航">${workNav.map(link).join('')}</nav>${typeof sideProjects==='function' ? sideProjects() : `<nav class="lk-nav">${link('projects')}</nav>`}<nav class="lk-nav lk-more" aria-label="更多">${moreNav.map(link).join('')}</nav></aside><main class="main" id="main" tabindex="-1">${content}</main></div>`;
   const side = root.querySelector('.lk-side');
   if(side) side.scrollTop = previousSide;
   const openProject = page === 'projects' && typeof projectCtx==='function' && projectCtx() ? fromId(state.projects,projectCtx()) : null;
   document.title = `${openProject ? openProject.name : nav[page][0]} · 工程协同台`;
   if(page === 'projects' && typeof openProjectRoute==='function') openProjectRoute();
   if(page === 'overview' && typeof tickOverviewClock==='function') tickOverviewClock();
+  if(page === 'overview' && typeof maybeTour==='function') maybeTour();
+  if(typeof notifSync==='function') notifSync();
 }
 function searchBar(page, label, statuses, projects=false){
   const f = filters[page];
@@ -683,6 +700,7 @@ function extension(page){
 /* 通用图检索：把共享版页面整页嵌进来。
    那个服务自己带 X-Frame-Options: DENY，直连会被浏览器拒绝，所以走 /tools 的只读转发。 */
 function generalPage(){
+  if(typeof generalView==='function') return generalView();
   const src = `/tools/drawings/${GENERAL_DRAWINGS}/`;
   return `${pageHead('标准图库','标准图库的共享检索页，按图号、名称、规格查通用图；图纸预览也在这里打开。',
     btn('重新加载','general-reload',{icon:'refresh'}))}
@@ -1022,7 +1040,7 @@ function projectTable(items,overviewPage=false){
 function personCell(id){return typeof who==='function' ? who(id) : esc(memberName(id));}
 function taskTable(items,compact=false){
   const hdr = compact ? ['任务','负责人','截止日期','状态'] : ['任务','项目','负责人','派发人','截止日期','状态'];
-  return table(hdr,items.map(t => `<tr class="row-link" data-action="task" data-id="${t.id}"><td class="wrap">${actionText(t.title,'task',t.id)}${t.parent_id != null && !compact && typeof chip==='function' ? ` ${chip('子任务')}` : ''}</td>${compact ? '' : `<td class="wrap">${typeof chip==='function' ? chip(projectName(t.project_id)) : esc(projectName(t.project_id))}</td>`}<td>${personCell(t.assignee_id)}</td>${compact ? '' : `<td>${personCell(t.created_by)}</td>`}<td class="nowrap">${isLate(t) && typeof dueLabel==='function' ? dueLabel(t) : time(t.due_at)}</td><td>${tag(taskStatus,t.status)}</td></tr>`),'任务列表');
+  return table(hdr,items.map(t => `<tr class="row-link" data-action="task" data-id="${t.id}"><td class="wrap">${typeof taskKeyHtml==='function' ? taskKeyHtml(t) : ''}${actionText(t.title,'task',t.id)}${t.parent_id != null && !compact && typeof chip==='function' ? ` ${chip('子任务')}` : ''}</td>${compact ? '' : `<td class="wrap">${typeof projectChip==='function' ? projectChip(t.project_id) : esc(projectName(t.project_id))}</td>`}<td>${personCell(t.assignee_id)}</td>${compact ? '' : `<td>${personCell(t.created_by)}</td>`}<td class="nowrap">${isLate(t) && typeof dueLabel==='function' ? dueLabel(t) : time(t.due_at)}</td><td>${tag(taskStatus,t.status)}</td></tr>`),'任务列表');
 }
 function versionCell(d){
   const bits = [];
@@ -1035,11 +1053,11 @@ function versionCell(d){
 function holderCell(e){return typeof holderHtml==='function' && e.status!=='stamped' ? holderHtml(e) : waitingNames(e);}
 function packageTable(items){
   return table(['图纸包','项目','图纸数','当前处理人','状态','更新时间'],
-    items.map(s => `<tr class="row-link package-row" data-action="package" data-id="${s.id}"><td class="wrap"><div class="row"><span class="type pack" aria-hidden="true">${icon('folder')}</span><div>${actionText(s.name,'package',s.id)}</div></div></td><td class="wrap">${typeof chip==='function' ? chip(projectName(s.project_id)) : esc(projectName(s.project_id))}</td><td class="nowrap">${s.count} 张${s.stamped_count ? `<span class="subline">已盖 ${s.stamped_count}</span>` : ''}</td><td>${holderCell(s)}</td><td>${tag(drawingStatus,s.status)}</td><td class="nowrap">${time(s.updated_at)}</td></tr>`),'图纸包列表');
+    items.map(s => `<tr class="row-link package-row" data-action="package" data-id="${s.id}"><td class="wrap"><div class="row"><span class="type pack" aria-hidden="true">${icon('folder')}</span><div>${actionText(s.name,'package',s.id)}</div></div></td><td class="wrap">${typeof projectChip==='function' ? projectChip(s.project_id) : esc(projectName(s.project_id))}</td><td class="nowrap">${s.count} 张${s.stamped_count ? `<span class="subline">已盖 ${s.stamped_count}</span>` : ''}</td><td>${holderCell(s)}</td><td>${tag(drawingStatus,s.status)}</td><td class="nowrap">${time(s.updated_at)}</td></tr>`),'图纸包列表');
 }
 function drawingTable(items,compact=false){
   const hdr = compact ? ['图纸','版本','当前处理人','状态'] : ['图纸','项目','版本','当前处理人','状态','更新时间'];
-  return table(hdr,items.map(d => `<tr class="row-link" data-action="drawing" data-id="${d.id}"><td class="wrap">${actionText(d.title,'drawing',d.id)}<span class="subline mono">${esc(d.code)}</span></td>${compact ? '' : `<td class="wrap">${typeof chip==='function' ? chip(projectName(d.project_id)) : esc(projectName(d.project_id))}</td>`}<td>${versionCell(d)}</td><td>${holderCell(d)}</td><td>${tag(drawingStatus,d.status)}</td>${compact ? '' : `<td class="nowrap">${time(d.updated_at)}</td>`}</tr>`),'图纸列表');
+  return table(hdr,items.map(d => `<tr class="row-link" data-action="drawing" data-id="${d.id}"><td class="wrap">${actionText(d.title,'drawing',d.id)}<span class="subline mono">${esc(d.code)}</span></td>${compact ? '' : `<td class="wrap">${typeof projectChip==='function' ? projectChip(d.project_id) : esc(projectName(d.project_id))}</td>`}<td>${versionCell(d)}</td><td>${holderCell(d)}</td><td>${tag(drawingStatus,d.status)}</td>${compact ? '' : `<td class="nowrap">${time(d.updated_at)}</td>`}</tr>`),'图纸列表');
 }
 function memberTable(items){
   return table(['姓名 / 账号','角色','分组','直属上级',...(isAdmin() ? [['操作','action-col']] : [])],items.map(m => { const editable = canEditMember(m); return `<tr><td><div class="row">${avatar(m)}<div>${isAdmin() ? actionText(m.name,'member',m.id) : `<strong class="wrap">${esc(m.name)}</strong>`}<span class="subline">${m.pending ? '账号待开通' : esc(m.username)}</span></div></div></td><td>${tag(roles,m.role)}</td><td class="wrap">${esc(m.team || '—')}</td><td class="wrap">${m.manager_id == null ? '—' : esc(memberName(m.manager_id))}</td>${isAdmin() ? `<td class="action-col">${editable ? actionText('编辑','edit-member',m.id) : '<span class="secondary">—</span>'}</td>` : ''}</tr>`; }),'成员列表');
@@ -1333,7 +1351,7 @@ function showOutcome(kind,info){
     case 'package-submit': return packageSubmitResult(focusId,Number(result.count) || 0);
     case 'package-approve': return packageDecisionResult(focusId,'approve',stage);
     case 'package-return': return packageDecisionResult(focusId,'return',stage);
-    case 'task': return taskDispatchResult(result.ids || [],result.request_ids || []);
+    case 'task': return typeof taskAssigned==='function' ? taskAssigned(result.ids || [],result.request_ids || [],created ? null : focusId) : taskDispatchResult(result.ids || [],result.request_ids || []);
     case 'personal': closeDialog();return showToast(created?'个人任务已添加':'个人任务已更新');
     case 'dispatch-decision': return showDispatch(focusId);
     case 'dispatch-ack':
@@ -1360,11 +1378,11 @@ function progressPicker(p){
   return `<div class="progress-panel"><div class="progress-panel-head"><strong>项目进度</strong><span class="muted">${editable ? '按 20% 一档更新，项目成员都可直接点击' : '项目已归档，进度不可调整'}</span></div><div class="progress-steps" role="group" aria-label="设置项目进度">${progressSteps.map(v => `<button type="button" class="progress-step${v === value ? ' active' : ''}" data-action="project-progress" data-id="${p.id}" data-value="${v}" aria-pressed="${v === value}"${editable ? '' : ' disabled'}>${v}%</button>`).join('')}</div></div>`;
 }
 // 项目不再用弹窗展示：打开项目就是进入项目页（任务、图纸、分工三个页签，见 project.js）。
+// 点项目先出一个弹窗看概况（project.js 的 projectPeek）；弹窗右上角的展开按钮才进入项目页。
 function showProject(p){
+  if(typeof projectPeek==='function') return projectPeek(p);
   closeDialog();
-  const target = `#projects/project/${p.id}`;
-  if(location.hash === target){render();return;}
-  location.hash = target;
+  location.hash = `#projects/project/${p.id}`;
 }
 function projectForm(p){
   dialogForm(p ? '编辑项目' : '新建项目',`<div class="form-grid">${field('code','项目编号',p?.code,{required:true,attrs:'maxlength="40"'})}${field('name','项目名称',p?.name,{required:true,attrs:'maxlength="120"'})}${selectField('status','状态',mapOptions(projectStatus,p?.status || 'active'),true)}${field('due_at','项目截止日期',p?.due_at,{type:'date'})}</div>${area('description','项目说明',p?.description)}`,{form:'project',id:p?.id,returnTo:p ? 'project' : '',commit:p ? '保存修改' : '新建项目'});
@@ -1393,7 +1411,7 @@ function showTask(t){
   // 顶部是进度条和下一步的那一个动作（见 project.js 的 taskHeader）；状态不再用下拉框去选。
   const head = typeof taskHeader==='function' ? taskHeader(t,descendants) : `<div class="detail-actions">${t.can_update ? btn('更新状态','task-status',{id:t.id,icon:'edit',primary:true}) : ''}</div>`;
   const finished = descendants.filter(item => item.status === 'done').length;
-  openDialog(t.title,detailLayout(`${head}${description(t.description)}${typeof taskDocsSection==='function' ? taskDocsSection(t) : ''}${descendants.length ? detail(`子任务（${finished}/${descendants.length}）`,taskTable(descendants,true)) : ''}${detail('派发链',taskChain(t))}`,`${sideStatus(tag(taskStatus,t.status))}${fieldRows([['所属项目',recordLink('project',t.project_id)],['负责人',recordLink('member',t.assignee_id)],['派发人',recordLink('member',t.created_by)],['截止日期',`<span class="${isLate(t) ? 'late' : ''}">${time(t.due_at)}${isLate(t) ? ' · 已逾期' : ''}</span>`],['派发时间',time(t.created_at,true)],['签收',t.received_at ? time(t.received_at,true) : '尚未签收'],['更新时间',time(t.updated_at,true)]])}`),{wide:true});
+  openDialog(t.title,detailLayout(`${head}${description(t.description)}${typeof subtaskSection==='function' ? subtaskSection(t,descendants) : descendants.length ? detail(`子任务（${finished}/${descendants.length}）`,taskTable(descendants,true)) : ''}${typeof taskDocsSection==='function' ? taskDocsSection(t) : ''}${detail('派发链',taskChain(t))}`,`${sideStatus(tag(taskStatus,t.status))}${fieldRows([['所属项目',recordLink('project',t.project_id)],['负责人',recordLink('member',t.assignee_id)],['派发人',recordLink('member',t.created_by)],['截止日期',`<span class="${isLate(t) ? 'late' : ''}">${time(t.due_at)}${isLate(t) ? ' · 已逾期' : ''}</span>`],['派发时间',time(t.created_at,true)],['签收',t.received_at ? time(t.received_at,true) : '尚未签收'],['更新时间',time(t.updated_at,true)]])}`),{wide:true});
   if(typeof taskNav==='function') taskNav(t);
 }
 const dispatchStatus={pending:['待审批','blue'],approved:['已派发','green'],rejected:['已退回','red'],cancelled:['已撤回','gray']};
@@ -1442,7 +1460,6 @@ function dispatchPicker(people){
   return `<fieldset class="field dispatch-roster"><legend>负责人</legend><label class="search roster-search">${icon('search')}<input type="search" data-roster-search aria-label="搜索成员" placeholder="搜索姓名、分组或角色"></label><div class="assignees dispatch-picker">${reportingTree(people,row,state.user.id)}</div></fieldset>`;
 }
 function taskForm(parent,selectedProject,preset={}){
-  const firstStatus = preset.status === 'pending' ? 'pending' : 'progress';
   if(!state.dispatch_routes || !Array.isArray(state.dispatch_requests)){
     openDialog('派发任务',empty('后台需要重启','请重启工作台后台，然后刷新页面使用分人派发。'),{footer:btn('关闭','close')});
     return;
@@ -1451,47 +1468,57 @@ function taskForm(parent,selectedProject,preset={}){
   const people = state.members.filter(m=>m.active!==0);
   if(!parent && !projects.length){openDialog('派发任务',empty('暂无可用项目',canProject() ? '请先新建项目。' : '',canProject() ? btn('新建项目','new-project',{icon:'plus',primary:true}) : ''));return;}
   if(!people.length){openDialog('派发子任务',empty('暂无可选负责人','当前账号没有可派发任务的成员。'));return;}
-  const selection = `<div class="form-grid">${parent ? `<div class="notice">${esc(projectName(parent.project_id))} · 父任务：${esc(parent.title)}</div>` : selectField('project_id','所属项目',option('','请选择项目',selectedProject)+projects.map(p => option(p.id,`${p.code} · ${p.name}`,selectedProject)).join(''),true)}${selectField('status','初始状态',option('progress','进行中',firstStatus)+option('pending','待开始',firstStatus),true)}</div>`;
-  const inputs=(suffix='')=>field('title'+suffix,'任务名称','',{required:true,attrs:'maxlength="160"'})+field('due_at'+suffix,'截止日期',preset.due || '',{type:'date',required:true,attrs:parent?`max="${esc(parent.due_at)}"`:''})+area('description'+suffix,'任务说明');
-  const modes='<fieldset class="dispatch-modes"><legend>派发方式</legend><label><input type="radio" name="dispatch_mode" value="individual" checked> 分别派发</label><label><input type="radio" name="dispatch_mode" value="shared"> 相同任务</label></fieldset>';
+  // 版式（参照 Lark 新建任务）：左边自上而下填「要做什么、哪个项目、什么时候交、补充说明」，右边选「谁来做」。
+  // 默认一份内容派给所选的每个人；需要每人不同的名称和日期时，再勾「单独填写」。
+  const firstStatus = preset.status === 'pending' ? 'pending' : 'progress';
   const ccRole=state.user.role==='lead'?'admin':'owner';
   const ccField=selectField('cc_id','抄送'+roles[ccRole][0],option('','请选择')+peopleOptions(people.filter(m=>m.role===ccRole)));
-  const taskDetails = `<section class="dispatch-detail">${modes}<div data-cc hidden>${ccField}</div><p class="dispatch-count" aria-live="polite"></p><fieldset class="dispatch-fields" data-shared hidden disabled><legend>共同任务</legend>${inputs()}</fieldset><div data-personal></div></section>`;
-  dialogForm(parent?'派发子任务':'派发任务',selection+`<div class="dispatch-layout">${dispatchPicker(people)}${taskDetails}</div>`,{form:'task',id:parent?.id,projectId:parent?.project_id,returnTo:parent?'task':'',commit:'派发任务'});
+  const limit = parent?.due_at ? String(parent.due_at).slice(0,10) : '';
+  const star = ' <span class="muted" aria-hidden="true">*</span>';
+  const head = parent ? `<p class="tf-parent">${icon('task')}<span>父任务</span><b>${esc(parent.title)}</b>${limit ? `<span class="due">截止 ${esc(limit)}</span>` : ''}</p>` : '';
+  const main = `${head}<div class="field tf-title"><label for="field-title">任务名称${star}</label><input id="field-title" name="title" type="text" maxlength="160" required autocomplete="off"></div>
+    <div class="form-grid">${parent ? '' : selectField('project_id','所属项目',option('','请选择项目',selectedProject)+projects.map(p => option(p.id,`${p.code} · ${p.name}`,selectedProject)).join(''),true)}<div class="field tf-due"><label for="field-due_at">截止日期${star}</label><input id="field-due_at" name="due_at" type="date" value="${esc(preset.due || '')}" required${limit ? ` max="${esc(limit)}"` : ''}>${typeof dueQuick==='function' ? dueQuick(limit) : ''}</div><fieldset class="field pick2"><legend>派发后</legend><div class="pick2-row"><label><input type="radio" name="status" value="progress"${firstStatus==='progress' ? ' checked' : ''}><span>立即开始</span></label><label><input type="radio" name="status" value="pending"${firstStatus==='pending' ? ' checked' : ''}><span>稍后开始</span></label></div></fieldset></div>
+    ${area('description','任务说明')}
+    <div data-cc hidden>${ccField}</div>
+    <label class="tf-split"><input type="checkbox" data-split><span>为每位负责人单独填写名称和截止日期</span></label><input type="hidden" name="dispatch_mode" value="shared">
+    <div class="tf-rows" data-personal hidden></div>`;
+  const side = `<div class="tf-picked"><p class="tf-picked-head"><span>负责人${star}</span><b data-count>0</b></p><div class="tf-chips" data-picked></div></div>${dispatchPicker(people)}`;
+  dialogForm(parent?'派发子任务':'派发任务',`<div class="tf"><div class="tf-main">${main}</div><aside class="tf-side">${side}</aside></div>`,{form:'task',id:parent?.id,projectId:parent?.project_id,returnTo:parent?'task':'',commit:'派发任务',wide:true});
   const form=dialog.querySelector('form');
-  const sizeButton = document.createElement('button');
-  sizeButton.type = 'button';
-  sizeButton.className = 'button icon dispatch-size';
-  function setSize(expanded){
-    form.classList.toggle('expanded',expanded);
-    sizeButton.title = expanded ? '还原窗口' : '放大窗口';
-    sizeButton.setAttribute('aria-label',sizeButton.title);
-    sizeButton.setAttribute('aria-pressed',String(expanded));
-    sizeButton.innerHTML = icon(expanded ? 'restore' : 'maximize');
-  }
-  form.querySelector('.dialog-head [data-action="close"]').before(sizeButton);
-  sizeButton.onclick = () => setSize(!form.classList.contains('expanded'));
-  setSize(false);
+  const personal=form.querySelector('[data-personal]'), split=form.querySelector('[data-split]');
   const update=()=>{
-    const individual=form.elements.dispatch_mode.value==='individual';
     const selected=[...form.querySelectorAll('[name=assignee_ids]:checked')].map(box=>Number(box.value));
-    form.querySelector('.dispatch-count').textContent=selected.length ? `已选 ${selected.length} 位负责人` : '请选择任务负责人';
-    form.querySelector('[type=submit]').disabled=!selected.length;
-    const shared=form.querySelector('[data-shared]');
-    shared.hidden=shared.disabled=individual;
+    form.querySelector('[data-count]').textContent=selected.length;
+    form.querySelector('[data-picked]').innerHTML=selected.length ? selected.map(id=>{
+      const route=state.dispatch_routes?.[id] || {};
+      return `<span class="tf-chip${route.cross ? ' is-cross' : ''}">${avatar(member(id))}<span>${esc(memberName(id))}</span>${route.cross ? `<small>需 ${esc(memberName(route.approver_id))} 审批</small>` : ''}<button type="button" data-unpick="${id}" aria-label="移除" title="移除">${icon('close')}</button></span>`;
+    }).join('') : '<span class="tf-none">在下面勾选</span>';
+    const individual=split.checked;
+    form.elements.dispatch_mode.value=individual?'individual':'shared';
+    for(const name of ['title','due_at']){const input=form.elements[name];input.disabled=individual;input.closest('.field').hidden=individual;}
     const cc=form.querySelector('[data-cc]');
     cc.hidden=!selected.some(id=>state.dispatch_routes?.[id]?.cross && !state.dispatch_routes[id].cc_id);
     form.elements.cc_id.required=!cc.hidden;
     form.elements.cc_id.disabled=cc.hidden;
-    const personal=form.querySelector('[data-personal]');
+    personal.hidden=!individual;
     for(const id of selected){
       if(personal.querySelector(`[data-person="${id}"]`)) continue;
-      personal.insertAdjacentHTML('beforeend',`<fieldset class="dispatch-fields" data-person="${id}"><legend>${esc(memberName(id))}</legend>${inputs('_'+id)}</fieldset>`);
+      personal.insertAdjacentHTML('beforeend',`<fieldset class="tf-row" data-person="${id}"><legend>${esc(memberName(id))}</legend><input name="title_${id}" type="text" maxlength="160" required aria-label="任务名称" placeholder="任务名称" value="${esc(form.elements.title.value)}"><input name="due_at_${id}" type="date" required aria-label="截止日期" value="${esc(form.elements.due_at.value)}"${limit ? ` max="${esc(limit)}"` : ''}><input type="hidden" name="description_${id}"></fieldset>`);
     }
     for(const group of personal.children) group.hidden=group.disabled=!individual || !selected.includes(Number(group.dataset.person));
+    if(selected.length && typeof clearFieldError==='function') clearFieldError(form.querySelector('.dispatch-roster'));
   };
-  form.addEventListener('change',event=>{if(['dispatch_mode','assignee_ids'].includes(event.target.name)) update();});
+  form.addEventListener('change',event=>{if(event.target.name==='assignee_ids' || event.target.matches('[data-split]')) update();});
+  form.addEventListener('click',event=>{
+    const remove=event.target.closest('[data-unpick]');
+    if(remove){const box=form.querySelector(`[name=assignee_ids][value="${remove.dataset.unpick}"]`);if(box){box.checked=false;update();}}
+    const quick=event.target.closest('[data-due-quick]');
+    if(quick){form.elements.due_at.value=quick.dataset.dueQuick;form.elements.due_at.dispatchEvent(new Event('input',{bubbles:true}));}
+  });
+  // 单独填写时，说明仍是同一份：提交前抄到每个人名下。
+  form.addEventListener('submit',()=>{for(const copy of form.querySelectorAll('input[type=hidden][name^="description_"]')) copy.value=form.elements.description.value;},true);
   update();
+  form.elements.title.focus({preventScroll:true});
 }
 function taskStatusForm(t){
   dialogForm('更新任务状态',`<p class="description">${esc(t.title)}</p>${selectField('status','新状态',mapOptions(taskStatus,t.status),true)}`,{form:'task-status',id:t.id,returnTo:'task',commit:'更新状态'});
@@ -2625,6 +2652,7 @@ async function clickAction(button){
     case 'ag-pdf': return exportAgreementPdf();
     case 'ag-reload': button.disabled=true;await loadAgreement(ag.pid);if(navPage()==='contracts') render();return;
     case 'general-reload': {
+      if(typeof generalProbe==='function') return generalProbe();
       const frame = document.querySelector('#generalFrame');
       if (frame) { try { frame.contentWindow.location.reload(); } catch (error) { frame.src = frame.src; } }
       return;
