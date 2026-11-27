@@ -21,6 +21,7 @@ const icons = {
   down:'<path d="m6 9 6 6 6-6"/>',
   menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
   close:'<path d="m6 6 12 12M6 18 18 6"/>',
+  image:'<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.6-4.6L5 21"/>',
   maximize:'<rect x="4" y="4" width="16" height="16" rx="2"/>',
   restore:'<rect x="3" y="8" width="13" height="13" rx="2"/><path d="M8 8V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-3"/>',
   search:'<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
@@ -181,7 +182,7 @@ function navRoute(){
   let raw = location.hash.slice(1);
   try{raw = decodeURIComponent(raw);}catch{/* 非法编码就按原样 */ }
   let [page,...rest] = raw.split('/');
-  if(page === 'members' && !canViewDirectory() || page === 'general' && !canSearchGeneral()){
+  if(page === 'members' && !canViewDirectory() || page === 'general' && !canSearchGeneral() && typeof libView!=='function'){
     history.replaceState(null,'',`${location.pathname}${location.search}#overview`);
     page = 'overview';
     rest = [];
@@ -322,7 +323,7 @@ async function refreshData(quiet=true, force=false){
     state = next;
     if(fresh.length) notifyNew(fresh);
     if(typeof notifFresh==='function') notifFresh(fresh);
-    if(location.hash.split('/')[0]==='#general' && !canSearchGeneral()){render();return;}
+    if(location.hash.split('/')[0]==='#general' && !canSearchGeneral() && typeof libView!=='function'){render();return;}
     const memberPanel = dialog.open && dialog.querySelector('[data-member-work]');
     if(memberPanel){
       if(changed) pendingRender = true;
@@ -418,7 +419,7 @@ function render(){
   try { content = page === 'overview' ? (typeof overview==='function' && state.overview_prefs ? overview() : empty('首页等待后台升级','请在主机重启工作台后台，再刷新此页。','<a href="#projects">进入项目页</a>')) : page === 'projects' && typeof projectCtx==='function' && projectCtx() ? projectPage() : page === 'general' ? generalPage() : page === 'contracts' ? agreementsPage() : ['tasks','drawings'].includes(page) && typeof workPage==='function' ? workPage(page) : ['projects','members','tasks','drawings'].includes(page) ? listPage(page) : extension(page); }
   catch(error){ content=empty('此页面暂时不可用',error.message,'<a href="#overview">返回首页</a>'); }
   const workNav = ['overview','tasks','drawings'];
-  const moreNav = [...(canViewDirectory() ? ['members'] : []),...(canSearchGeneral() ? ['general'] : []),'contracts'];
+  const moreNav = [...(canViewDirectory() ? ['members'] : []),...(canSearchGeneral() || typeof libView==='function' ? ['general'] : []),'contracts'];
   // 侧栏「新建」：四个发起动作在任何页面都够得着，页面标题区只留本页的主操作。
   const hasActive = state.projects.some(p => p.status !== 'closed');
   const create = [canRootTask() && hasActive ? ['派发任务','new-task','task'] : null, canDraw() && hasActive ? ['上传图纸包','drawing-batch','folder'] : null, canDraw() && hasActive ? ['新建单张图纸','new-drawing','file'] : null, ['新建个人任务','new-personal','clock']].filter(Boolean);
@@ -499,7 +500,7 @@ function listPage(page){
   if(page==='projects' && localDesk.tab==='local'){
     return pageHead('项目','',btn('储存位置','local-storage',{icon:'settings'}))+projectTabs+localProjectsPage();
   }
-  return `${pageHead(nav[page][0],setup[0],setup[3])}${projectTabs}<section class="panel" aria-label="${nav[page][0]}列表">${scoped ? tabs(page) : ''}${searchBar(page,setup[1],setup[2],scoped)}${page === 'drawings' ? conversionBanner() : ''}<div id="results-${page}">${results(page).html}</div></section>${page==='projects' ? personalSection() : ''}${countInit(page)}`;
+  return `${pageHead(nav[page][0],setup[0],setup[3])}${projectTabs}<section class="panel" aria-label="${nav[page][0]}列表">${scoped ? tabs(page) : ''}${page==='projects' && typeof projectViewSwitch==='function' ? searchBar(page,setup[1],setup[2],scoped).replace('<span class="bar-end"',projectViewSwitch()+'<span class="bar-end"') : searchBar(page,setup[1],setup[2],scoped)}${page === 'drawings' ? conversionBanner() : ''}<div id="results-${page}">${results(page).html}</div></section>${page==='projects' ? personalSection() : ''}${countInit(page)}`;
 }
 const LOCAL_WORKSPACE_MIN_VERSION = '1.3.8';
 const localDesk = {tab:'dispatch',info:null,ticket:'',bridgeState:'unknown',client:null,error:'',probeTimer:0,probeRequest:null};
@@ -1049,6 +1050,7 @@ function projectTable(items,overviewPage=false){
 // 表格里一行就是一条记录：点行的任何位置都打开它，名称仍是可以用键盘聚焦的按钮。人用头像加姓名表示。
 function personCell(id){return typeof who==='function' ? who(id) : esc(memberName(id));}
 function taskTable(items,compact=false){
+  if(typeof taskTableX==='function') return taskTableX(items,compact);
   const hdr = compact ? ['任务','负责人','截止日期','状态'] : ['任务','项目','负责人','派发人','截止日期','状态'];
   return table(hdr,items.map(t => `<tr class="row-link" data-action="task" data-id="${t.id}"><td class="wrap">${typeof taskKeyHtml==='function' ? taskKeyHtml(t) : ''}${actionText(t.title,'task',t.id)}${t.parent_id != null && !compact && typeof chip==='function' ? ` ${chip('子任务')}` : ''}</td>${compact ? '' : `<td class="wrap">${typeof projectChip==='function' ? projectChip(t.project_id) : esc(projectName(t.project_id))}</td>`}<td>${personCell(t.assignee_id)}</td>${compact ? '' : `<td>${personCell(t.created_by)}</td>`}<td class="nowrap">${isLate(t) && typeof dueLabel==='function' ? dueLabel(t) : time(t.due_at)}</td><td>${(typeof taskTag==='function' ? taskTag(t) : tag(taskStatus,t.status))}</td></tr>`),'任务列表');
 }
@@ -1063,11 +1065,11 @@ function versionCell(d){
 function holderCell(e){return typeof holderHtml==='function' && e.status!=='stamped' ? holderHtml(e) : waitingNames(e);}
 function packageTable(items){
   return table(['图纸包','项目','图纸数','当前处理人','状态','更新时间'],
-    items.map(s => `<tr class="row-link package-row" data-action="package" data-id="${s.id}"><td class="wrap"><div class="row"><span class="type pack" aria-hidden="true">${icon('folder')}</span><div>${actionText(s.name,'package',s.id)}</div></div></td><td class="wrap">${typeof projectChip==='function' ? projectChip(s.project_id) : esc(projectName(s.project_id))}</td><td class="nowrap">${s.count} 张${s.stamped_count ? `<span class="subline">已盖 ${s.stamped_count}</span>` : ''}</td><td>${holderCell(s)}</td><td>${tag(drawingStatus,s.status)}</td><td class="nowrap">${time(s.updated_at)}</td></tr>`),'图纸包列表');
+    items.map(s => `<tr class="row-link package-row" data-action="package" data-id="${s.id}"><td class="wrap"><div class="row"><span class="type pack" aria-hidden="true">${icon('folder')}</span><div>${actionText(s.name,'package',s.id)}${typeof taskRefChip==='function' ? taskRefChip(s) : ''}</div></div></td><td class="wrap">${typeof projectChip==='function' ? projectChip(s.project_id) : esc(projectName(s.project_id))}</td><td class="nowrap">${s.count} 张${s.stamped_count ? `<span class="subline">已盖 ${s.stamped_count}</span>` : ''}</td><td>${holderCell(s)}</td><td>${tag(drawingStatus,s.status)}</td><td class="nowrap">${time(s.updated_at)}</td></tr>`),'图纸包列表');
 }
 function drawingTable(items,compact=false){
   const hdr = compact ? ['图纸','版本','当前处理人','状态'] : ['图纸','项目','版本','当前处理人','状态','更新时间'];
-  return table(hdr,items.map(d => `<tr class="row-link" data-action="drawing" data-id="${d.id}"><td class="wrap">${actionText(d.title,'drawing',d.id)}<span class="subline mono">${esc(d.code)}</span></td>${compact ? '' : `<td class="wrap">${typeof projectChip==='function' ? projectChip(d.project_id) : esc(projectName(d.project_id))}</td>`}<td>${versionCell(d)}</td><td>${holderCell(d)}</td><td>${tag(drawingStatus,d.status)}</td>${compact ? '' : `<td class="nowrap">${time(d.updated_at)}</td>`}</tr>`),'图纸列表');
+  return table(hdr,items.map(d => `<tr class="row-link" data-action="drawing" data-id="${d.id}"><td class="wrap">${actionText(d.title,'drawing',d.id)}${typeof taskRefChip==='function' ? taskRefChip(d) : ''}<span class="subline mono">${esc(d.code)}</span></td>${compact ? '' : `<td class="wrap">${typeof projectChip==='function' ? projectChip(d.project_id) : esc(projectName(d.project_id))}</td>`}<td>${versionCell(d)}</td><td>${holderCell(d)}</td><td>${tag(drawingStatus,d.status)}</td>${compact ? '' : `<td class="nowrap">${time(d.updated_at)}</td>`}</tr>`),'图纸列表');
 }
 function memberTable(items){
   return table(['姓名 / 账号','角色','小组','直属上级',...(isAdmin() ? [['操作','action-col']] : [])],items.map(m => { const editable = canEditMember(m); return `<tr><td><div class="row">${avatar(m)}<div>${isAdmin() ? actionText(m.name,'member',m.id) : `<strong class="wrap">${esc(m.name)}</strong>`}<span class="subline">${m.pending ? '账号待开通' : esc(m.username)}</span></div></div></td><td>${tag(roles,m.role)}</td><td class="wrap">${esc(m.team || '—')}</td><td class="wrap">${m.manager_id == null ? '—' : esc(memberName(m.manager_id))}</td>${isAdmin() ? `<td class="action-col">${editable ? actionText('编辑','edit-member',m.id) : '<span class="secondary">—</span>'}</td>` : ''}</tr>`; }),'成员列表');
@@ -1095,13 +1097,13 @@ function results(page, includeHtml=true){
     none = '暂无任务';
   }else if(page === 'drawings'){
     // 图纸包先列出来：一个包＝一次审核，打开详情即可整包审签、整包盖章。
-    const packs = packages().filter(s => (!f.status || s.status === f.status) && (!f.project || String(s.project_id) === f.project) && (f.scope === 'all' || packageMine(s)) && matches(f.q,s.name,projectName(s.project_id))).sort(byRecent);
-    items = state.drawings.filter(d => !d.set_id && (!f.status || d.status === f.status) && (!f.project || String(d.project_id) === f.project) && (f.scope === 'all' || drawingMine(d)) && matches(f.q,d.code,d.title,projectName(d.project_id),d.description)).sort(byRecent);
+    const packs = packages().filter(s => (!f.status || s.status === f.status) && (!f.project || String(s.project_id) === f.project) && (f.scope === 'all' || (f.scope === 'loose' ? !s.task_id : packageMine(s))) && matches(f.q,s.name,projectName(s.project_id))).sort(byRecent);
+    items = state.drawings.filter(d => !d.set_id && (!f.status || d.status === f.status) && (!f.project || String(d.project_id) === f.project) && (f.scope === 'all' || (f.scope === 'loose' ? !d.task_id : drawingMine(d))) && matches(f.q,d.code,d.title,projectName(d.project_id),d.description)).sort(byRecent);
     renderTable = drawingTable;
     none = '暂无图纸';
     total = packs.length + items.length;
     const both = packs.length > 0 && items.length > 0;
-    extra = packs.length ? `${both ? `<p class="list-caption">图纸包 · ${packs.length}</p>` : ''}${packageTable(packs)}${items.length ? '<p class="list-caption">单张图纸 · ' + items.length + '</p>' : ''}` : '';
+    extra = packs.length ? (typeof foldSection==='function' && both ? foldSection('lib-packs','图纸包',packs.length,packageTable(packs)) + foldHead('lib-sheets','单张图纸',items.length) : `${both ? `<p class="list-caption">图纸包 · ${packs.length}</p>` : ''}${packageTable(packs)}${items.length ? '<p class="list-caption">单张图纸 · ' + items.length + '</p>' : ''}`) : '';
   }else{
     items = state.members.filter(m => (!f.status || m.role === f.status) && matches(f.q,m.name,m.username,m.team,roles[m.role][0]));
     renderTable = memberTable;
@@ -1426,7 +1428,7 @@ function showTask(t){
   // 顶部是进度条和下一步的那一个动作（见 project.js 的 taskHeader）；状态不再用下拉框去选。
   const head = typeof taskHeader==='function' ? taskHeader(t,descendants) : `<div class="detail-actions">${t.can_update ? btn('更新状态','task-status',{id:t.id,icon:'edit',primary:true}) : ''}</div>`;
   const finished = descendants.filter(item => item.status === 'done').length;
-  openDialog(t.title,detailLayout(`${head}${description(t.description)}${typeof subtaskSection==='function' ? subtaskSection(t,descendants) : descendants.length ? detail(`子任务（${finished}/${descendants.length}）`,taskTable(descendants,true)) : ''}${typeof taskDocsSection==='function' ? taskDocsSection(t) : ''}${detail('派发链',taskChain(t))}`,`${sideStatus(typeof taskTag==='function' ? taskTag(t) : tag(taskStatus,t.status))}${fieldRows([['所属项目',recordLink('project',t.project_id)],['负责人',recordLink('member',t.assignee_id)],['派发人',recordLink('member',t.created_by)],['截止日期',`<span class="${isLate(t) ? 'late' : ''}">${time(t.due_at)}${isLate(t) ? ' · 已逾期' : ''}</span>`],['派发时间',time(t.created_at,true)],['签收',t.received_at ? time(t.received_at,true) : '尚未签收'],['更新时间',time(t.updated_at,true)]])}`),{wide:true});
+  openDialog(t.title,detailLayout(`${head}${description(t.description)}${typeof subtaskSection==='function' ? subtaskSection(t,descendants) : descendants.length ? detail(`子任务（${finished}/${descendants.length}）`,taskTable(descendants,true)) : ''}${typeof taskDocsSection==='function' ? taskDocsSection(t) : ''}${t.parent_id != null ? detail('派发链',taskChain(t)) : ''}`,`${sideStatus(typeof taskTag==='function' ? taskTag(t) : tag(taskStatus,t.status))}${fieldRows([['所属项目',recordLink('project',t.project_id)],['负责人',recordLink('member',t.assignee_id)],['派发人',recordLink('member',t.created_by)],['截止日期',`<span class="${isLate(t) ? 'late' : ''}">${time(t.due_at)}${isLate(t) ? ' · 已逾期' : ''}</span>`],['派发时间',time(t.created_at,true)],['签收',t.received_at ? time(t.received_at,true) : '尚未签收'],['更新时间',time(t.updated_at,true)]])}`),{wide:true});
   if(typeof taskNav==='function') taskNav(t);
   if(typeof markDialog==='function') markDialog('task',t.id);
 }
@@ -2454,8 +2456,8 @@ function orgStats(node){
   return `<div class="org-stats">
     <span>未完成 <b>${node.open_tasks}</b>${node.open_personal_tasks ? `（临时 ${node.open_personal_tasks}）` : ''}</span>
     <span>逾期 <b class="${node.late_tasks ? 'late' : ''}">${node.late_tasks}</b></span>
-    <span>图纸 <b>${node.open_drawings}</b></span>
-    <span class="org-projects">项目 <b>${node.projects}</b></span>
+    <span>在手图纸 <b>${node.open_drawings}</b></span>
+    <span class="org-projects">项目数 <b>${node.projects}</b></span>
   </div>`;
 }
 function memberForm(){
@@ -2527,6 +2529,7 @@ function showSettings(){
     try{localStorage.setItem(appearanceKey+'.material',String(materialLevel));}catch{showToast('当前设备仅保留本次外观设置。');}
   };
   dialog.querySelector('.dialog-body').insertAdjacentHTML('beforeend',`<div class="pet-settings-link"><div><strong>本地项目</strong><small>新建项目的默认储存位置</small></div>${btn('储存位置','local-storage',{icon:'folder'})}</div>`);
+  if(typeof homeCoverPref==='function') dialog.querySelector('.dialog-body').insertAdjacentHTML('beforeend',`<div class="pet-settings-link"><div><strong>首页封面</strong><small>${homeCoverPref()==='off' ? '现在是隐藏的' : '显示在首页顶部，只在这台电脑上生效'}</small></div>${btn('更换封面','view-cover-open',{id:'home',icon:'image'})}</div>`);
   if(window.I18N) dialog.querySelector('.dialog-body').insertAdjacentHTML('beforeend',`<div class="pet-settings-link"><div translate="no"><strong>界面语言 Language</strong><small>中文 / English</small></div><button type="button" class="button" data-lang-switch></button></div>`);
 }
 function showAccount(){
@@ -3088,7 +3091,7 @@ document.addEventListener('click',async event => {
     event.preventDefault();
     const match=fileLink.pathname.match(/^\/api\/drawings\/(\d+)\/versions\/(\d+)\/pdf$/);
     if(match&&typeof fromId(state.drawings,match[1])?.can_annotate==='boolean')return openReviewWindow(match[1],match[2]);
-    openDialog('图纸预览', `<iframe class="pdf-frame" src="${esc(fileLink.getAttribute('href'))}" title="图纸 PDF 预览"></iframe>`,
+    openDialog(fileLink.dataset.title || '图纸预览', `<iframe class="pdf-frame" src="${esc(fileLink.getAttribute('href'))}" title="图纸 PDF 预览"></iframe>`,
       {wide:true, footer:`<a class="button" href="${esc(fileLink.getAttribute('href'))}" download>下载这份 PDF</a>${btn('关闭','close')}`});
     return;
   }

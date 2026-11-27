@@ -10,7 +10,7 @@
     if(data?.actor){
       const key=`engineering.appearance.${data.actor}`;
       try{
-        mode=localStorage.getItem(key)||'dark';const saved=localStorage.getItem(key+'.material');
+        mode=localStorage.getItem(key)||'light';const saved=localStorage.getItem(key+'.material');
         if(saved && /^\d{1,3}$/.test(saved)) material=Math.min(100,Number(saved));
       }catch{/* Use system appearance. */}
     }
@@ -97,7 +97,7 @@
       const own=d.layers.find(l=>d.editable&&l.actor_id===d.actor&&l.stage===d.stage);
       fixed=d.layers.filter(l=>l!==own).flatMap(l=>l.marks);mine=own?.marks||[];revision=own?.revision||0;
       dirty=failed=false;undo=[];redo=[];gesture=null;movableIndex=-1;hoverPoint=null;if(!d.editable)tool='hand';
-      document.title=`${d.title} · 图纸查阅`;$('title').textContent=d.title;$('code').textContent=`${d.code}  /  V${version}`;$('permission').textContent=d.editable?'可批注':'只读';
+      document.title=`${d.title} · 图纸查阅`;$('title').textContent=d.title;$('code').textContent=`${d.code}  /  V${version}`;$('permission').textContent=d.editable?'可批注':'只读';$('permission').title=d.editable?'用上面的工具在图上画线、框选、写字，改动会自动保存':'轮到你审签这份图纸时可以批注';$('permission').classList.toggle('is-edit',Boolean(d.editable));
       counter.textContent=`${n} / ${d.pages}`;stage.scrollTo(0,0);resize();draw();msg(d.layers.length?'已载入批注':'');
       const u=new URL(location.href);u.searchParams.set('page',n);window.history.replaceState(null,'',u);return true;
     }catch(e){msg(e.message||'图纸加载失败',true);return false;}finally{loading=false;controls();}
@@ -218,5 +218,14 @@
     updateCursor();
   };
   window.addEventListener('keydown',e=>{if($('word').open||!data?.editable||!(e.ctrlKey||e.metaKey))return;const k=e.key.toLowerCase();if(['s','z','y'].includes(k)){e.preventDefault();if(k==='s')flush();else history(k==='y'||e.shiftKey);}});
+  // 单键切换工具：H 平移、V 移动标记、P 画笔、M 荧光笔、R 矩形、O 椭圆、L 直线、A 箭头、T 文字、N 序号、E 删除标记。
+  const hotkeys={h:'hand',v:'select',p:'pen',m:'highlight',r:'rect',o:'ellipse',l:'line',a:'arrow',t:'text',n:'number',e:'eraser'};
+  for(const [key,name] of Object.entries(hotkeys))$('r-'+name)?.setAttribute('aria-keyshortcuts',key.toUpperCase());
+  window.addEventListener('keydown',e=>{
+    if(e.ctrlKey||e.metaKey||e.altKey||$('word').open||gesture||!data?.editable||e.target.closest?.('input,select,textarea'))return;
+    const name=hotkeys[e.key.toLowerCase()];
+    if(!name)return;
+    e.preventDefault();movableIndex=-1;tool=name;controls();
+  });
   controls();load(page);
 })();

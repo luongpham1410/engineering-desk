@@ -20,7 +20,12 @@ from pathlib import Path
 vendor = Path(__file__).resolve().parent.parent / 'PDF运行库'
 if vendor.is_dir():
     sys.path.insert(0,str(vendor))
-import pymupdf as fitz
+try:
+    import pymupdf as fitz
+except ImportError:
+    # 开发用的 Mac 上没有 PyMuPDF（包里带的是 Windows 版）。看图和批注只需要把页面画成图片，
+    # 这一步在 Mac 上改用系统自带的 PDFKit（见 mac_pdf.swift）；签名、盖章、合并仍然需要 PyMuPDF。
+    fitz = None
 
 CJK_FONT = "china-s"
 # 手写楷体：签在标题栏里像人签的，比宋体方块字自然。
@@ -507,8 +512,45 @@ def split(source, outdir, ranges):
     print(json.dumps({"files": written}))
 
 
+def _mac_tool(*args):
+    """用系统自带的 PDFKit 处理（只在没有 PyMuPDF 的 Mac 上用）。脚本编译一次，放在缓存目录里。"""
+    import subprocess
+    script = Path(__file__).resolve().parent / 'mac_pdf.swift'
+    cache = Path.home() / 'Library' / 'Caches' / 'EngineeringDesk'
+    binary = cache / f'mac_pdf-{int(script.stat().st_mtime)}'
+    if not binary.is_file():
+        cache.mkdir(parents=True, exist_ok=True)
+        built = subprocess.run(['swiftc', '-O', '-o', str(binary), str(script)], capture_output=True)
+        if built.returncode != 0:
+            binary = None
+    command = [str(binary)] if binary else ['swift', str(script)]
+    done = subprocess.run([*command, *map(str, args)], capture_output=True)
+    if done.returncode != 0:
+        raise SystemExit(done.stderr.decode('utf-8', 'replace').strip().splitlines()[-1] if done.stderr else 'PDF 处理失败。')
+    print(done.stdout.decode('utf-8').strip().splitlines()[-1])
+
+
+def _without_pymupdf(argv, command):
+    if sys.platform == 'darwin' and command == 'render':
+        out = Path(argv[3])
+        out.mkdir(parents=True, exist_ok=True)
+        for stale in out.glob('page-*.png'):
+            stale.unlink()
+        return _mac_tool('render', argv[2], argv[3], argv[4] if len(argv) > 4 else 2000)
+    if sys.platform == 'darwin' and command == 'info':
+        return _mac_tool('info', argv[2])
+    if command == 'optimize':
+        import shutil
+        shutil.copyfile(argv[2], argv[3])
+        size = Path(argv[2]).stat().st_size
+        return print(json.dumps({"before": size, "after": size}))
+    raise SystemExit('这台电脑没有安装 PDF 处理库（PyMuPDF），不能签名、盖章或合并 PDF。请在 Windows 主机上操作。')
+
+
 def main(argv):
     command = argv[1] if len(argv) > 1 else ""
+    if fitz is None:
+        return _without_pymupdf(argv, command)
     if command == "seal":
         seal(argv[2], *(argv[3:5] or []))
     elif command == "demo":

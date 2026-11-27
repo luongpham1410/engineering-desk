@@ -63,6 +63,76 @@ with wf.database(path, write=True) as db:
     db.execute("UPDATE drawings SET status='stamped' WHERE id=?", (sheet,))
     check('sealing the last linked drawing completes the task', wf.complete_sealed_task(db, 4) and wf.one(db, 'tasks', 4)['status'] == 'done')
     check('a task without linked drawings is left alone', not wf.complete_sealed_task(db, 2))
+    # 把图纸挂到任务名下、换任务、取消关联
+    db.execute("UPDATE tasks SET status='pending' WHERE id=4")
+    db.execute("UPDATE drawings SET task_id=NULL,status='reviewing' WHERE id=?", (sheet,))
+    row = wf.one(db, 'drawings', sheet)
+    author, pid = m(row['author_id']), row['project_id']
+    db.execute('UPDATE tasks SET project_id=? WHERE id IN (2,4)', (pid,))
+    fails('someone unrelated cannot link a drawing to a task', lambda: wf.relink_task(db, stranger, 'drawings', sheet, 4))
+    check('the designer can link a drawing to a task', wf.relink_task(db, author, 'drawings', sheet, 4)['task_id'] == 4)
+    check('linking a drawing starts a task that had not started', wf.one(db, 'tasks', 4)['status'] == 'progress')
+    check('the link shows in the state', next(d for d in wf.state(db, author)['drawings'] if d['id'] == sheet)['task_id'] == 4)
+    check('the designer can unlink it', wf.relink_task(db, author, 'drawings', sheet, '')['task_id'] is None)
+    db.execute("UPDATE drawings SET status='stamped' WHERE id=?", (sheet,))
+    wf.relink_task(db, author, 'drawings', sheet, 4)
+    check('linking a drawing that is already sealed completes the task', wf.one(db, 'tasks', 4)['status'] == 'done')
+    fails('a drawing cannot be linked to a completed task', lambda: wf.relink_task(db, author, 'drawings', sheet, 4), 409)
+    # 修改任务的名称、说明、截止日期：派发人和管理员可以，负责人不行
+    db.execute("UPDATE tasks SET status='progress' WHERE id IN (2,4)")
+    parent_due = wf.one(db, 'tasks', 2)['due_at'][:10]
+    check('the assigner sees that they may edit', view(lead, 4)['can_edit'] and not view(worker, 4)['can_edit'])
+    fails('the assignee cannot change the due date', lambda: wf.update_task(db, worker, 4, {'due_at': parent_due}), 403)
+    wf.update_task(db, lead, 4, {'title': '完善工位机架钣金图（改）'})
+    check('the assigner can rename a task without touching the rest', wf.one(db, 'tasks', 4)['title'] == '完善工位机架钣金图（改）' and wf.one(db, 'tasks', 4)['status'] == 'progress')
+    wf.update_task(db, lead, 4, {'due_at': parent_due})
+    check('the assigner can move the due date', wf.one(db, 'tasks', 4)['due_at'][:10] == parent_due)
+    fails('a subtask cannot be due after its parent', lambda: wf.update_task(db, lead, 4, {'due_at': '2099-01-01'}), 409)
+    fails('a parent cannot be due before its subtask', lambda: wf.update_task(db, m(1), 2, {'due_at': '2000-01-01'}), 409)
+    fails('other fields cannot be changed this way', lambda: wf.update_task(db, lead, 4, {'assignee_id': 7}))
+    db.execute("UPDATE tasks SET status='done' WHERE id=4")
+    fails('a completed task cannot be edited', lambda: wf.update_task(db, lead, 4, {'title': 'x'}), 409)
+    # 谁可以加子任务：任务的负责人（组长及以上），以及管理员；别的组长和普通成员不行
+    check('an administrator may add a subtask under a task assigned to someone else', view(m(1), 2)['can_delegate'] and view(lead, 2)['can_delegate'])
+    made = wf.create_tasks(db, m(1), {'project_id': parent['project_id'], 'parent_id': 2, 'title': '补充吊装计算', 'description': '', 'due_at': parent_due, 'assignee_ids': [worker['id']]})
+    check('the subtask an administrator adds lands under that parent', len(made['ids']) == 1 and wf.one(db, 'tasks', made['ids'][0])['parent_id'] == 2)
+    other_lead = db.execute("SELECT * FROM members WHERE role='lead' AND active=1 AND id<>?", (lead['id'],)).fetchone()
+    fails('a team lead who is not the assignee cannot add a subtask', lambda: wf.create_tasks(db, other_lead, {'project_id': parent['project_id'], 'parent_id': 2, 'title': 'x', 'description': '', 'due_at': parent_due, 'assignee_ids': [other_lead['id']]}), 403)
+    own = made['ids'][0]
+    check('an ordinary member may split their own task', view(worker, own)['can_delegate'] and wf.state(db, worker)['dispatch_routes'] == {worker['id']: {'cross': False}})
+    step = wf.create_tasks(db, worker, {'project_id': parent['project_id'], 'parent_id': own, 'title': '核对吊点受力', 'description': '', 'due_at': parent_due, 'assignee_ids': [worker['id']]})
+    row = wf.one(db, 'tasks', step['ids'][0])
+    check('the step a member adds is theirs, sits under their task and needs no acknowledgement', row['assignee_id'] == worker['id'] and row['parent_id'] == own and row['received_at'] and not step['request_ids'])
+    fails('a member cannot give a subtask to someone else', lambda: wf.create_tasks(db, worker, {'project_id': parent['project_id'], 'parent_id': own, 'title': 'x', 'description': '', 'due_at': parent_due, 'assignee_ids': [stranger['id']]}), 403)
+    fails('a member cannot add a subtask to a task that is not theirs', lambda: wf.create_tasks(db, worker, {'project_id': parent['project_id'], 'parent_id': 2, 'title': 'x', 'description': '', 'due_at': parent_due, 'assignee_ids': [worker['id']]}), 403)
+    fails('a member still cannot create a top-level task', lambda: wf.create_tasks(db, worker, {'project_id': parent['project_id'], 'title': 'x', 'description': '', 'due_at': parent_due, 'assignee_ids': [worker['id']]}), 403)
+    fails('the member cannot complete their task while their own step is open', lambda: wf.update_task(db, worker, own, {'status': 'done'}), 409)
+    fails('a subtask cannot be added under a completed task', lambda: wf.create_tasks(db, m(1), {'project_id': parent['project_id'], 'parent_id': 4, 'title': 'x', 'description': '', 'due_at': parent_due, 'assignee_ids': [worker['id']]}), 403)
+    # 项目封面：图库、上传、清除；谁可以换
+    import base64
+    png = base64.b64encode(bytes.fromhex('89504e470d0a1a0a') + b'\x00' * 64).decode()
+    fails('an ordinary member cannot change a project cover', lambda: wf.set_project_cover(db, worker, pid, {'gallery': 'blueprint'}), 403)
+    check('an administrator picks a gallery cover', wf.set_project_cover(db, m(1), pid, {'gallery': 'blueprint'})['cover'] == 'g:blueprint')
+    wf.set_project_cover(db, m(1), pid, {'image': 'data:image/png;base64,' + png})
+    check('an uploaded cover is stored and served to project members', wf.one(db, 'projects', pid)['cover'] == 'upload' and wf.project_cover(db, m(1), pid)[0] == 'image/png')
+    fails('a file that is not the image it claims to be is refused', lambda: wf.set_project_cover(db, m(1), pid, {'image': 'data:image/jpeg;base64,' + png}))
+    check('an uploaded cover can be moved up or down without sending the picture again', wf.set_project_cover(db, m(1), pid, {'pos': 20})['cover_pos'] == 20 and wf.project_cover(db, m(1), pid)[0] == 'image/png')
+    fails('a request that picks nothing is refused', lambda: wf.set_project_cover(db, m(1), pid, {}))
+    before = wf.one(db, 'projects', pid)['cover_rev']
+    wf.set_project_cover(db, m(1), pid, {'reset': True})
+    check('clearing the cover removes the upload and bumps the version', wf.one(db, 'projects', pid)['cover'] == '' and wf.one(db, 'projects', pid)['cover_rev'] == before + 1)
+    fails('a cleared cover is no longer served', lambda: wf.project_cover(db, m(1), pid), 404)
+    # 标准资料：随包的项目资料模板，只读
+    import library
+    shelf = library.listing()
+    if shelf['available']:
+        check('the standard documents list has files with a path and a size', bool(shelf['files']) and all(f['path'] and f['size'] >= 0 for f in shelf['files']))
+        first = next(f for f in shelf['files'] if f['path'].lower().endswith('.pdf'))
+        data, name, kind, inline = library.read(first['path'])
+        check('a listed PDF is served as a PDF that opens in the browser', data[:5] == b'%PDF-' and kind == 'application/pdf' and inline and name == first['path'].rsplit('/', 1)[-1])
+        fails('a path outside the list is refused', lambda: library.read('../server.py'), 404)
+    else:
+        print('SKIP standard documents: the template archive is not on this machine')
     db.rollback()
 
 print(f'{sum(ok)}/{len(ok)} checks passed')

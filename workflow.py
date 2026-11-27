@@ -67,6 +67,9 @@ CREATE TABLE IF NOT EXISTS nudges (
     from_id INTEGER NOT NULL, to_id INTEGER NOT NULL, created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS nudges_to ON nudges(to_id,created_at);
+CREATE TABLE IF NOT EXISTS project_covers (
+    project_id INTEGER PRIMARY KEY, mime TEXT NOT NULL, data BLOB NOT NULL, updated_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS members (
     id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE,
     name TEXT NOT NULL, password_hash TEXT NOT NULL,
@@ -244,6 +247,7 @@ def migrate(db):
         'members': [('active', 'INTEGER NOT NULL DEFAULT 1'), ('pet_slug', "TEXT NOT NULL DEFAULT ''"),
                     ('pet_size', 'INTEGER NOT NULL DEFAULT 100'), ('overview_prefs', "TEXT NOT NULL DEFAULT '{}'")],
         'projects': [('progress', 'INTEGER NOT NULL DEFAULT 0'), ('due_at', "TEXT NOT NULL DEFAULT ''"),
+                     ('cover', "TEXT NOT NULL DEFAULT ''"), ('cover_rev', 'INTEGER NOT NULL DEFAULT 0'), ('cover_pos', 'INTEGER NOT NULL DEFAULT 50'),
                      *[(key, 'INTEGER REFERENCES members(id)') for key in ('reviewer_id','approver_id','stamper_id')]],
         'drawing_sets': [('revision', 'INTEGER NOT NULL DEFAULT 1'), ('task_id', 'INTEGER')],
         'drawing_signatures': [('seal_key', 'TEXT'), ('ink_key','TEXT'), ('ink_boxes','TEXT')],
@@ -822,6 +826,7 @@ def delete_project(db, user, project_id, data=None):
     db.execute("DELETE FROM stage_signoffs WHERE (kind='drawing' AND item_id IN (SELECT id FROM drawings WHERE project_id=?)) "
                "OR (kind='set' AND item_id IN (SELECT id FROM drawing_sets WHERE project_id=?))", (project_id, project_id))
     db.execute('DELETE FROM route_cosigners WHERE project_id=?', (project_id,))
+    db.execute('DELETE FROM project_covers WHERE project_id=?', (project_id,))
     for row in drawings:
         db.execute('DELETE FROM drawing_signatures WHERE drawing_id=?', (row['id'],))
         db.execute('DELETE FROM drawing_events WHERE drawing_id=?', (row['id'],))
@@ -860,14 +865,21 @@ def permissions_task(task, user, project):
     owner = task['assignee_id'] == user['id']
     # 状态由谁改：负责人自己签收、开始、完成；一级管理员可以代为开始和完成。
     # 派发人不能替人完成，但可以把已完成的任务退回重做（重新打开）。
-    return {**task, 'can_delegate': active and task['status'] != 'done' and owner and user['role'] in ('lead','admin','owner'),
+    # 子任务由谁加：这条任务的负责人往下拆（组长及以上可以派给别人，普通成员只能拆给自己，见 create_tasks）；
+    # 一级管理员本来就能给任何人派任务，所以也可以在任何一条未完成的任务下面加。
+    return {**task, 'can_delegate': active and task['status'] != 'done' and (owner or manages(user)),
             'can_update': active and (manages(user) or owner),
+            # 名称、说明、截止日期是派发时定下的约定：由派发人和管理员改，负责人不能自己改期。
+            'can_edit': active and task['status'] != 'done' and (manages(user) or task['created_by'] == user['id']),
             'can_reopen': active and task['status'] == 'done' and (manages(user) or owner or task['created_by'] == user['id'])}
 
 
 def dispatch_directory(db, user):
-    if user['role'] not in ('owner', 'admin', 'lead') or not user['active']:
+    if not user['active']:
         return {}
+    if user['role'] not in ('owner', 'admin', 'lead'):
+        # 普通成员不能给别人派任务，只能把自己的任务拆成几条子任务留给自己。
+        return {user['id']: {'cross': False}}
     people = {p['id']: p for p in rows(db, 'SELECT id,role,team,manager_id FROM members WHERE active=1 ORDER BY id')}
     ancestors = {}
     for person in people.values():
@@ -901,9 +913,10 @@ def dispatch_directory(db, user):
 
 def insert_dispatched_task(db, project_id, parent_id, title, description, assignee, sender, due, status='progress'):
     t = now()
-    return db.execute('''INSERT INTO tasks(project_id,parent_id,title,description,assignee_id,created_by,due_at,status,created_at,updated_at)
-                         VALUES (?,?,?,?,?,?,?,?,?,?)''',
-                      (project_id, parent_id, title, description, assignee, sender, due, status, t, t)).lastrowid
+    # 自己派给自己的任务不用再点一次签收。
+    return db.execute('''INSERT INTO tasks(project_id,parent_id,title,description,assignee_id,created_by,due_at,status,created_at,updated_at,received_at)
+                         VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
+                      (project_id, parent_id, title, description, assignee, sender, due, status, t, t, t if assignee == sender else None)).lastrowid
 
 
 def dispatch_fields(data):
@@ -947,7 +960,8 @@ def save_personal_task(db, user, data, item_id=None):
 
 def create_tasks(db, user, data):
     user = one(db, 'members', user['id'])
-    require(user['active'] and user['role'] in ('owner','admin','lead'), '需要管理员派工权限。', 403)
+    require(user['active'], '账号已停用。', 403)
+    leads = user['role'] in ('owner', 'admin', 'lead')
     project_id = ident(data.get('project_id'), '项目')
     parent_id = ident(data.get('parent_id'), '上级任务', optional=True)
     project = open_project(db, project_id)
@@ -961,7 +975,7 @@ def create_tasks(db, user, data):
     else:
         parent = one(db, 'tasks', parent_id)
         require(parent['project_id'] == project_id, '下派任务须与上级任务属于同一项目。')
-        require(permissions_task(parent, user, project)['can_delegate'], '只有负责此任务的管理员可以下派未完成的任务。', 403)
+        require(permissions_task(parent, user, project)['can_delegate'], '只有这条任务的负责人或管理员可以添加子任务，而且任务不能已经完成。', 403)
     if 'assignments' in data:
         values = data['assignments']
         require('assignee_ids' not in data and isinstance(values, list) and 1 <= len(values) <= 100, '请填写 1–100 名负责人的任务。')
@@ -976,6 +990,7 @@ def create_tasks(db, user, data):
         require(isinstance(values, list) and 1 <= len(values) <= 100, '请选择 1–100 名负责人。')
         fields = dispatch_fields(data)
         jobs = {ident(value, '负责人'): fields for value in values}
+    require(leads or all(assignee == user['id'] for assignee in jobs), '普通成员只能把自己的任务拆给自己；要派给别人，请找组长或管理员。', 403)
     routes = dispatch_directory(db, user)
     ids, requests = [], []
     for assignee, (title, description, due) in jobs.items():
@@ -1034,7 +1049,91 @@ def acknowledge_dispatch(db, user, request_id):
     return {'ok': True}
 
 
+COVER_LIMIT = 1200 * 1024
+COVER_KINDS = {'image/jpeg': (b'\xff\xd8\xff',), 'image/png': (b'\x89PNG\r\n\x1a\n',), 'image/webp': (b'RIFF',)}
+
+
+def set_project_cover(db, user, project_id, data):
+    """项目封面：从自带的图库里选一张，或者传一张自己的图片，或者清掉回到默认。
+
+    封面只是让项目好认，不是业务数据。管理员和建这个项目的人可以换。
+    自己传的图片由浏览器先缩小再传上来，这里限制在 1.2 MB 以内，只收 JPEG、PNG、WebP。
+    """
+    project = one(db, 'projects', project_id)
+    require(can_view_project(db, user, project_id), '记录不存在或不可访问。', 404)
+    require(manages(user) or project['created_by'] == user['id'], '只有管理员或建这个项目的人可以更换封面。', 403)
+    require(isinstance(data, dict), '请选择一张封面。')
+    pos = data.get('pos', 50)
+    require(isinstance(pos, int) and not isinstance(pos, bool) and 0 <= pos <= 100, '封面位置不对，请重新调整。')
+    if data.get('image'):
+        value = data['image']
+        require(isinstance(value, str) and value.startswith('data:') and ';base64,' in value[:40], '图片格式不对，请重新选择。')
+        mime = value[5:value.index(';')]
+        require(mime in COVER_KINDS, '封面只支持 JPEG、PNG 或 WebP 图片。')
+        try:
+            blob = base64.b64decode(value[value.index(',') + 1:], validate=True)
+        except (ValueError, TypeError) as exc:
+            raise Problem('图片内容读不出来，请重新选择。') from exc
+        require(0 < len(blob) <= COVER_LIMIT, '图片太大了，请换一张小于 1.2 MB 的图片。', 413)
+        require(blob.startswith(COVER_KINDS[mime]), '图片内容和格式对不上，请重新选择。')
+        db.execute('INSERT OR REPLACE INTO project_covers(project_id,mime,data,updated_at) VALUES (?,?,?,?)', (project_id, mime, blob, now()))
+        cover = 'upload'
+    elif data.get('gallery'):
+        key = data['gallery']
+        require(isinstance(key, str) and bool(re.fullmatch(r'[a-z][a-z0-9-]{0,23}', key)), '请选择一张封面。')
+        db.execute('DELETE FROM project_covers WHERE project_id=?', (project_id,))
+        cover = f'g:{key}'
+    elif data.get('reset') is True:
+        db.execute('DELETE FROM project_covers WHERE project_id=?', (project_id,))
+        cover = ''
+    else:
+        # 只带位置：上传的图片上下挪一挪，图片本身不动。
+        require('pos' in data and project['cover'] == 'upload', '请选择一张封面。')
+        cover = 'upload'
+    db.execute('UPDATE projects SET cover=?,cover_rev=cover_rev+1,cover_pos=? WHERE id=?', (cover, pos if cover == 'upload' else 50, project_id))
+    row = one(db, 'projects', project_id)
+    return {'id': project_id, 'cover': row['cover'], 'cover_rev': row['cover_rev'], 'cover_pos': row['cover_pos']}
+
+
+def project_cover(db, user, project_id):
+    require(can_view_project(db, user, project_id), '记录不存在或不可访问。', 404)
+    row = db.execute('SELECT mime,data FROM project_covers WHERE project_id=?', (project_id,)).fetchone()
+    require(row is not None, '这个项目没有上传封面。', 404)
+    return row['mime'], bytes(row['data'])
+
+
+def edit_task(db, user, task_id, data):
+    """改任务的名称、说明或截止日期（可以只改其中一项）。
+
+    谁能改：派发人和管理员。负责人只更新状态（update_task），不能自己改名称和日期。
+    已完成的任务和已关闭项目里的任务不能再改。截止日期要和上下级任务对得上：
+    子任务不晚于上级任务，上级任务不早于它的子任务。
+    """
+    task = one(db, 'tasks', task_id)
+    project = one(db, 'projects', task['project_id'])
+    require(can_view_project(db, user, project['id']), '记录不存在或不可访问。', 404)
+    require(isinstance(data, dict) and data and set(data) <= {'title', 'description', 'due_at'}, '这里只能修改任务的名称、说明和截止日期。')
+    require(project['status'] != 'closed', '项目已关闭，任务不能再修改。', 409)
+    require(task['status'] != 'done', '任务已经完成，不能再修改。需要改的话先重新打开任务。', 409)
+    require(permissions_task(task, user, project)['can_edit'], '只有派发人或管理员可以修改任务的名称、说明和截止日期。', 403)
+    title = text(data, 'title', '任务标题', 160, True) if 'title' in data else task['title']
+    description = text(data, 'description', '任务内容', 4000) if 'description' in data else task['description']
+    due = task['due_at']
+    if 'due_at' in data:
+        due = text(data, 'due_at', '截止日期', 19, True)
+        validate_deadline(due)
+        if task['parent_id']:
+            parent = one(db, 'tasks', task['parent_id'])
+            require(due <= parent['due_at'], f"子任务截止日期不得晚于上级任务（{parent['due_at'][:10]}）。", 409)
+        latest = db.execute('SELECT MAX(due_at) FROM tasks WHERE parent_id=?', (task_id,)).fetchone()[0]
+        require(not latest or due >= latest[:10], f'截止日期不能早于子任务的截止日期（{(latest or "")[:10]}）。', 409)
+    db.execute('UPDATE tasks SET title=?,description=?,due_at=?,updated_at=? WHERE id=?', (title, description, due, now(), task_id))
+    return {'id': task_id, 'title': title, 'description': description, 'due_at': due}
+
+
 def update_task(db, user, task_id, data):
+    if isinstance(data, dict) and 'status' not in data:
+        return edit_task(db, user, task_id, data)
     task = one(db, 'tasks', task_id)
     project = one(db, 'projects', task['project_id'])
     require(can_view_project(db, user, project['id']), '记录不存在或不可访问。', 404)
@@ -2164,9 +2263,45 @@ def nudge(db, user, kind, item_id):
     return {'ok': True, 'to': targets}
 
 
+def relink_task(db, user, kind, item_id, value):
+    """把一张图纸或一个图纸包挂到任务名下、换到另一个任务名下，或者取消关联（value 为空）。
+
+    图纸不一定要有任务，但挂在任务名下以后，审签和盖章的进度就记在那个任务里，最后一张盖章时任务自动完成。
+    图纸包里的图纸跟着图纸包走，不单独关联。能改的人：管理员、设计人，以及新旧任务的负责人和派发人。
+    """
+    require(kind in ('drawings', 'sets'), '操作不存在。', 404)
+    is_set = kind == 'sets'
+    obj = set_detail(db, user, item_id)['set'] if is_set else view_drawing(db, user, item_id)
+    require(is_set or not obj.get('set_id'), '图纸包里的图纸跟着图纸包走，请在图纸包上关联任务。', 409)
+    require(one(db, 'projects', obj['project_id'])['status'] != 'closed', '项目已关闭，不能再更改关联任务。', 409)
+    table = 'drawing_sets' if is_set else 'drawings'
+    uid = user['id']
+    old_id = db.execute(f'SELECT task_id FROM {table} WHERE id=?', (item_id,)).fetchone()[0]
+    old = db.execute('SELECT assignee_id,created_by FROM tasks WHERE id=?', (old_id,)).fetchone() if old_id else None
+    insider = manages(user) or uid == obj['author_id'] or bool(old and uid in (old['assignee_id'], old['created_by']))
+    if value in (None, '', 0, '0'):
+        require(insider, '只有设计人、任务的负责人或派发人可以取消关联。', 403)
+        new_id = None
+    else:
+        new_id = ident(value, '关联任务')
+        task = db.execute('SELECT * FROM tasks WHERE id=?', (new_id,)).fetchone()
+        require(task and task['project_id'] == obj['project_id'], '关联任务不属于这个项目。', 409)
+        require(task['status'] != 'done', '这个任务已经完成，不能再往里加图纸。', 409)
+        require(insider or uid in (task['assignee_id'], task['created_by']), '只有设计人、任务的负责人或派发人可以关联。', 403)
+        if task['status'] == 'pending':
+            db.execute("UPDATE tasks SET status='progress',updated_at=? WHERE id=?", (now(), new_id))
+    db.execute(f'UPDATE {table} SET task_id=? WHERE id=?', (new_id, item_id))
+    # 换过来的图纸可能已经全部盖章：两边的任务都按「图纸全部盖章即完成」再判断一次。
+    complete_sealed_task(db, new_id)
+    complete_sealed_task(db, old_id)
+    return {'ok': True, 'task_id': new_id}
+
+
 def delivery_action(db,user,kind,item,action,data):
     if action=='nudge':
         return nudge(db,user,kind,item)
+    if action=='link':
+        return relink_task(db,user,kind,item,(data or {}).get('task_id'))
     if kind=='tasks' and action=='receive':
         task=one(db,'tasks',item)
         require(task['assignee_id']==user['id'],'只有任务负责人可签收。',403)
@@ -2365,7 +2500,8 @@ def state(db, user):
     scope = project_scope_sql(user)
     params = {'uid': uid}
     projects = rows(db, f'SELECT * FROM projects WHERE id IN ({scope}) ORDER BY updated_at DESC,id DESC', params)
-    joined = (f'SELECT {DRAWING_LIST}, {SHEET_SINCE} AS stage_since, v.size AS file_size, v.pdf_state AS pdf_state, v.pdf_pages AS pdf_pages, v.sign_rev AS sign_rev '
+    # task_title：图纸挂在哪个任务名下。审签人不一定看得到那个任务，但要知道这份图纸是为哪件事出的，所以只带上任务名称。
+    joined = (f'SELECT {DRAWING_LIST}, {SHEET_SINCE} AS stage_since, (SELECT t.title FROM tasks t WHERE t.id=d.task_id) AS task_title, v.size AS file_size, v.pdf_state AS pdf_state, v.pdf_pages AS pdf_pages, v.sign_rev AS sign_rev '
               'FROM drawings d LEFT JOIN drawing_versions v ON v.drawing_id=d.id AND v.version=d.version ')
     if is_admin:
         tasks = rows(db, f'SELECT * FROM tasks WHERE project_id IN ({scope}) ORDER BY id DESC', params)
@@ -2391,7 +2527,7 @@ def state(db, user):
         index[pid]['assignments'].append({'title':title, 'assignee_id':assignee})
     project_stats(db, projects, scope, params)
     cutoff = (datetime.now() - timedelta(minutes=STAMP_WAIT_MINUTES)).isoformat(timespec='seconds')
-    packages = rows(db, f'''SELECT s.*, {SET_SINCE} AS stage_since,
+    packages = rows(db, f'''SELECT s.*, {SET_SINCE} AS stage_since, (SELECT t.title FROM tasks t WHERE t.id=s.task_id) AS task_title,
                              (SELECT COUNT(*) FROM drawings d WHERE d.set_id=s.id) AS count,
                              (SELECT COUNT(*) FROM drawings d WHERE d.set_id=s.id AND d.status='stamped') AS stamped_count,
                              (SELECT COUNT(*) FROM drawings d JOIN drawing_versions v

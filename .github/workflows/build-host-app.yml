@@ -114,6 +114,10 @@ jobs:
           $project = (Invoke-WebRequest "$base/project.js" -UseBasicParsing).StatusCode
           $dash = (Invoke-WebRequest "$base/dash.js" -UseBasicParsing).StatusCode
           if ($dash -ne 200 -or $page -notmatch 'dash\.js') { throw 'The project overview and notification script (dash.js) is not served or not loaded by the page.' }
+          $cover = (Invoke-WebRequest "$base/cover.js" -UseBasicParsing).StatusCode
+          $hover = (Invoke-WebRequest "$base/hover.js" -UseBasicParsing).StatusCode
+          $covers = (Invoke-WebRequest "$base/covers.css" -UseBasicParsing).StatusCode
+          if ($cover -ne 200 -or $hover -ne 200 -or $covers -ne 200 -or $page -notmatch 'cover\.js' -or $page -notmatch 'hover\.js' -or $page -notmatch 'covers\.css') { throw 'The project cover and hover card files (cover.js, hover.js, covers.css) are not served or not loaded by the page.' }
           if ($views -ne 200 -or $style -ne 200 -or $project -ne 200) { throw 'The view script, the project page script or the style sheet of the redesigned interface is not served.' }
           if ($app -notmatch 'lk-top' -or $page -notmatch 'views\.js' -or $page -notmatch 'project\.js') { throw 'The pages are not the redesigned interface.' }
           "Host answers on $base; demo mode: $($session.demo); password-free trial: $($session.passwordless)"

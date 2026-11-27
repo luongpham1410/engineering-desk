@@ -26,6 +26,7 @@ import uuid
 
 import workflow as wf
 import pet_skins
+import library
 MODULE_ERRORS = {}
 
 
@@ -67,6 +68,9 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'),
           '/views.js': ('views.js', 'text/javascript; charset=utf-8'),
           '/project.js': ('project.js', 'text/javascript; charset=utf-8'),
           '/dash.js': ('dash.js', 'text/javascript; charset=utf-8'),
+          '/cover.js': ('cover.js', 'text/javascript; charset=utf-8'),
+          '/hover.js': ('hover.js', 'text/javascript; charset=utf-8'),
+          '/covers.css': ('covers.css', 'text/css; charset=utf-8'),
           '/overview.css': ('overview.css', 'text/css; charset=utf-8'),
           # 界面细化：对比度、字号、表格、概览布局等，在原有样式之上生效。
           '/refine.css': ('refine.css', 'text/css; charset=utf-8'),
@@ -344,7 +348,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header('Content-Type', mime)
         self.send_header('Content-Length', str(length))
-        self.send_header('Cache-Control', 'no-store')
+        # 默认不缓存；个别地址带版本号的资源（项目封面）自己给了缓存头，就用它的。
+        if not any(name.lower() == 'cache-control' for name, _ in headers):
+            self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Referrer-Policy', 'same-origin')
         self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'")
@@ -654,7 +660,7 @@ class Handler(BaseHTTPRequestHandler):
             with wf.database(location,write=True) as db:
                 result = wf.save_personal_signature(db,user['id'],png)
             return self.respond(result)
-        data = self.read_json(2 * 1024 * 1024) if markup or (match and match[3]=='decision') else self.read_json()
+        data = self.read_json(2 * 1024 * 1024) if markup or (match and match[3]=='decision') or path.endswith('/cover') else self.read_json()
         if method == 'POST' and markup:
             with wf.database(location,write=True) as db:
                 result = wf.markup_page(db,user,*map(int,markup.groups()),data=data)
@@ -683,7 +689,12 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 STAMP_SLOTS.release()
             return self.respond(result)
-        action_match=re.fullmatch(r'/api/(drawings|sets|tasks)/([1-9][0-9]*)/(annotations|issue|receive|return|nudge)',path)
+        cover_match=re.fullmatch(r'/api/projects/([1-9][0-9]{0,14})/cover',path)
+        if method=='POST' and cover_match:
+            with wf.database(location,write=True) as db:
+                result=wf.set_project_cover(db,user,int(cover_match[1]),data)
+            return self.respond(result)
+        action_match=re.fullmatch(r'/api/(drawings|sets|tasks)/([1-9][0-9]*)/(annotations|issue|receive|return|nudge|link)',path)
         if method=='POST' and action_match:
             kind,record_id,action=action_match.groups()
             with wf.database(location,write=True) as db:
@@ -1067,6 +1078,16 @@ class Handler(BaseHTTPRequestHandler):
                              (user['id'],skin[1])).fetchone()
             wf.require(row, '桌宠素材不存在。', 404)
             return row['atlas'], (), 'image/webp'
+        cover = re.fullmatch(r'/api/projects/([1-9][0-9]{0,14})/cover', path)
+        if cover:
+            kind, blob = wf.project_cover(db, user, int(cover[1]))
+            # 地址里带着封面的版本号，换了封面地址就变，所以可以让浏览器一直缓存。
+            return blob, [('Cache-Control', 'private, max-age=31536000, immutable')], kind
+        if path == '/api/library':
+            return library.listing(), ()
+        if path == '/api/library/file':
+            data, name, kind, inline = library.read(parse_qs(urlsplit(self.path).query).get('path', [''])[0])
+            return data, [('Content-Disposition', Handler.disposition('inline' if inline else 'attachment', name))], kind
         if path == '/api/state':
             since=parse_qs(urlsplit(self.path).query).get('since',[''])[0]
             if since==wf.state_revision(db,user):

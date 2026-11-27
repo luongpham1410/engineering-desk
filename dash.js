@@ -238,7 +238,7 @@ function dashFeed(p){
   const list = state.feed.filter(e=>e.project_id===p.id && !seen.has(`${e.kind}:${e.ref}`) && seen.add(`${e.kind}:${e.ref}`)).slice(0,6);
   const row = e => {
     const m = member(e.actor_id);
-    return `<li><span class="pc-face">${m ? avatar(m) : '<span class="avatar" aria-hidden="true">?</span>'}</span><span class="fd-text"><span class="fd-line"><b>${esc(memberName(e.actor_id))}</b><span>${feedVerb(e)}</span></span>${feedRef(e)}${e.note && e.action==='returned' ? `<q class="fd-note">${esc(e.note)}</q>` : ''}</span>${ago(e.created_at)}</li>`;
+    return `<li><span class="pc-face${m ? ' is-link" role="button" tabindex="-1" data-action="view-person" data-id="'+m.id : ''}">${m ? avatar(m) : '<span class="avatar" aria-hidden="true">?</span>'}</span><span class="fd-text"><span class="fd-line">${personName(e.actor_id,'b')}<span>${feedVerb(e)}</span></span>${feedRef(e)}${e.note && e.action==='returned' ? `<q class="fd-note">${esc(e.note)}</q>` : ''}</span>${ago(e.created_at)}</li>`;
   };
   return dashCard('dc-feed','最近动态','近 30 天',list.length ? `<ul class="fd">${list.map(row).join('')}</ul>` : quiet('clock','近 30 天没有审签动态'));
 }
@@ -352,6 +352,7 @@ function notifPanel(){return document.getElementById('nt-panel');}
 function notifSync(){
   const panel = notifPanel();
   if(!state?.user){panel?.remove();notif.open = false;return;}
+  persistViews();
   if(notif.uid!==state.user.id){notif.uid = state.user.id;notif.known = null;}
   if(!notif.known) notifFresh();
   if(!notif.open){panel?.remove();return;}
@@ -463,20 +464,85 @@ function notifFresh(){
   }
 }
 
-/* ---------- 标准图库 ---------- */
-const gl = {q:'', cat:'', token:0};
+/* ---------- 标准图库 ----------
+   两个页签：
+   · 部门标准资料：包里自带的项目资料模板（desktop/assets/project-template.zip），十二个文件夹的规范、表格模板和图纸。
+     数据就在主机上，谁都能看；PDF 在弹窗里直接看，其余的下载。
+   · 通用图检索：办公室内网另一台电脑上的图纸服务（只有机械设计和管理员有这个页签）。连不上时说明原因。 */
+const gl = {tab:'lib', token:0};
+const lib = {files:null, error:'', q:'', dir:'', type:'', loading:false};
+const LIB_TYPES = [['dwg','图纸 DWG',['dwg','dxf']],['pdf','PDF',['pdf']],['word','Word',['doc','docx']],['excel','Excel',['xls','xlsx']],['other','其他',[]]];
+function libType(path){
+  const leaf = path.slice(path.lastIndexOf('/')+1), ext = leaf.includes('.') ? leaf.slice(leaf.lastIndexOf('.')+1).toLowerCase() : '';
+  return LIB_TYPES.find(([,,exts])=>exts.includes(ext))?.[0] || 'other';
+}
+function libSize(bytes){return bytes >= 1048576 ? `${(bytes/1048576).toFixed(1)} MB` : `${Math.max(1,Math.round(bytes/1024))} KB`;}
+function libUrl(path){return `/api/library/file?path=${encodeURIComponent(path)}`;}
+async function libLoad(){
+  if(lib.files || lib.loading) return;
+  lib.loading = true;
+  try{lib.files = (await api('library')).files || [];lib.error = '';}
+  catch(error){lib.files = [];lib.error = error.message;}
+  lib.loading = false;
+  if(navPage()==='general') render();
+}
+function libResults(){
+  const q = lib.q.trim().toLowerCase();
+  const inScope = f => (!lib.dir || f.path.startsWith(`${lib.dir}/`)) && (!q || f.path.toLowerCase().includes(q));
+  const scoped = lib.files.filter(inScope), shown = scoped.filter(f=>!lib.type || libType(f.path)===lib.type);
+  const count = id => scoped.filter(f=>!id || libType(f.path)===id).length;
+  const chips = `<div class="chips lb-types" role="group" aria-label="按类型筛选">${[['','全部'],...LIB_TYPES.map(([id,label])=>[id,label])].filter(([id])=>!id || count(id)).map(([id,label])=>`<button type="button" data-action="view-lib-type" data-id="${id}" aria-pressed="${lib.type===id}"><span>${label}</span><b>${count(id)}</b></button>`).join('')}</div>`;
+  const row = f => {
+    const at = f.path.lastIndexOf('/'), leaf = f.path.slice(at+1), folder = at < 0 ? '' : f.path.slice(0,at), type = libType(f.path);
+    const ext = leaf.includes('.') ? leaf.slice(leaf.lastIndexOf('.')+1).toUpperCase() : '';
+    const inline = ['pdf','txt','png','jpg','jpeg'].includes(ext.toLowerCase());
+    const name = inline ? `<a class="text-button lb-name" href="${esc(libUrl(f.path))}" target="_blank" rel="noopener" data-title="${esc(leaf)}" title="在弹窗里打开">${esc(leaf)}</a>` : `<a class="text-button lb-name" href="${esc(libUrl(f.path))}" download title="下载">${esc(leaf)}</a>`;
+    const where = lib.dir && folder.startsWith(lib.dir) ? folder.slice(lib.dir.length).replace(/^\//,'') : folder;
+    return `<tr><td class="wrap"><span class="lb-file"><span class="lb-ext ${type}">${esc(ext || '—')}</span>${name}</span></td><td class="wrap lb-where">${where ? esc(where.replaceAll('/',' / ')) : '<span class="muted">—</span>'}</td><td class="nowrap lb-num">${libSize(f.size)}</td><td class="nowrap">${esc(f.modified)}</td><td class="action-col"><span class="lb-acts">${inline ? `<a class="button compact" href="${esc(libUrl(f.path))}" target="_blank" rel="noopener" data-title="${esc(leaf)}">预览</a>` : ''}<a class="button icon compact" href="${esc(libUrl(f.path))}" download aria-label="下载" title="下载">${icon('download')}</a></span></td></tr>`;
+  };
+  const total = shown.reduce((sum,f)=>sum+f.size,0);
+  const body = shown.length ? table(['名称','所在文件夹','大小','修改日期',['','action-col']],shown.map(row),'标准资料') : quiet('search','没有符合条件的资料','换一个关键词，或者清空筛选。',`<button type="button" class="button" data-action="view-lib-clear">清空筛选</button>`);
+  return `<div class="lb-bar">${chips}<span class="lb-count" role="status">${shown.length} 个文件 · ${libSize(total)}</span></div>${body}`;
+}
+function libView(){
+  if(!lib.files){
+    queueMicrotask(libLoad);
+    return `<div class="gl-wait" role="status"><span class="spinner" aria-hidden="true"></span><span>正在读取标准资料</span></div>`;
+  }
+  if(!lib.files.length) return quiet('book',lib.error ? '读取标准资料失败' : '这台主机上没有标准资料包',lib.error ? esc(lib.error) : '标准资料随安装包一起发放（desktop/assets/project-template.zip）。把它放回主机的这个位置后刷新页面。');
+  const dirs = new Map();
+  for(const f of lib.files){const top = f.path.includes('/') ? f.path.slice(0,f.path.indexOf('/')) : '';if(top) dirs.set(top,(dirs.get(top) || 0)+1);}
+  if(lib.dir && !dirs.has(lib.dir)) lib.dir = '';
+  const dirButton = (id,label,count) => `<li><button type="button" class="lb-dir" data-action="view-lib-dir" data-id="${esc(id)}" aria-pressed="${lib.dir===id}">${icon(id ? 'folder' : 'layers')}<span>${esc(label)}</span><b>${count}</b></button></li>`;
+  return `<div class="lb"><nav class="lb-dirs" aria-label="文件夹"><ul>${dirButton('','全部资料',lib.files.length)}${[...dirs].map(([name,count])=>dirButton(name,name,count)).join('')}</ul></nav>
+    <div class="lb-main"><label class="search lb-search">${icon('search')}<input type="search" data-lib-q value="${esc(lib.q)}" aria-label="搜索文件名或文件夹" placeholder="搜索文件名或文件夹" autocomplete="off"></label><div id="lib-body">${libResults()}</div></div></div>`;
+}
+function libRefresh(){
+  const box = document.getElementById('lib-body');
+  if(box) box.innerHTML = libResults();
+  for(const b of document.querySelectorAll('.lb-dir')) b.setAttribute('aria-pressed',String(b.dataset.id===lib.dir));
+}
+document.addEventListener('input',event=>{
+  if(!event.target.matches?.('[data-lib-q]')) return;
+  lib.q = event.target.value;
+  libRefresh();
+});
 function generalSrc(){return `/tools/drawings/${GENERAL_DRAWINGS}/`;}
 function generalView(){
+  const tabs = [['lib','部门标准资料'],...(canSearchGeneral() ? [['search','通用图检索']] : [])];
+  if(!tabs.some(([id])=>id===gl.tab)) gl.tab = 'lib';
+  const tabsHtml = tabs.length > 1 ? `<div class="pp-tabs gl-tabs" role="tablist" aria-label="标准图库">${tabs.map(([id,label])=>`<button type="button" role="tab" data-action="view-gl-tab" data-id="${id}" aria-selected="${gl.tab===id}"><span>${label}</span></button>`).join('')}</div>` : '';
+  if(gl.tab==='lib') return `${pageHead('标准图库')}${tabsHtml}<p class="gl-lead">部门的项目资料模板：制图规范、评审表格、BOM 和装箱单模板、环控和设备图纸。PDF 可以直接预览，其余文件下载后打开。</p>${libView()}`;
   queueMicrotask(generalProbe);
-  return `${pageHead('标准图库','',btn('重新加载','general-reload',{icon:'refresh'}))}
-  <section class="panel general-panel" aria-label="标准图库" data-state="checking">
-    <div class="gl-wait" role="status"><span class="spinner" aria-hidden="true"></span><span>正在连接标准图库</span></div>
-    <iframe id="generalFrame" title="标准图库" referrerpolicy="no-referrer" hidden></iframe>
-    <div class="gl-down" hidden>${quiet('alert','连不上标准图库','标准图库的图纸不保存在工程协同台里，由办公室内网的图纸服务提供。这台电脑现在连不上那台电脑，所以这里没有内容。')}
+  return `${pageHead('标准图库','',btn('重新加载','general-reload',{icon:'refresh'}))}${tabsHtml}
+  <section class="panel general-panel" aria-label="通用图检索" data-state="checking">
+    <div class="gl-wait" role="status"><span class="spinner" aria-hidden="true"></span><span>正在连接通用图检索</span></div>
+    <iframe id="generalFrame" title="通用图检索" referrerpolicy="no-referrer" hidden></iframe>
+    <div class="gl-down" hidden>${quiet('alert','连不上通用图检索','通用图检索由办公室内网的图纸服务提供，不在工程协同台里。这台电脑现在连不上那台电脑，所以这里没有内容。部门的标准资料在左边的页签里，不受影响。')}
       <ol class="gl-steps"><li>在办公室网络里打开工程协同台，再点「重新加载」。</li><li>图纸服务换了电脑或地址时，请管理员在主机上设置 <code>GENERAL_DRAWINGS_URL</code>，然后重启后台。</li></ol>
       <p class="gl-why"><code data-gl-why></code></p>
       <button type="button" class="button primary" data-action="general-reload">${icon('refresh')}重新加载</button></div>
-  </section>${session.demo ? generalSample() : ''}`;
+  </section>`;
 }
 async function generalProbe(){
   const panel = document.querySelector('.general-panel');
@@ -501,51 +567,12 @@ async function generalProbe(){
     show('down',`图纸服务 10.1.15.111:8787 没有回应（HTTP ${response.status}）`);
   }catch(error){clearTimeout(slow);show('down',error.message);}
 }
-// 演示环境里的样例目录。名称和规格是虚构的，只为了让这一页有内容可看。
-const GL_SAMPLE = (()=>{
-  const families = [
-    ['底架与框架','TY-DJ','Q355B',[['20 尺舱体底架总图','6058×2438','A1'],['40 尺舱体底架总图','12192×2438','A0'],['底架纵梁 H200','H200×100×5.5×8','A3'],['底架横梁 [16a','[16a  L=2338','A3'],['角件 ISO 1161 上角件','178×162×118','A4'],['角件 ISO 1161 下角件','178×162×118','A4'],['叉车槽加强板','t=6  355×115','A4']]],
-    ['舱门与门锁','TY-CM','Q235B',[['单开检修门 900×2000','900×2000  t=2','A2'],['双开设备门 1800×2200','1800×2200  t=2','A2'],['门铰链 不锈钢 120','120×60  SUS304','A4'],['三点式门锁组件','L=1900','A3'],['门限位器','开启 120°','A4'],['门密封条安装详图','EPDM 20×15','A4']]],
-    ['吊装与运输','TY-DZ','Q355B',[['顶部吊耳 10 t','t=20  Φ60','A4'],['底部吊点加强节点','t=12','A3'],['运输固定扭锁座','ISO 1161','A4'],['吊装示意图 40 尺','四点起吊','A2'],['重心标识与吊装标识','—','A4']]],
-    ['通风与百叶','TY-TF','AL5052',[['防雨百叶 600×600','600×600  45°','A3'],['防雨百叶 800×1000','800×1000  45°','A3'],['防沙过滤网框','G4  592×592','A4'],['轴流风机安装座 Φ400','Φ400','A3'],['风道法兰 共板 30','TDF30','A4'],['排风罩','500×300','A3']]],
-    ['接地与防雷','TY-JD','T2 / Q235B',[['接地铜排 40×4','40×4  L=1000','A4'],['舱体接地端子','M12  不锈钢','A4'],['门跨接线安装图','BVR 6 mm²','A4'],['接地扁钢预留详图','-40×4','A3']]],
-    ['电缆支架与桥架','TY-DL','Q235B 热镀锌',[['电缆支架 L50×5','L50×5  L=600','A4'],['梯级式桥架 300×100','300×100','A3'],['槽式桥架 200×100','200×100','A3'],['底部进线封堵板','t=3  600×400','A3'],['电缆夹具 Φ40–Φ60','Φ40–Φ60','A4'],['穿墙格兰板 24 孔','M32×24','A3']]],
-    ['标识与铭牌','TY-BS','SUS304',[['产品铭牌 200×120','200×120  t=1','A4'],['高压危险标识','300×200','A4'],['设备位号牌','80×30','A4'],['舱体外标识布置图','—','A2']]],
-    ['紧固件与节点','TY-JG','8.8 级',[['高强螺栓连接节点 M16','M16×60','A4'],['侧墙板自攻钉节点','ST5.5×25','A4'],['屋面板搭接节点','搭接 120','A3'],['预埋螺套 M12','M12×30','A4'],['减振垫安装节点','60×60×20','A4']]],
-  ];
-  const rows = [];
-  for(const [cat,prefix,material,items] of families) items.forEach(([name,spec,size],i)=>rows.push({code:`${prefix}-${String(i+1).padStart(3,'0')}`,name,spec,cat,material,size,rev:'ABC'[(rows.length+i) % 3]}));
-  return rows;
-})();
-function generalSampleRows(){
-  const q = gl.q.trim().toLowerCase();
-  const rows = GL_SAMPLE.filter(r=>(!gl.cat || r.cat===gl.cat) && (!q || `${r.code} ${r.name} ${r.spec} ${r.material}`.toLowerCase().includes(q)));
-  const body = rows.length ? table(['图号','名称','规格','类别','材料','图幅','版本'],rows.map(r=>`<tr><td class="mono nowrap">${esc(r.code)}</td><td class="wrap">${esc(r.name)}</td><td class="nowrap">${esc(r.spec)}</td><td>${chip(r.cat)}</td><td class="nowrap">${esc(r.material)}</td><td>${r.size}</td><td>${r.rev}</td></tr>`),'样例目录') : quiet('search','没有符合条件的图纸','换一个关键词，或者清空筛选。',`<button type="button" class="button" data-action="view-gl-cat" data-id="">清空筛选</button>`);
-  return `<p class="gl-count" role="status"><span>共 ${GL_SAMPLE.length} 张</span><span>显示 ${rows.length} 张</span></p>${body}`;
-}
-function generalSample(){
-  const cats = [...new Set(GL_SAMPLE.map(r=>r.cat))];
-  const count = cat => GL_SAMPLE.filter(r=>!cat || r.cat===cat).length;
-  return `<section class="gl-sample" aria-label="样例目录"><header class="gl-head"><h2>样例目录</h2><span class="tag plain gray">样例数据</span><p>这是演示环境的样例，不是公司的标准图。正式环境里，这一页显示办公室图纸服务的检索页。</p></header>
-    <div class="view-tools"><label class="search">${icon('search')}<input type="search" data-gl-q value="${esc(gl.q)}" aria-label="搜索图号、名称、规格" placeholder="搜索图号、名称、规格"></label></div>
-    <div class="chips gl-cats" role="group" aria-label="类别">${[['','全部'],...cats.map(c=>[c,c])].map(([id,label])=>`<button type="button" data-action="view-gl-cat" data-id="${esc(id)}" aria-pressed="${gl.cat===id}"><span>${label}</span><b>${count(id)}</b></button>`).join('')}</div>
-    <div id="gl-rows">${generalSampleRows()}</div></section>`;
-}
-function generalRefresh(){
-  const box = document.getElementById('gl-rows');
-  if(!box) return;
-  box.innerHTML = generalSampleRows();
-  for(const b of document.querySelectorAll('.gl-cats button')) b.setAttribute('aria-pressed',String(b.dataset.id===gl.cat));
-}
-document.addEventListener('input',event=>{
-  if(!event.target.matches?.('[data-gl-q]')) return;
-  gl.q = event.target.value;
-  generalRefresh();
-});
 
 /* ---------- 这几块的操作（由 project.js 的 pageAction 先交到这里） ---------- */
 function dashAction(button,action,id){
   if(action.startsWith('notif')) return notifAction(action,id);
+  if(typeof coverAction==='function' && coverAction(button,action,id)) return true;
+  if(typeof hoverAction==='function' && hoverAction(button,action,id)) return true;
   switch(action){
     case 'dash-status': viewState.ptab = 'tasks';viewState.ptasks = 'list';Object.assign(filters.ptasks,{q:'',status:id,who:''});render();return true;
     case 'dash-stage': viewState.ptab = 'drawings';viewState.pdrawings = id==='stamped' ? 'list' : 'board';Object.assign(filters.pdrawings,{q:'',status:id==='stamped' ? 'stamped' : ''});render();return true;
@@ -557,9 +584,26 @@ function dashAction(button,action,id){
       if(!on) drawCharts();
       return true;
     }
-    case 'gl-cat': gl.cat = id;if(!id){gl.q = '';const input = document.querySelector('[data-gl-q]');if(input) input.value = '';}generalRefresh();return true;
+    case 'gl-tab': gl.tab = id;render();document.querySelector(`.gl-tabs [data-id="${id}"]`)?.focus({preventScroll:true});return true;
+    case 'lib-dir': lib.dir = id;libRefresh();return true;
+    case 'lib-type': lib.type = id;libRefresh();return true;
+    case 'lib-find': {
+      const leaf = id.slice(id.lastIndexOf('/')+1);
+      if(typeof closeFind==='function') closeFind(true);
+      Object.assign(lib,{q:leaf,type:'',dir:''});gl.tab = 'lib';
+      go('general');
+      return true;
+    }
+    case 'lib-clear': Object.assign(lib,{q:'',type:'',dir:''});render();return true;
     case 'home-pfilter': board.pfilter = id;render();return true;
+    case 'noop': return true;
+    case 'sort': tt.dir = tt.sort===id ? -tt.dir : 1;tt.sort = id;render();return true;
+    case 'row-toggle': {const key = Number(id);if(tt.closed.has(key)) tt.closed.delete(key);else tt.closed.add(key);render();return true;}
+    case 'cell-edit': cellEdit(button,id,button.dataset.field);return true;
+    case 'status-menu': statusMenu(button,id);return true;
     case 'nudge': nudgeSend(button,button.dataset.kind,id);return true;
+    case 'sub-add': subAdd(id);return true;
+    case 'doc-link': docLink(button,button.dataset.kind,id,button.dataset.task);return true;
     case 'person': showPerson(id,button.dataset.project ?? (typeof projectCtx==='function' && projectCtx() && !button.closest('dialog') ? projectCtx() : ''));return true;
     case 'person-scope': personView.pid = id;{const m = dialog.dataset.view?.startsWith('person:') ? dialog.dataset.view.slice(7) : '';if(m) showPerson(m);}return true;
     case 'person-tasks': {
@@ -598,6 +642,8 @@ function dialogEntered(prev,isForm){
 function markDialog(kind,id){
   dialog.dataset.view = `${kind}:${id}`;
   dialogSettle(dialog.dataset.view);
+  if(kind==='drawing' || kind==='package') docLinkBar(kind,id);
+  if(kind==='task') taskDialogEdit(id);
 }
 function dialogSettle(view){
   const prev = dstack.pending;
@@ -623,6 +669,7 @@ function dialogReopen(view){
   if(kind==='package') return showPackage(existing(packages(),id));
   if(kind==='dispatch') return showDispatch(id);
   if(kind==='person') return showPerson(id);
+  if(kind==='cover') return coverPicker(id);
   if(kind==='member'){const m = existing(state.members,id);return asyncDetail(m.name,()=>api(`members/${encodeURIComponent(m.id)}`),renderMember,'member',m.id);}
   throw new Error('这条记录已不可见，请刷新后重试。');
 }
@@ -668,7 +715,7 @@ function personHtml(id){
   const note = hidden ? `<p class="pg-note">另有 ${hidden} 条任务你没有查看权限，只计入数量。</p>` : '';
   const projectRow = ({p,row}) => {
     const total = row.open+row.done;
-    return `<li><button type="button" class="pg-proj" data-action="project" data-id="${p.id}">${projectTile(p,'sm')}<span class="pl-name"><strong>${esc(p.name)}</strong><span class="mono">${esc(p.code)}</span></span><span class="pg-meter"><span class="pl-num"><b>${row.done}</b>/${total}${row.late ? `<span class="wait stall">逾期 ${row.late}</span>` : ''}</span><span class="dv-bar" aria-hidden="true">${row.done ? `<i class="f-stamped" style="flex:${row.done}"></i>` : ''}${row.open ? `<i class="f-rest" style="flex:${row.open}"></i>` : ''}</span></span></button></li>`;
+    return `<li><button type="button" class="pg-proj" data-action="project" data-id="${p.id}" data-hc-project="${p.id}">${projectTile(p,'sm')}<span class="pl-name"><strong>${esc(p.name)}</strong><span class="mono">${esc(p.code)}</span></span><span class="pg-meter"><span class="pl-num"><b>${row.done}</b>/${total}${row.late ? `<span class="wait stall">逾期 ${row.late}</span>` : ''}</span>${taskBarHtml(row.done,total)}</span></button></li>`;
   };
   const unit = e => `<li><button type="button" class="pk-unit" data-action="${e.pack ? 'package' : 'drawing'}" data-id="${e.id}"><i class="ty ${e.pack ? 'pack' : 'sheet'}" aria-hidden="true"></i><span class="ht-text"><span class="ht-title">${esc(e.title)}</span><span class="ht-sub">${FLOW_LABEL[e.status]} · ${esc(projectName(e.project_id))}</span></span>${waitChip(e)}</button></li>`;
   const block = (title,count,body) => `<section class="pk-block"><h3><span>${title}</span>${count ? `<b>${count}</b>` : ''}</h3>${body}</section>`;
@@ -768,3 +815,278 @@ document.addEventListener('keydown',event=>{
   if(to < 0 || to >= tabs.length) return;
   tabMove(bar,tab.dataset.id,tabs[to].dataset.id,event.key==='ArrowRight');
 });
+
+/* ---------- 图纸和任务的关联 ----------
+   图纸属于项目；可以（不是必须）挂在项目里的一个任务名下。挂上以后，这份图纸的审签和盖章进度记在那个任务里，
+   最后一张盖章时任务自动完成。三种挂法：从任务里上传、从任务里「关联已有图纸」、在图纸详情里选任务。
+   图纸包里的图纸跟着图纸包走。 */
+function docTask(e){return e.task_id ? state.tasks.find(t=>t.id===e.task_id) || {id:e.task_id,title:e.task_title || '',hidden:true} : null;}
+// 能往里挂图纸的任务：同一个项目里还没完成、我负责或我派发的；管理员是项目里全部没完成的任务。
+function linkableTasks(pid){
+  const uid = state.user.id;
+  return state.tasks.filter(t=>t.project_id===pid && t.status!=='done' && (isAdmin() || [t.assignee_id,t.created_by].includes(uid))).sort((a,b)=>Number(taskMine(b))-Number(taskMine(a)) || a.title.localeCompare(b.title,'zh-CN'));
+}
+function taskRefChip(e){
+  const t = docTask(e);
+  if(!t) return '';
+  return t.hidden ? `<span class="chip tref" title="关联任务：${esc(t.title)}">${icon('task')}<span>T-${t.id}</span></span>` : `<button type="button" class="chip tref" data-action="task" data-id="${t.id}" title="关联任务：${esc(t.title)}">${icon('task')}<span>T-${t.id}</span></button>`;
+}
+function docLinkBar(kind,id){
+  const pack = kind==='package', e = pack ? packages().find(s=>s.id===Number(id)) : state.drawings.find(x=>x.id===Number(id));
+  const body = dialog.querySelector('.dialog-body');
+  if(!e || !body || body.querySelector('.tl-bar')) return;
+  // 图纸包里的单张图纸：关联的是图纸包，这里只读显示。
+  const parent = !pack && e.set_id ? packages().find(s=>s.id===e.set_id) : null, owner = parent || e;
+  const t = docTask(owner), uid = state.user.id, tasks = parent ? [] : linkableTasks(e.project_id);
+  const insider = isAdmin() || e.author_id===uid || Boolean(t && !t.hidden && [t.assignee_id,t.created_by].includes(uid));
+  const open = project(e.project_id)?.status!=='closed';
+  const value = t ? (t.hidden ? `<span class="tl-task is-plain" title="这个任务不是派给你的，所以只显示名称"><span class="mono">T-${t.id}</span><span class="tl-title">${esc(t.title || '任务')}</span></span>` : `<button type="button" class="tl-task" data-action="task" data-id="${t.id}" title="打开任务"><span class="mono">T-${t.id}</span><span class="tl-title">${esc(t.title)}</span>${taskTag(t)}</button>`)
+    : `<span class="tl-none">${parent ? '所在的图纸包没有关联任务' : '未关联。挂到任务名下后，审签进度记在那个任务里。'}</span>`;
+  const item = x => `<button type="button" class="menu-item" role="menuitem" data-action="view-doc-link" data-kind="${pack ? 'sets' : 'drawings'}" data-id="${e.id}" data-task="${x.id}"${x.id===e.task_id ? ' disabled' : ''}><span class="mono tl-code">T-${x.id}</span><span>${esc(x.title)}</span></button>`;
+  const off = t && insider ? `<button type="button" class="menu-item" role="menuitem" data-tone="danger" data-action="view-doc-link" data-kind="${pack ? 'sets' : 'drawings'}" data-id="${e.id}" data-task="">${icon('close')}<span>取消关联</span></button>` : '';
+  const menu = !parent && open && (tasks.length || off) ? `<details class="menu tl-menu"><summary class="button compact">${t ? '更改' : '关联到任务'}</summary><div class="menu-list" role="menu">${tasks.map(item).join('') || '<p class="tl-empty">这个项目里没有你负责或派发的未完成任务</p>'}${off}</div></details>` : '';
+  body.insertAdjacentHTML('afterbegin',`<div class="tl-bar"><span class="tl-k">${icon('task')}<span>关联任务</span></span>${value}${parent ? '<span class="tl-note">跟随图纸包</span>' : ''}${menu}</div>`);
+}
+async function docLink(button,kind,id,task){
+  button.disabled = true;
+  try{
+    await api(`${kind}/${encodeURIComponent(id)}/link`,{method:'POST',body:{task_id:task || null}});
+    state = await api('state');
+    todoBaseline = todoMap(state);
+    const shown = dialog.open && dialog.dataset.view;
+    render();
+    if(shown) dialogReopen(shown);
+    showToast(task ? '已关联到任务，审签进度会记在任务里' : '已取消关联');
+  }catch(error){
+    if(button.isConnected) button.disabled = false;
+    showToast(error.message,true);
+  }
+}
+// 任务清单里「等我审签的图纸」的一行：点开就是这份图纸，右边的按钮写明要我做哪一步。
+function signRow(e){
+  const open = `data-action="${e.pack ? 'package' : 'drawing'}" data-id="${e.id}"`;
+  const verb = e.status==='draft' ? '去提交' : e.status==='returned' ? '去修改' : `去${FLOW_LABEL[e.status]}`;
+  return `<li class="ck-row sg-row"><button type="button" class="sg-open" ${open}><i class="ty ${e.pack ? 'pack' : 'sheet'}" aria-hidden="true"></i><span class="ht-text"><span class="ht-title">${esc(e.title)}</span><span class="ht-sub">${e.pack ? `${e.count} 张` : esc(e.code)} · ${esc(projectName(e.project_id))}</span></span></button>${taskRefChip(e)}${tag(drawingStatus,e.status)}${waitChip(e)}<button type="button" class="mini-act sg-go" ${open}>${verb}</button></li>`;
+}
+
+/* ---------- 第二十六版：表格里直接改、可以折叠和排序；条形都说明自己数的是什么 ---------- */
+// 一个人的姓名：点开是这个人的成员页。不可见的人只写文字。
+function personName(id,tagName='span'){
+  const m = member(id);
+  return m ? `<${tagName} class="pn" role="button" tabindex="0" data-action="view-person" data-id="${m.id}">${esc(m.name)}</${tagName}>` : `<${tagName}>${esc(memberName(id))}</${tagName}>`;
+}
+/* 条形：只在有东西可数的时候出现，鼠标停上去说明数的是什么；多段的每一段各有说明。 */
+// 鼠标提示是拼出来的一句话，界面是英文时逐词取英文再拼。
+const trw = text => window.I18N ? I18N.t(text) : text;
+const SHEET_WORD = {draft:'设计中',returned:'已退回',checking:'待标准化',reviewing:'待审核',approving:'待批准',awaiting_stamp:'待盖章',stamped:'已盖章'};
+function sheetBarHtml(counts){
+  const parts = SHEET_ORDER.filter(key=>counts[key]);
+  if(!parts.length) return '';
+  const text = `${trw('图纸')}: ${parts.map(key=>`${trw(SHEET_WORD[key])} ${counts[key]}`).join(' · ')}`;
+  return `<span class="dv-bar" role="img" aria-label="${esc(text)}" title="${esc(text)}">${parts.map(key=>`<i class="f-${key}" style="flex:${counts[key]}"></i>`).join('')}</span>`;
+}
+function taskBarHtml(done,total){
+  if(!total) return '';
+  const text = `${trw('任务')}: ${trw('已完成')} ${done} · ${trw('未完成')} ${total-done}`;
+  return `<span class="dv-bar" role="img" aria-label="${esc(text)}" title="${esc(text)}">${done ? `<i class="f-stamped" style="flex:${done}"></i>` : ''}${total > done ? `<i class="f-rest" style="flex:${total-done}"></i>` : ''}</span>`;
+}
+
+/* 可以收起的段落：图纸库里的「图纸包」「单张图纸」、任务清单里的分组。收起的状态在这一次使用期间记着。 */
+const tt = {sort:'', dir:1, closed:new Set(), folded:new Set()};
+function foldClosed(key){return tt.folded.has(key);}
+function foldHead(key,label,count){return `<p class="list-caption">${label} · ${count}</p>`;}
+function foldSection(key,label,count,html){
+  return `<details class="tsec" data-sec="${esc(key)}"${foldClosed(key) ? '' : ' open'}><summary class="list-caption">${icon('chevron')}<span>${label}</span><b>${count}</b></summary>${html}</details>`;
+}
+document.addEventListener('toggle',event=>{
+  const box = event.target;
+  if(!box.matches?.('details.tsec[data-sec]')) return;
+  if(box.open) tt.folded.delete(box.dataset.sec);else tt.folded.add(box.dataset.sec);
+},true);
+
+/* 任务表格：
+   · 有子任务的行前面有一个箭头，点一下收起或展开子任务；子任务缩进排在父任务下面。
+   · 点列名排序，再点一次倒过来。
+   · 名称和截止日期：派发人和管理员把鼠标移到格子上会出现一支笔，点了就在格子里改；回车或点别处保存，Esc 取消。
+   · 状态：我能改的任务，状态是一个按钮，点开列出现在能做的几步。别人不能改的，鼠标停上去写明谁能改。 */
+function taskMoves(t){
+  const open = taskKids(t).filter(k=>k.status!=='done').length, done = t.status==='done', mine = t.assignee_id===state.user.id;
+  return [
+    mine && !t.received_at && !done ? ['receive','签收任务',''] : null,
+    t.can_update && t.status==='pending' ? ['start','开始','progress'] : null,
+    t.can_update && t.status==='progress' ? ['finish','完成','done',Boolean(open)] : null,
+    t.can_update && t.status==='progress' ? ['back','改回待开始','pending'] : null,
+    (t.can_reopen ?? (t.can_update && done)) ? ['reopen',mine || !('can_reopen' in t) ? '重新打开' : '退回重做','progress'] : null
+  ].filter(Boolean);
+}
+function statusCell(t){
+  if(!taskMoves(t).length) return `<span class="tt-fixed" title="${esc(`状态由负责人 ${memberName(t.assignee_id)} 或管理员更新`)}">${taskTag(t)}</span>`;
+  return `<button type="button" class="tt-st" data-action="view-status-menu" data-id="${t.id}" aria-haspopup="menu" title="更改状态">${taskTag(t)}${icon('down')}</button>`;
+}
+const TASK_SORT = {
+  title:(a,b)=>a.title.localeCompare(b.title,'zh-CN'),
+  project:(a,b)=>projectName(a.project_id).localeCompare(projectName(b.project_id),'zh-CN'),
+  assignee:(a,b)=>memberName(a.assignee_id).localeCompare(memberName(b.assignee_id),'zh-CN'),
+  creator:(a,b)=>memberName(a.created_by).localeCompare(memberName(b.created_by),'zh-CN'),
+  due:(a,b)=>String(a.due_at || '9999').localeCompare(String(b.due_at || '9999')),
+  status:(a,b)=>['pending','progress','done'].indexOf(a.status)-['pending','progress','done'].indexOf(b.status)
+};
+function taskTableX(items,compact=false){
+  const ids = new Set(items.map(t=>t.id)), kidsOf = new Map();
+  for(const t of items) if(t.parent_id != null && ids.has(t.parent_id)){if(!kidsOf.has(t.parent_id)) kidsOf.set(t.parent_id,[]);kidsOf.get(t.parent_id).push(t);}
+  const order = list => TASK_SORT[tt.sort] ? [...list].sort((a,b)=>tt.dir*TASK_SORT[tt.sort](a,b)) : list;
+  const roots = order(items.filter(t=>t.parent_id == null || !ids.has(t.parent_id)));
+  const pen = (t,field,label) => t.can_edit ? `<button type="button" class="cell-edit" data-action="view-cell-edit" data-field="${field}" data-id="${t.id}" aria-label="${label}" title="${label}">${icon('edit')}</button>` : '';
+  const rows = [];
+  const walk = (t,depth) => {
+    const kids = kidsOf.get(t.id) || [], closed = tt.closed.has(t.id), done = kids.filter(k=>k.status==='done').length;
+    const toggle = kids.length ? `<button type="button" class="tt-toggle" data-action="view-row-toggle" data-id="${t.id}" aria-expanded="${!closed}" aria-label="${closed ? '展开子任务' : '收起子任务'}" title="${closed ? '展开子任务' : '收起子任务'}">${icon('chevron')}</button>` : '<i class="tt-pad" aria-hidden="true"></i>';
+    rows.push(`<tr class="row-link${depth ? ' is-sub' : ''}" data-action="task" data-id="${t.id}"><td class="wrap tt-title" style="--depth:${depth}"><span class="tt-line">${toggle}${taskKeyHtml(t)}${actionText(t.title,'task',t.id)}${kids.length ? `<span class="tt-kids" title="${esc(`${trw('子任务')}: ${trw('已完成')} ${done} / ${kids.length}`)}">${done}/${kids.length}</span>` : ''}${t.parent_id != null && !depth && !compact ? ` ${chip('子任务')}` : ''}${pen(t,'title','改名称')}${t.can_delegate && t.status!=='done' ? `<button type="button" class="cell-edit cell-add" data-action="view-sub-add" data-id="${t.id}" aria-label="添加子任务" title="添加子任务">${icon('plus')}</button>` : ''}</span></td>${compact ? '' : `<td class="wrap">${projectChip(t.project_id)}</td>`}<td>${who(t.assignee_id)}</td>${compact ? '' : `<td>${who(t.created_by)}</td>`}<td class="nowrap"><span class="tt-line">${isLate(t) ? dueLabel(t) : time(t.due_at)}${pen(t,'due','改截止日期')}</span></td><td>${statusCell(t)}</td></tr>`);
+    if(!closed) for(const kid of order(kids)) walk(kid,depth+1);
+  };
+  for(const t of roots) walk(t,0);
+  const cols = compact ? [['任务','title'],['负责人','assignee'],['截止日期','due'],['状态','status']] : [['任务','title'],['项目','project'],['负责人','assignee'],['派发人','creator'],['截止日期','due'],['状态','status']];
+  const head = cols.map(([label,key])=>`<th scope="col" class="th-sort" aria-sort="${tt.sort===key ? (tt.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-action="view-sort" data-id="${key}" title="按这一列排序">${headIcon(label)}<span>${label}</span><i class="th-arrow" aria-hidden="true"></i></button></th>`).join('');
+  // 列宽固定、名称一列吃掉剩下的宽度：窗口窄的时候名称被截断，截止日期和状态始终看得到。
+  const widths = compact ? ['',160,150,176] : ['',160,128,136,150,176];
+  const colgroup = `<colgroup>${widths.map(w=>w ? `<col style="width:${w}px">` : '<col>').join('')}</colgroup>`;
+  return `<div class="table-scroll" tabindex="0" role="region" aria-label="任务列表"><table class="table tt${compact ? ' is-compact' : ''}" aria-label="任务列表">${colgroup}<thead><tr>${head}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+}
+// 状态菜单浮在页面最上层，不会被表格的滚动区域裁掉。点别处、按 Esc、滚动时收起。
+function closeFloat(){document.getElementById('tt-float')?.remove();}
+function statusMenu(button,id){
+  const t = fromId(state.tasks,String(id));
+  const existing = document.getElementById('tt-float');
+  closeFloat();
+  if(!t || existing?.dataset.for===String(id)) return;
+  const menu = document.createElement('div');
+  menu.id = 'tt-float';menu.className = 'menu-list tt-float';menu.dataset.for = String(id);menu.setAttribute('role','menu');
+  menu.innerHTML = taskMoves(t).map(([key,label,to,off])=>`<button type="button" class="menu-item" role="menuitem" data-action="view-task-step" data-id="${t.id}" data-step="${key}"${off ? ' disabled title="还有子任务没完成"' : ''}><span>${label}</span>${to ? `<span class="st-to">${icon('arrow')}${tag(taskStatus,to)}</span>` : ''}</button>`).join('');
+  (button.closest('dialog') || document.body).append(menu);
+  const r = button.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+  menu.style.left = `${Math.max(8,Math.min(innerWidth-w-8,r.left))}px`;
+  menu.style.top = `${r.bottom+h+8 > innerHeight ? Math.max(8,r.top-h-4) : r.bottom+4}px`;
+  menu.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
+}
+document.addEventListener('pointerdown',event=>{if(!event.target.closest?.('#tt-float, .tt-st')) closeFloat();},true);
+document.addEventListener('keydown',event=>{if(event.key==='Escape' && document.getElementById('tt-float')){event.stopPropagation();event.preventDefault();closeFloat();}},true);
+document.addEventListener('scroll',closeFloat,true);
+document.addEventListener('click',event=>{if(event.target.closest?.('#tt-float .menu-item')) queueMicrotask(closeFloat);},true);
+
+/* 在原地改：名称、截止日期、说明。保存后左下角提示，可以撤销。 */
+function refreshViews(){
+  const shown = dialog.open && dialog.dataset.view;
+  render();
+  if(shown) dialogReopen(shown);
+}
+async function taskEdit(t,field,value,old,undo=false){
+  const key = {due:'due_at',title:'title',description:'description'}[field], what = {due:'截止日期',title:'任务名称',description:'任务说明'}[field];
+  try{
+    await api(`tasks/${encodeURIComponent(t.id)}`,{method:'PATCH',body:{[key]:value}});
+    state = await api('state');
+    todoBaseline = todoMap(state);
+    refreshViews();
+    if(undo) showToast(`已恢复原来的${what}`);
+    else toastAction(`${what}已修改`,'撤销',()=>taskEdit(t,field,old,value,true));
+  }catch(error){
+    refreshViews();
+    showToast(error.message,true);
+  }
+}
+function cellEdit(button,id,field){
+  const t = fromId(state.tasks,String(id)), host = button.closest('.tt-line, .ie-host');
+  if(!t || !host) return;
+  const old = field==='due' ? String(t.due_at).slice(0,10) : field==='description' ? t.description : t.title;
+  const control = field==='due' ? `<input class="ie" type="date" value="${esc(old)}" aria-label="截止日期">` : field==='description' ? `<textarea class="ie" rows="4" maxlength="4000" aria-label="任务说明">${esc(old)}</textarea>` : `<input class="ie" type="text" maxlength="160" value="${esc(old)}" aria-label="任务名称">`;
+  host.classList.add('is-editing');
+  host.innerHTML = `<span class="ie-wrap">${control}${field==='description' ? `<span class="ie-acts"><button type="button" class="button compact primary" data-ie="save">保存</button><button type="button" class="button compact" data-ie="cancel">取消</button></span>` : ''}</span>`;
+  const input = host.querySelector('.ie');
+  input.focus({preventScroll:true});
+  if(field!=='due') input.select();
+  let closed = false;
+  const finish = save => {
+    if(closed) return;
+    closed = true;
+    const value = input.value.trim();
+    if(!save || value===old || !value && field!=='description') return refreshViews();
+    taskEdit(t,field,value,old);
+  };
+  input.addEventListener('keydown',event=>{
+    if(event.key==='Escape'){event.preventDefault();event.stopPropagation();finish(false);}
+    else if(event.key==='Enter' && (field!=='description' || event.metaKey || event.ctrlKey)){event.preventDefault();finish(true);}
+  });
+  if(field==='description'){
+    host.querySelector('[data-ie=save]').onclick = () => finish(true);
+    host.querySelector('[data-ie=cancel]').onclick = () => finish(false);
+  }else input.addEventListener('blur',()=>finish(true));
+}
+// 正在格子里改的时候，点输入框不能触发这一行本身的「打开任务」。
+document.addEventListener('click',event=>{if(event.target.closest?.('.ie-wrap')) event.stopPropagation();},true);
+
+/* 任务详情里也在原地改：标题旁边、截止日期旁边、说明下面各有一支笔。不能改的人，鼠标停在截止日期上写明谁能改。 */
+function taskDialogEdit(id){
+  const t = fromId(state.tasks,String(id)), head = dialog.querySelector('.dialog-head'), title = dialog.querySelector('#dialog-title');
+  if(!t || !head || !title) return;
+  const pen = (field,label,cls='cell-edit') => `<button type="button" class="${cls}" data-action="view-cell-edit" data-field="${field}" data-id="${t.id}" aria-label="${label}" title="${label}">${icon('edit')}</button>`;
+  const due = [...dialog.querySelectorAll('.fr > div')].find(row=>row.querySelector('dt span')?.textContent.trim()==='截止日期')?.querySelector('dd');
+  if(!t.can_edit){
+    if(due && t.status!=='done') due.title = `截止日期由派发人 ${memberName(t.created_by)} 或管理员修改`;
+    return;
+  }
+  title.classList.add('ie-host');
+  title.insertAdjacentHTML('beforeend',pen('title','改名称'));
+  if(due){due.classList.add('ie-host');due.insertAdjacentHTML('beforeend',pen('due','改截止日期'));}
+  const desc = dialog.querySelector('.dl-main > .description');
+  if(desc){desc.classList.add('ie-host');desc.insertAdjacentHTML('beforeend',pen('description','改说明'));}
+  else dialog.querySelector('.tk-head')?.insertAdjacentHTML('afterend',`<p class="description ie-host is-empty"><button type="button" class="text-button" data-action="view-cell-edit" data-field="description" data-id="${t.id}">${icon('plus')}添加说明</button></p>`);
+}
+
+/* 甘特图：拖条形右端改截止日期（派发人和管理员）。松手保存，可以撤销。 */
+const gdrag = {on:null, at:0};
+document.addEventListener('pointerdown',event=>{
+  const grip = event.target.closest?.('.gt-grip');
+  if(!grip || event.button!==0) return;
+  event.preventDefault();event.stopPropagation();
+  const bar = grip.closest('.gt-bar'), dw = GANTT_DAY[viewState.scale] || GANTT_DAY.month;
+  gdrag.on = {grip,bar,dw,x:event.clientX,w:bar.offsetWidth,days:0,id:grip.dataset.grip,end:grip.dataset.end,label:bar.querySelector('span')?.textContent || ''};
+  bar.classList.add('is-drag');
+  try{grip.setPointerCapture(event.pointerId);}catch{/* 旧内核没有指针捕获也能拖 */}
+},true);
+document.addEventListener('pointermove',event=>{
+  const g = gdrag.on;
+  if(!g) return;
+  const least = 1-Math.round(g.w/g.dw);
+  g.days = Math.max(least,Math.round((event.clientX-g.x)/g.dw));
+  g.bar.style.width = `${g.w+g.days*g.dw}px`;
+  const to = addDays(dayOf(g.end),g.days);
+  g.bar.dataset.to = `${to.getMonth()+1}-${String(to.getDate()).padStart(2,'0')}`;
+});
+document.addEventListener('pointerup',()=>{
+  const g = gdrag.on;
+  if(!g) return;
+  gdrag.on = null;gdrag.at = Date.now();
+  g.bar.classList.remove('is-drag');
+  const t = fromId(state.tasks,String(g.id));
+  if(!g.days || !t) return render();
+  taskEdit(t,'due',dayKey(addDays(dayOf(g.end),g.days)),g.end);
+});
+// 拖完松手会带出一次点击，不能当成「打开任务」。
+document.addEventListener('click',event=>{if(Date.now()-gdrag.at < 350 && event.target.closest?.('.gt-bar')){event.stopPropagation();event.preventDefault();}},true);
+
+/* 记住每个页面上次用的视图（清单、表格、看板……）和甘特图的刻度，下次打开还是它。存在这台电脑的浏览器里。 */
+const VIEW_KEYS = ['tasks','drawings','ptasks','pdrawings','scale','group'];
+function persistViews(){
+  try{
+    const now = JSON.stringify(Object.fromEntries(VIEW_KEYS.map(key=>[key,viewState[key]])));
+    if(now!==persistViews.last){localStorage.setItem('desk.views',now);persistViews.last = now;}
+  }catch{/* 存不了就只在这一次有效 */}
+}
+(()=>{
+  try{
+    const saved = JSON.parse(localStorage.getItem('desk.views') || '{}');
+    for(const key of VIEW_KEYS){
+      const ok = VIEWS[key] ? VIEWS[key].some(([id])=>id===saved[key]) : key==='scale' ? ['week','month','quarter'].includes(saved[key]) : typeof saved[key]==='string';
+      if(ok) viewState[key] = saved[key];
+    }
+  }catch{/* 读不到就用默认视图 */}
+})();

@@ -101,6 +101,9 @@ PROJECTS = [
     ('PC-2025-039', '泰国罗勇工业园配电舱', '已交付归档。', -70, 'closed', 6, 9, [], []),
 ]
 
+# 封面：这几个项目由人挑了图库里的图，其余的不选，让系统按项目名称自动配（光伏、储能、变电……）。
+COVERS = {'PC-2026-018': 'desert', 'PC-2026-035': 'coast', 'PC-2026-036': 'mountains', 'PC-2026-041': 'contour', 'PRJ-2026-001': 'factory'}
+
 # 项目编号 -> [(任务名称, 负责人, 截止（天）, 状态, 已签收, [子任务...])]；子任务：(名称, 负责人, 截止（天）, 状态, 已签收)
 TASKS = {
     'PC-2026-018': [
@@ -270,6 +273,8 @@ def build(path):
             project_id[code] = db.execute('SELECT id FROM projects WHERE code=?', (code,)).fetchone()[0]
         db.execute("UPDATE projects SET due_at=? WHERE code='PRJ-2026-001'", (day(12),))
         db.execute("UPDATE projects SET due_at=? WHERE code='PRJ-2026-002'", (day(-2),))
+        for code, key in COVERS.items():
+            wf.set_project_cover(db, owner, db.execute('SELECT id FROM projects WHERE code=?', (code,)).fetchone()['id'], {'gallery': key})
 
         # ---- 任务与子任务：一级任务由超级管理员派给组长，子任务由组长派给自己组里的人 ----
         task_id = {}

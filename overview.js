@@ -115,19 +115,25 @@ function projectNow(p){
    · 一行「现在卡在哪」：等得最久的在审图纸在哪个环节、谁手里、几天；没有在审图纸就写下一个要到期的任务。
    · 底部：成员头像；我自己在这个项目里还有没做完的任务，就写出「我的任务 n」。
    点卡片出项目弹窗，不直接跳页。 */
+// 卡片封面上的快捷入口：平时不显示，鼠标移到卡片上或者键盘走到卡片里才出来，直接进这个项目的任务页、图纸页，或者派发任务。
+function projectQuick(p){
+  const jump = (tab,label,symbol) => `<button type="button" class="cv-btn" data-action="view-project-jump" data-id="${p.id}" data-tab="${tab}" title="${label}" aria-label="${label}">${icon(symbol)}</button>`;
+  return `<span class="cv-tools">${jump('tasks','打开任务页','task')}${jump('drawings','打开图纸页','file')}${p.status!=='closed' && canRootTask() ? `<button type="button" class="cv-btn" data-action="new-task" data-project="${p.id}" title="派发任务" aria-label="派发任务">${icon('plus')}</button>` : ''}</span>`;
+}
 function projectCard(p){
   const st = p.stats || {}, counts = sheetCounts(p), total = SHEET_ORDER.reduce((sum,key)=>sum+counts[key],0);
   const flight = counts.checking+counts.reviewing+counts.approving+counts.awaiting_stamp;
   const people = [...new Set((p.assignments || []).map(a=>a.assignee_id))].map(member).filter(Boolean);
-  const faces = people.slice(0,4).map(m=>`<span class="pc-face" title="${esc(m.name)}">${avatar(m)}</span>`).join('')+(people.length > 4 ? `<span class="pc-more">+${people.length-4}</span>` : '');
+  const faces = people.slice(0,4).map(m=>`<span class="pc-face is-link" role="button" tabindex="-1" data-action="view-person" data-id="${m.id}">${avatar(m)}</span>`).join('')+(people.length > 4 ? `<span class="pc-more">+${people.length-4}</span>` : '');
   const mine = state.tasks.filter(t=>t.project_id===p.id && taskMine(t) && t.status!=='done').length;
-  const sheetBar = `<span class="dv-bar" aria-hidden="true">${SHEET_ORDER.filter(key=>counts[key]).map(key=>`<i class="f-${key}" style="flex:${counts[key]}"></i>`).join('')}</span>`;
-  const taskBar = `<span class="dv-bar" aria-hidden="true">${st.tasks_done ? `<i class="f-stamped" style="flex:${st.tasks_done}"></i>` : ''}${st.tasks > st.tasks_done ? `<i class="f-rest" style="flex:${st.tasks-st.tasks_done}"></i>` : ''}</span>`;
+  const sheetBar = `${sheetBarHtml(counts)}`;
+  const taskBar = `${taskBarHtml(st.tasks_done || 0,st.tasks || 0)}`;
   const stat = (label,done,all,bar,extra='') => `<span class="pc-stat" title="${label==='图纸' ? '已盖章 / 全部图纸' : '已完成 / 全部任务'}"><span class="pc-k">${label}</span><span class="pc-v"><b>${done}</b><i>/${all}</i>${extra}</span>${bar}</span>`;
-  return `<li><div class="pc" role="button" tabindex="0" data-action="project" data-id="${p.id}"><span class="pc-head">${projectTile(p)}<span class="pc-titles"><strong class="pc-name">${esc(p.name)}</strong><span class="mono pc-code">${esc(p.code)}</span></span></span>
+  const closed = p.status==='closed';
+  return `<li><div class="pc has-cover${closed ? ' is-closed' : ''}" role="button" tabindex="0" data-action="project" data-id="${p.id}">${coverBox(p,'pc-cover',`${closed ? '<span class="cp-tag">已关闭</span>' : ''}${projectQuick(p)}`)}<span class="pc-head"><span class="pc-titles"><strong class="pc-name">${esc(p.name)}</strong><span class="mono pc-code">${esc(p.code)}</span></span></span>
     <span class="pc-stats">${stat('任务',st.tasks_done || 0,st.tasks || 0,taskBar,st.tasks_late ? `<span class="wait stall">逾期 ${st.tasks_late}</span>` : '')}${stat('图纸',counts.stamped,total,sheetBar,flight ? `<span class="pc-flight">在审 ${flight}</span>` : '')}</span>
     ${projectNow(p)}
-    <span class="pc-foot"><span class="pc-faces">${faces || '<span class="pc-none">尚未派发</span>'}</span>${mine ? `<span class="pc-mine">我的任务 <b>${mine}</b></span>` : ''}<span class="pc-due">${dueFact(p.due_at)}</span></span></div></li>`;
+    <span class="pc-foot"><span class="pc-faces">${faces || '<span class="pc-none">尚未派发</span>'}</span>${mine ? `<span class="pc-mine">我的任务 <b>${mine}</b></span>` : ''}<span class="pc-due">${dueFact(p.due_at,closed)}</span></span></div></li>`;
 }
 /* 首页的项目区按项目个数换排法，哪一种都要把这一行排满、排整齐：
    · 0 个：一句话说明项目从哪里来；能建项目的人给一个「新建项目」。
@@ -147,24 +153,24 @@ function projectFeature(p){
   const by = st.by_status || {pending:(st.tasks || 0)-(st.tasks_done || 0),progress:0,done:st.tasks_done || 0};
   const flight = counts.checking+counts.reviewing+counts.approving;
   const people = [...new Set((p.assignments || []).map(a=>a.assignee_id))].map(member).filter(Boolean);
-  const faces = people.slice(0,6).map(m=>`<span class="pc-face" title="${esc(m.name)}">${avatar(m)}</span>`).join('')+(people.length > 6 ? `<span class="pc-more">+${people.length-6}</span>` : '');
+  const faces = people.slice(0,6).map(m=>`<span class="pc-face is-link" role="button" tabindex="-1" data-action="view-person" data-id="${m.id}">${avatar(m)}</span>`).join('')+(people.length > 6 ? `<span class="pc-more">+${people.length-6}</span>` : '');
   const mine = state.tasks.filter(t=>t.project_id===p.id && taskMine(t) && t.status!=='done').length;
-  const sheetBar = `<span class="dv-bar" aria-hidden="true">${SHEET_ORDER.filter(key=>counts[key]).map(key=>`<i class="f-${key}" style="flex:${counts[key]}"></i>`).join('')}</span>`;
+  const sheetBar = `${sheetBarHtml(counts)}`;
   const split = [['待开始','plan',by.pending],['进行中','run',by.progress],['已完成','done',by.done]].map(([label,tone,n])=>`<li><i class="sw ${tone}"></i><span>${label}</span><b>${n}</b></li>`).join('');
   const stages = [['设计','s-draft',counts.draft+counts.returned],['在审','s-flight',flight],['待盖章','s-wait',counts.awaiting_stamp],['已盖章','s-stamped',counts.stamped]].map(([label,tone,n])=>`<li><i class="sw ${tone}"></i><span>${label}</span><b>${n}</b></li>`).join('');
   return `<li><div class="pc pf" role="button" tabindex="0" data-action="project" data-id="${p.id}">
-    <div class="pf-id"><span class="pc-head">${projectTile(p,'lg')}<span class="pc-titles"><strong class="pc-name">${esc(p.name)}</strong><span class="mono pc-code">${esc(p.code)}</span></span></span>${p.description ? `<p class="pf-desc">${esc(p.description)}</p>` : ''}<span class="pf-meta"><span class="pc-faces">${faces || '<span class="pc-none">尚未派发</span>'}</span>${mine ? `<span class="pc-mine">我的任务 <b>${mine}</b></span>` : ''}<span class="pc-due">${dueFact(p.due_at)}</span></span></div>
+    <div class="pf-id">${coverBox(p,'pf-cover',projectQuick(p))}<span class="pc-head"><span class="pc-titles"><strong class="pc-name">${esc(p.name)}</strong><span class="mono pc-code">${esc(p.code)}</span></span></span>${p.description ? `<p class="pf-desc">${esc(p.description)}</p>` : ''}<span class="pf-meta"><span class="pc-faces">${faces || '<span class="pc-none">尚未派发</span>'}</span>${mine ? `<span class="pc-mine">我的任务 <b>${mine}</b></span>` : ''}<span class="pc-due">${dueFact(p.due_at)}</span></span></div>
     <div class="pf-zone pf-tasks"><span class="pc-k">任务</span><div class="pf-ring">${st.tasks ? `${ringMeter(st.tasks_done || 0,st.tasks,'已完成')}<ul class="pf-legend">${split}${st.tasks_late ? `<li class="is-late"><i class="sw late"></i><span>其中逾期</span><b>${st.tasks_late}</b></li>` : ''}</ul>` : '<span class="pc-none">尚未派发</span>'}</div></div>
     <div class="pf-zone pf-sheets"><span class="pc-k">图纸</span>${total ? `<span class="pc-v"><b>${counts.stamped}</b><i>/${total}</i><span class="pf-unit">已盖章</span></span>${sheetBar}<ul class="pf-legend">${stages}</ul>` : '<span class="pc-none">还没有图纸</span>'}${projectNow(p)}</div></div></li>`;
 }
 // 紧凑的一行一个项目：用在首页「其余项目」里。
 function projectLine(p){
   const st = p.stats || {}, counts = sheetCounts(p), total = SHEET_ORDER.reduce((sum,key)=>sum+counts[key],0), flags = projectFlags(p);
-  const taskBar = `<span class="dv-bar" aria-hidden="true">${st.tasks_done ? `<i class="f-stamped" style="flex:${st.tasks_done}"></i>` : ''}${st.tasks > st.tasks_done ? `<i class="f-rest" style="flex:${st.tasks-st.tasks_done}"></i>` : ''}</span>`;
-  const sheetBar = `<span class="dv-bar" aria-hidden="true">${SHEET_ORDER.filter(key=>counts[key]).map(key=>`<i class="f-${key}" style="flex:${counts[key]}"></i>`).join('')}</span>`;
+  const taskBar = `${taskBarHtml(st.tasks_done || 0,st.tasks || 0)}`;
+  const sheetBar = `${sheetBarHtml(counts)}`;
   const meter = (label,done,all,bar) => `<span class="pl-meter" title="${label==='图纸' ? '已盖章 / 全部图纸' : '已完成 / 全部任务'}"><span class="pl-num"><span class="pc-k">${label}</span><b>${done}</b>/${all}</span>${bar}</span>`;
   const flag = st.tasks_late ? `<span class="wait stall">逾期 ${st.tasks_late}</span>` : flags.stall ? `<span class="wait stall">等待 ${projectStuck(p)} 天</span>` : '';
-  return `<li><div class="pl-row" role="button" tabindex="0" data-action="project" data-id="${p.id}">${projectTile(p,'sm')}<span class="pl-name"><strong>${esc(p.name)}</strong><span class="mono">${esc(p.code)}</span></span>${meter('任务',st.tasks_done || 0,st.tasks || 0,taskBar)}${meter('图纸',counts.stamped,total,sheetBar)}<span class="pl-flag">${flag}</span><span class="pl-due">${dueFact(p.due_at)}</span></div></li>`;
+  return `<li><div class="pl-row" role="button" tabindex="0" data-action="project" data-id="${p.id}" data-hc-project="${p.id}">${projectTile(p,'sm')}<span class="pl-name"><strong>${esc(p.name)}</strong><span class="mono">${esc(p.code)}</span></span>${meter('任务',st.tasks_done || 0,st.tasks || 0,taskBar)}${meter('图纸',counts.stamped,total,sheetBar)}<span class="pl-flag">${flag}</span><span class="pl-due">${dueFact(p.due_at)}</span></div></li>`;
 }
 function homeProjects(){
   const items = state.projects.filter(p=>p.status!=='closed').sort((x,y)=>projectUrgency(y)-projectUrgency(x) || String(x.due_at||'9999').localeCompare(String(y.due_at||'9999')) || byRecent(x,y));
@@ -200,7 +206,7 @@ function homeFresh(){
 function homeShortcuts(){
   const active = state.projects.some(p=>p.status!=='closed');
   const items = [canRootTask() && active ? ['派发任务','new-task','task'] : null, canDraw() && active ? ['上传图纸包','drawing-batch','upload'] : null, canDraw() && active ? ['新建单张图纸','new-drawing','file'] : null, Array.isArray(state.personal_tasks) ? ['新建个人任务','new-personal','clock'] : null,
-    ['连续翻图','viewer-list','layers'], canSearchGeneral() ? ['标准图库','#general','book'] : null, ['技术协议','#contracts','contract']].filter(Boolean);
+    ['连续翻图','viewer-list','layers'], ['标准图库','#general','book'], ['技术协议','#contracts','contract']].filter(Boolean);
   const inner = (label,symbol) => `<span class="sc-ico">${icon(symbol)}</span><span class="sc-label">${label}</span>`;
   return `<section class="home-short" aria-label="快捷入口"><h2>快捷入口</h2><div class="sc-row">${items.map(([label,action,symbol]) => action[0]==='#' ? `<a class="sc" href="${action}">${inner(label,symbol)}</a>` : `<button type="button" class="sc" data-action="${action}">${inner(label,symbol)}</button>`).join('')}</div></section>`;
 }
@@ -384,5 +390,8 @@ function overview(){
   // 版式照手绘稿：项目卡片一行；快捷入口一行；任务概览（宽）和待办（窄）并排；日历铺满一行。
   const nothing = !state.projects.length && !state.tasks.length && !actionItems().all.length;
   const body = nothing ? `${homeFresh()}${homeShortcuts()}${homeCalendar()}` : `${homeProjects()}${homeShortcuts()}<div class="home-grid"><div class="home-main">${homeTasks()}</div><aside class="home-side">${boardInbox()}</aside></div>${homeCalendar()}`;
-  return `<div id="ops-board" class="home${nothing ? ' is-fresh' : ''}"><header class="home-hello"><h1>${hello}，${esc(state.user.name)}</h1><p><span>${todayDate()}</span><span class="home-wk">周${'日一二三四五六'[now.getDay()]}</span></p></header>${body}</div>`;
+  // 问候语和日期写在首页封面上（cover.js）；封面隐藏了就是原来那一行字，鼠标移上去有「添加封面」。
+  const helloText = `<h1>${hello}，${esc(state.user.name)}</h1><p><span>${todayDate()}</span><span class="home-wk">周${'日一二三四五六'[now.getDay()]}</span></p>`;
+  const cover = typeof homeCover==='function' ? homeCover(helloText) : '';
+  return `<div id="ops-board" class="home${nothing ? ' is-fresh' : ''}">${cover || `<header class="home-hello">${helloText}${typeof homeCoverAdd==='function' ? homeCoverAdd() : ''}</header>`}${body}</div>`;
 }

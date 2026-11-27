@@ -14,3 +14,18 @@
 @media(prefers-reduced-motion:no-preference){#desk :is(header,#toolbar,footer){transition:background-color .2s cubic-bezier(.2,.75,.25,1),border-color .2s cubic-bezier(.2,.75,.25,1)}#sheet{animation:sheet-arrive .2s ease-out both}@keyframes sheet-arrive{from{opacity:.82;transform:translateY(4px)}to{opacity:1;transform:none}}}
 @media(prefers-reduced-motion:reduce){#desk :is(button,.tools a){transition:none!important}#sheet{animation:none!important}}
 @media(prefers-contrast:more){#desk :is(button,.tools a,select,#word textarea){border:1px solid currentColor}#permission{font-weight:700}}
+/* 第二十五版：批注工具条跟工作台用同一套颜色（蓝 #1868DB、4px 圆角），浅色主题为默认。 */
+:root[data-theme=light]{--review-bg:#F0F1F2;--review-bar:255 255 255;--review-ink:#292A2E;--review-hover:#F0F1F2;--review-sub:#505258;--edge:#D3D5D9;--accent:#1868DB}
+:root[data-theme=dark]{--accent:#8FB4FF}
+:root[data-theme] #desk :is(button,.tools a,select){border-radius:4px}
+:root[data-theme=light] #desk button[aria-pressed=true]{background:#E9F2FE;color:#1868DB}
+:root[data-theme=dark] #desk button[aria-pressed=true]{background:#1C2B4A;color:#A9C5FF}
+:root[data-theme] #permission{padding:2px 6px;border-radius:3px;background:rgb(127 127 127 / .16);color:var(--review-sub);font-size:12px;font-weight:600;cursor:help}
+:root[data-theme] #permission.is-edit{background:#E9F2FE;color:#1868DB}
+:root[data-theme=dark] #permission.is-edit{background:#1C2B4A;color:#A9C5FF}
+:root[data-theme] #word{border:1px solid var(--edge);border-radius:8px}
+:root[data-theme] #word textarea{width:320px;max-width:70vw;border-radius:4px;font:inherit;color:inherit;background:transparent}
+:root[data-theme] #word form{display:grid;gap:10px}
+:root[data-theme] #word form>div{display:flex;justify-content:flex-end;gap:8px}
+:root[data-theme] #word button{width:auto;height:32px;padding:0 12px;border:1px solid var(--edge);border-radius:4px}
+:root[data-theme] #word button[value=ok]{background:#1868DB;border-color:#1868DB;color:#fff}

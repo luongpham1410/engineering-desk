@@ -34,7 +34,7 @@ function resetViews(){
 }
 function viewOf(page){return page==='tasks' && filters.tasks.scope==='dispatch' ? 'list' : viewState[page];}
 function viewScopes(page){
-  if(page==='drawings') return [['all','全部'],['mine','与我有关']];
+  if(page==='drawings') return [['all','全部'],['mine','与我有关'],['loose','未关联任务']];
   const waiting = (state.dispatch_requests || []).filter(r=>r.status==='pending').length;
   return [['open','待我处理'],['mine','我负责'],['assigned','我派发'],['all','全部'],['dispatch',`跨组申请 ${waiting}`]];
 }
@@ -61,7 +61,7 @@ function workPage(page){
   const tools = page==='tasks'
     ? searchBar(page,'搜索任务名称、项目、负责人',taskStatus,true)
     : searchBar(page,'搜索图纸包名称、图号、名称、项目',drawingStatus,true);
-  return `${pageHead(nav[page][0],'',actions)}<section class="work" aria-label="${nav[page][0]}">${tabsHtml}<div class="view-tools">${scope}${page==='tasks' && f.scope!=='dispatch' ? peopleFilter(page) : ''}${tools}</div>${page==='drawings' ? conversionBanner() : ''}<div id="results-${page}" class="view-body view-${view}">${results(page).html}</div></section>${countInit(page)}`;
+  return `${pageHead(nav[page][0],'',actions)}<section class="work" aria-label="${nav[page][0]}">${tabsHtml}<div class="view-tools${page==='tasks' ? ' vt-2' : ''}">${scope}${page==='tasks' && f.scope!=='dispatch' ? peopleFilter(page) : ''}${tools}</div>${page==='drawings' ? conversionBanner() : ''}<div id="results-${page}" class="view-body view-${view}">${results(page).html}</div></section>${countInit(page)}`;
 }
 
 /* ---------- 取数：与列表视图同一套筛选条件 ---------- */
@@ -81,9 +81,9 @@ function shownPersonal(page){
 }
 function shownDrawings(page='drawings'){
   const f = viewFilter(page);
-  const packs = packages().filter(s => (!f.status || s.status===f.status) && (!f.project || String(s.project_id)===f.project) && (f.scope==='all' || packageMine(s)) && matches(f.q,s.name,projectName(s.project_id)))
+  const packs = packages().filter(s => (!f.status || s.status===f.status) && (!f.project || String(s.project_id)===f.project) && (f.scope==='all' || (f.scope==='loose' ? !s.task_id : packageMine(s))) && matches(f.q,s.name,projectName(s.project_id)))
     .map(s=>({...s,pack:true,title:s.name}));
-  const sheets = state.drawings.filter(d => !d.set_id && (!f.status || d.status===f.status) && (!f.project || String(d.project_id)===f.project) && (f.scope==='all' || drawingMine(d)) && matches(f.q,d.code,d.title,projectName(d.project_id),d.description));
+  const sheets = state.drawings.filter(d => !d.set_id && (!f.status || d.status===f.status) && (!f.project || String(d.project_id)===f.project) && (f.scope==='all' || (f.scope==='loose' ? !d.task_id : drawingMine(d))) && matches(f.q,d.code,d.title,projectName(d.project_id),d.description));
   return [...packs,...sheets].sort(byRecent);
 }
 function viewResults(page, includeHtml=true){
@@ -107,34 +107,22 @@ function canAddTask(page){
 }
 
 /* ---------- 小部件 ---------- */
+// 人名在哪里都是同一个可以点的小件：头像加姓名，点开是这个人的成员页（手上的任务、参与的项目、在手图纸）。
 function who(id){
   const m = member(id);
-  return `<span class="who">${m ? avatar(m) : '<span class="avatar" aria-hidden="true">?</span>'}<span>${esc(memberName(id))}</span></span>`;
+  if(!m) return `<span class="who"><span class="avatar" aria-hidden="true">?</span><span>${esc(memberName(id))}</span></span>`;
+  return `<span class="who is-link" role="button" tabindex="0" data-action="view-person" data-id="${m.id}">${avatar(m)}<span>${esc(m.name)}</span></span>`;
 }
 function chip(text,tone='gray'){return `<span class="chip ${tone}">${esc(text)}</span>`;}
 // 每个项目有一个固定的小色点（七种颜色轮着用），在卡片、表格、侧栏、甘特图里都是同一个颜色，扫一眼就知道是哪个项目的。
 function projectHue(id){return Number(id) % 7;}
 function projectDot(id){return `<i class="pj-dot" style="--pj:var(--pj-${projectHue(id)})" aria-hidden="true"></i>`;}
-function projectChip(id){return `<span class="chip pj">${projectDot(id)}<span>${esc(projectName(id))}</span></span>`;}
+function projectChip(id){return `<span class="chip pj"${project(id) ? ` data-hc-project="${id}"` : ''}>${projectDot(id)}<span>${esc(projectName(id))}</span></span>`;}
 // 每条任务有一个短编号（T-编号），卡片、表格、任务详情里都写着，口头或聊天里提到某条任务时好指认，搜索框里也能直接搜。
 function taskKey(t){return `T-${t.id}`;}
 function taskKeyHtml(t){return `<span class="jc-key"><i class="ty${t.parent_id != null ? ' sub' : ''}" aria-hidden="true"></i><span>${taskKey(t)}</span></span>`;}
-// 项目的图标：按项目名称里的词挑一个图形（储能是电池、光伏是太阳、变电站是铁塔……），配项目自己的颜色。
-// 侧栏、首页卡片、项目页标题、项目弹窗用的是同一个，看图形和颜色就认得出是哪个项目。
-const PJ_GLYPHS = {
-  battery:'<rect x="3" y="7" width="16" height="10" rx="2"/><path d="M22 10.5v3M7.5 10.5v3m3.5-3v3"/>',
-  sun:'<circle cx="12" cy="12" r="3.6"/><path d="M12 2.5v2.2m0 14.6v2.2M2.5 12h2.2m14.6 0h2.2M5.3 5.3l1.5 1.5m10.4 10.4 1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/>',
-  tower:'<path d="M8.5 21 12 3l3.5 18M6 8.5h12M7.2 14h9.6M4 5.5h16"/>',
-  bolt:'<path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z"/>',
-  gauge:'<path d="M4 17a8 8 0 1 1 16 0"/><path d="m12 17 4.2-5.4M12 17h.01"/>',
-  snow:'<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/><path d="m9.5 4.5 2.5 2 2.5-2m-5 15 2.5-2 2.5 2"/>',
-  wrench:'<path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L3.5 17.5l3 3 5.7-5.7a4 4 0 0 0 5.3-5.3l-2.6 2.6-2.2-.7-.7-2.2z"/>',
-  cabin:'<rect x="3" y="7" width="18" height="11" rx="1.5"/><path d="M7.5 7v11m4.5-11v11m4.500-11v11"/>',
-  cube:'<path d="m12 3 8 4.5v9L12 21l-8-4.500v-9zM12 12l8-4.500M12 12v9m0-9L4 7.500"/>'
-};
-const PJ_WORDS = [['储能','battery'],['光伏','sun'],['变电','tower'],['升压','tower'],['配电','bolt'],['电力','bolt'],['电气','bolt'],['检测','gauge'],['冷却','snow'],['散热','snow'],['暖通','snow'],['夹具','wrench'],['装配','wrench'],['改造','wrench'],['舱','cabin']];
-function projectGlyph(p){return PJ_WORDS.find(([word])=>String(p.name).includes(word))?.[1] || 'cube';}
-function projectTile(p,size=''){return `<span class="pj-tile ${size}" style="--pj:var(--pj-${projectHue(p.id)})" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${PJ_GLYPHS[projectGlyph(p)]}</svg></span>`;}
+// 项目的小方块：封面的缩略图（cover.js）。封面怎么来的见 cover.js 开头。
+function projectTile(p,size=''){return coverBox(p,`pj-cv ${size}`);}
 /* 负责人筛选（Jira 看板上方的那排头像）：点一个头像只看这个人的任务，再点一次取消。按手上未完成的任务数从多到少排。 */
 function peopleFilter(page){
   const f = filters[page], pid = inProject(page) ? projectCtx() : f.project;
@@ -205,7 +193,7 @@ function deliveryBar(p){
   const tasks = st.tasks ? `<span class="dv-task">任务 ${st.tasks_done}/${st.tasks}</span>` : '';
   if(!total) return `<div class="dv">${tasks || '<span class="dv-task">—</span>'}</div>`;
   const bar = SHEET_ORDER.filter(key=>counts[key]).map(key=>`<i class="f-${key}" style="flex:${counts[key]}"></i>`).join('');
-  return `<div class="dv" title="已盖章图纸 / 全部图纸"><span class="dv-bar" aria-hidden="true">${bar}</span><span class="dv-text">已盖章 ${counts.stamped}/${total}</span>${tasks}</div>`;
+  return `<div class="dv">${typeof sheetBarHtml==='function' ? sheetBarHtml(counts) : `<span class="dv-bar" aria-hidden="true">${bar}</span>`}<span class="dv-text">已盖章 ${counts.stamped}/${total}</span>${tasks}</div>`;
 }
 function deliveryPanel(p){
   const counts = sheetCounts(p), total = SHEET_ORDER.reduce((sum,key)=>sum+counts[key],0), st = p.stats;
@@ -226,7 +214,7 @@ function taskBoard(items,page='tasks'){
   // 「完成」的勾在右上角，鼠标移上去才出现（已完成的一直显示），卡片平时是干净的。
   const tick = (id,done,can) => can || done ? `<button type="button" class="ck-box jc-done" data-action="view-check" data-id="${id}" data-done="${done ? 1 : 0}" aria-pressed="${done}" aria-label="${done ? '标为未完成' : '标为已完成'}" title="${done ? '标为未完成' : '标为已完成'}"${can ? '' : ' disabled'}>${icon('check')}</button>` : '';
   const box = (id,done,can) => `<button type="button" class="ck-box" data-action="view-check" data-id="${id}" data-done="${done ? 1 : 0}" aria-pressed="${done}" aria-label="${done ? '标为未完成' : '标为已完成'}" title="${can ? (done ? '标为未完成' : '标为已完成') : '仅负责人可以更新'}"${can ? '' : ' disabled'}>${icon('check')}</button>`;
-  const face = id => member(id) ? `<span class="pc-face" title="${esc(memberName(id))}">${avatar(member(id))}</span>` : '';
+  const face = id => member(id) ? `<span class="pc-face is-link" role="button" tabindex="-1" data-action="view-person" data-id="${id}" title="${esc(memberName(id))}">${avatar(member(id))}</span>` : '';
   const card = t => {
     const done = t.status==='done';
     if(t.personal) return `<li><article class="kb-card tk-card jc${done ? ' is-done' : ''}" role="button" tabindex="0" data-action="personal" data-id="${t.id}" draggable="true" data-drag="p${t.id}"><h4>${esc(t.title)}</h4><p class="kb-chips">${chip('个人任务')}</p><footer><span class="jc-key"><i class="ty own" aria-hidden="true"></i></span><span class="kb-facts">${done ? '' : dueLabel(t)}${face(state.user.id)}</span></footer>${tick(`p${t.id}`,done,true)}</article></li>`;
@@ -319,9 +307,11 @@ document.addEventListener('keydown',event=>{
 /* ---------- 环节看板：图纸按审签环节分列，列头写数量和最久等待，等待最久的一列标为瓶颈 ---------- */
 function unitCard(e,bare=false){
   const holders = holdersOf(e).filter(id=>id != null).map(member).filter(Boolean);
-  const faces = e.status==='stamped' ? `<span class="kb-ok" title="已盖章">${icon('check')}</span>` : `${holders.slice(0,2).map(m=>`<span class="pc-face" title="${esc(m.name)}">${avatar(m)}</span>`).join('')}${holders.length > 2 ? `<span class="pc-more">+${holders.length-2}</span>` : ''}`;
-  const chips = `${bare ? '' : projectChip(e.project_id)}${e.version ? chip(`V${e.version}`) : ''}${e.status==='returned' ? chip('已退回','red') : ''}${signedChip(e)}`;
-  return `<li><article class="kb-card jc${isStalled(e) ? ' is-stalled' : ''}" role="button" tabindex="0" data-action="${unitAction(e)}" data-id="${e.id}"><h4>${esc(e.title)}</h4>${chips ? `<p class="kb-chips">${chips}</p>` : ''}<footer><span class="jc-key"><i class="ty ${e.pack ? 'pack' : 'sheet'}" aria-hidden="true"></i><span class="mono">${e.pack ? `${e.count} 张` : esc(e.code)}</span></span><span class="kb-facts">${e.status==='stamped' ? '' : waitChip(e)}${faces}</span></footer></article></li>`;
+  const faces = e.status==='stamped' ? `<span class="kb-ok" title="已盖章">${icon('check')}</span>` : `${holders.slice(0,2).map(m=>`<span class="pc-face is-link" role="button" tabindex="-1" data-action="view-person" data-id="${m.id}" title="${esc(m.name)}">${avatar(m)}</span>`).join('')}${holders.length > 2 ? `<span class="pc-more">+${holders.length-2}</span>` : ''}`;
+  const chips = `${bare ? '' : projectChip(e.project_id)}${e.status==='returned' ? chip('已退回','red') : ''}${signedChip(e)}${typeof taskRefChip==='function' ? taskRefChip(e) : ''}`;
+  // 图号是这张图的身份，单独占一行写全（看板的列窄，和等待时间、头像挤在一行时会被截成一个字母）；等待时间和在谁手里放在最下面一行。
+  const key = `<p class="kb-id"><i class="ty ${e.pack ? 'pack' : 'sheet'}" aria-hidden="true"></i><span class="mono">${e.pack ? `${e.count} 张` : esc(e.code)}</span>${e.version ? chip(`V${e.version}`) : ''}</p>`;
+  return `<li><article class="kb-card jc${isStalled(e) ? ' is-stalled' : ''}" role="button" tabindex="0" data-action="${unitAction(e)}" data-id="${e.id}"><h4>${esc(e.title)}</h4>${key}${chips ? `<p class="kb-chips">${chips}</p>` : ''}<footer>${e.status==='stamped' ? '<span></span>' : waitChip(e)}<span class="kb-facts">${faces}</span></footer></article></li>`;
 }
 function drawingBoard(items,page='drawings'){
   const f = viewFilter(page);
@@ -333,7 +323,7 @@ function drawingBoard(items,page='drawings'){
     const list = items.filter(e=>statuses.includes(e.status)).sort(key==='stamped' ? byRecent : byWait);
     const longest = maxOf(statuses);
     const worst = longest >= STALL_DAYS && longest === peak;
-    return `<section class="kb-col${worst ? ' is-worst' : ''}" data-step="${key}" aria-label="${label}"><header><i class="st-ico ${tone}" data-k="${key}" aria-hidden="true"></i><span class="kb-name">${label}</span><b>${list.length}</b>${longest ? `<span class="col-max${worst ? ' stall' : ''}" title="本环节最久的等待时间">${worst ? '<em>瓶颈</em>' : ''}<span>${longest} 天</span></span>` : ''}</header><ul>${list.map(e=>unitCard(e,inProject(page))).join('')}</ul>${key==='design' && upload ? `<button type="button" class="kb-add" data-action="drawing-batch"${addAttrs(page)}>${icon('plus')}<span>上传图纸包</span></button>` : ''}</section>`;
+    return `<section class="kb-col${worst ? ' is-worst' : ''}" data-step="${key}" aria-label="${label}"><header><i class="st-ico ${tone}" data-k="${key}" aria-hidden="true"></i><span class="kb-name">${label}</span><b>${list.length}</b>${longest ? `<span class="col-max${worst ? ' stall' : ''}" title="${worst ? '瓶颈：这一步等得最久' : '本环节最久的等待时间'}">${worst ? icon('alert') : ''}<span>${longest} 天</span></span>` : ''}</header><ul>${list.map(e=>unitCard(e,inProject(page))).join('')}</ul>${key==='design' && upload ? `<button type="button" class="kb-add" data-action="drawing-batch"${addAttrs(page)}>${icon('plus')}<span>上传图纸包</span></button>` : ''}</section>`;
   };
   return `<div class="kb kb-wide" data-board="drawings">${FLOW_STEPS.filter(([, ,statuses])=>!f.status || statuses.includes(f.status)).map(column).join('')}</div>`;
 }
@@ -403,7 +393,7 @@ function ganttView(items,page='tasks'){
     const label = `${t.title} · ${dayKey(start)} 至 ${dayKey(end)}`;
     // 条形够宽就把天数写在条形里（Lark 的写法），太窄才写在右边。
     const inside = width >= 56;
-    return `<button type="button" class="gt-bar ${taskTone(t)}" style="left:${left}px;width:${width}px" data-action="task" data-id="${t.id}" title="${esc(label)}" aria-label="${esc(label)}">${inside ? `<span>${length} 天</span>` : ''}</button>${inside ? '' : `<span class="gt-len" style="left:${left+width+6}px">${length} 天</span>`}`;
+    return `<button type="button" class="gt-bar ${taskTone(t)}" style="left:${left}px;width:${width}px" data-action="task" data-id="${t.id}" title="${esc(label)}" aria-label="${esc(label)}">${inside ? `<span>${length} 天</span>` : ''}${t.can_edit ? `<i class="gt-grip" data-grip="${t.id}" data-end="${dayKey(end)}" title="拖动改截止日期" aria-hidden="true"></i>` : ''}</button>${inside ? '' : `<span class="gt-len" style="left:${left+width+6}px">${length} 天</span>`}`;
   };
   let body = '';
   for(const [pid,list] of groups){
