@@ -871,6 +871,8 @@ def permissions_task(task, user, project):
             'can_update': active and (manages(user) or owner),
             # 名称、说明、截止日期是派发时定下的约定：由派发人和管理员改，负责人不能自己改期。
             'can_edit': active and task['status'] != 'done' and (manages(user) or task['created_by'] == user['id']),
+            # 删除和改负责人：同样是派发人和管理员的事。删除前还要看它下面有没有子任务、图纸、待审批的申请（见 delete_task）。
+            'can_delete': active and task['status'] != 'done' and (manages(user) or task['created_by'] == user['id']),
             'can_reopen': active and task['status'] == 'done' and (manages(user) or owner or task['created_by'] == user['id'])}
 
 
@@ -897,7 +899,9 @@ def dispatch_directory(db, user):
     routes = {}
     for i, p in people.items():
         # 不同管理分支可能共用同一个专业名称。
-        cross = (user['role'] != 'owner' and i != user['id'] and
+        # 直接派发：自己、自己的直属下级（不管小组名称是否相同，他的直属上级就是我，没有别人要问）、本组里在我下面的人。
+        # 其余都算跨组，包括在我下面、但属于别的小组的人：要先经他的直属上级同意，免得越过带他的人直接安排工作。
+        cross = (user['role'] != 'owner' and i != user['id'] and p['manager_id'] != user['id'] and
                  (p['team'] != user['team'] or user['id'] not in ancestors[i]))
         route = {'cross': cross}
         if cross:
@@ -1112,7 +1116,7 @@ def edit_task(db, user, task_id, data):
     task = one(db, 'tasks', task_id)
     project = one(db, 'projects', task['project_id'])
     require(can_view_project(db, user, project['id']), '记录不存在或不可访问。', 404)
-    require(isinstance(data, dict) and data and set(data) <= {'title', 'description', 'due_at'}, '这里只能修改任务的名称、说明和截止日期。')
+    require(isinstance(data, dict) and data and set(data) <= {'title', 'description', 'due_at', 'assignee_id'}, '这里只能修改任务的名称、说明、截止日期和负责人。')
     require(project['status'] != 'closed', '项目已关闭，任务不能再修改。', 409)
     require(task['status'] != 'done', '任务已经完成，不能再修改。需要改的话先重新打开任务。', 409)
     require(permissions_task(task, user, project)['can_edit'], '只有派发人或管理员可以修改任务的名称、说明和截止日期。', 403)
@@ -1127,8 +1131,40 @@ def edit_task(db, user, task_id, data):
             require(due <= parent['due_at'], f"子任务截止日期不得晚于上级任务（{parent['due_at'][:10]}）。", 409)
         latest = db.execute('SELECT MAX(due_at) FROM tasks WHERE parent_id=?', (task_id,)).fetchone()[0]
         require(not latest or due >= latest[:10], f'截止日期不能早于子任务的截止日期（{(latest or "")[:10]}）。', 409)
-    db.execute('UPDATE tasks SET title=?,description=?,due_at=?,updated_at=? WHERE id=?', (title, description, due, now(), task_id))
-    return {'id': task_id, 'title': title, 'description': description, 'due_at': due}
+    assignee, received = task['assignee_id'], task['received_at']
+    if 'assignee_id' in data and ident(data['assignee_id'], '负责人') != assignee:
+        # 换负责人：只能换给自己可以直接派发的人。跨组的人要先经对方直属上级审批，那条路是重新派发，不在这里绕过去。
+        assignee = ident(data['assignee_id'], '负责人')
+        route = dispatch_directory(db, one(db, 'members', user['id'])).get(assignee)
+        require(route is not None, '负责人不存在或已停用。', 409)
+        require(not route.get('cross'), '这位成员在别的小组，需要对方直属上级审批：请删除这条任务后重新派发。', 409)
+        require(not db.execute('SELECT 1 FROM tasks WHERE parent_id=? LIMIT 1', (task_id,)).fetchone(), '这条任务下面已经有子任务，不能换负责人。', 409)
+        received = now() if assignee == user['id'] else None     # 新的负责人要重新签收
+    db.execute('UPDATE tasks SET title=?,description=?,due_at=?,assignee_id=?,received_at=?,updated_at=? WHERE id=?', (title, description, due, assignee, received, now(), task_id))
+    return {'id': task_id, 'title': title, 'description': description, 'due_at': due, 'assignee_id': assignee}
+
+
+def delete_task(db, user, task_id):
+    """删除一条派错了或者不再需要的任务。
+
+    谁能删：派发人和管理员。已完成的任务是记录，不能删。
+    任务下面还挂着东西时不删，免得带走别人的工作：有子任务、名下有图纸或图纸包、有待审批的跨组申请，都要先处理。
+    """
+    task = one(db, 'tasks', task_id)
+    project = one(db, 'projects', task['project_id'])
+    require(can_view_project(db, user, project['id']), '记录不存在或不可访问。', 404)
+    require(project['status'] != 'closed', '项目已关闭，任务不能再删除。', 409)
+    require(task['status'] != 'done', '任务已经完成，不能删除。', 409)
+    require(permissions_task(task, user, project)['can_delete'], '只有派发人或管理员可以删除任务。', 403)
+    require(not db.execute('SELECT 1 FROM tasks WHERE parent_id=? LIMIT 1', (task_id,)).fetchone(), '这条任务下面还有子任务，请先删除或完成子任务。', 409)
+    require(not db.execute('SELECT 1 FROM drawings WHERE task_id=? LIMIT 1', (task_id,)).fetchone()
+            and not db.execute('SELECT 1 FROM drawing_sets WHERE task_id=? LIMIT 1', (task_id,)).fetchone(), '这条任务名下有图纸，请先把图纸改挂到别的任务。', 409)
+    require(not db.execute("SELECT 1 FROM dispatch_requests WHERE parent_id=? AND status='pending' LIMIT 1", (task_id,)).fetchone(), '这条任务下面有待审批的跨组申请，请先撤回。', 409)
+    db.execute('UPDATE dispatch_requests SET task_id=NULL WHERE task_id=?', (task_id,))
+    db.execute('UPDATE dispatch_requests SET parent_id=NULL WHERE parent_id=?', (task_id,))
+    db.execute("DELETE FROM nudges WHERE kind='task' AND ref_id=?", (task_id,))
+    db.execute('DELETE FROM tasks WHERE id=?', (task_id,))
+    return {'id': task_id, 'parent_id': task['parent_id'], 'title': task['title']}
 
 
 def update_task(db, user, task_id, data):
@@ -2507,10 +2543,12 @@ def state(db, user):
         tasks = rows(db, f'SELECT * FROM tasks WHERE project_id IN ({scope}) ORDER BY id DESC', params)
         drawings = rows(db, joined + f'WHERE d.project_id IN ({scope}) ORDER BY d.id DESC', params)
     else:
-        tasks = rows(db, '''WITH RECURSIVE scope(id) AS (
-                    SELECT id FROM tasks WHERE ? IN (created_by,assignee_id)
-                    UNION SELECT t.parent_id FROM tasks t JOIN scope s ON s.id=t.id WHERE t.parent_id IS NOT NULL
-                    ) SELECT t.* FROM tasks t JOIN scope s ON s.id=t.id ORDER BY t.id DESC''', (uid,))
+        # 看得到的任务：我派的、派给我的；它们上面的各级父任务（知道这件事属于哪一件）；
+        # 以及它们下面的各级子任务（我负责的任务下面，管理员或别人加的子任务也要看得到，不然任务卡着完成不了却不知道为什么）。
+        tasks = rows(db, '''WITH RECURSIVE mine(id) AS (SELECT id FROM tasks WHERE ? IN (created_by,assignee_id)),
+                    up(id) AS (SELECT id FROM mine UNION SELECT t.parent_id FROM tasks t JOIN up s ON s.id=t.id WHERE t.parent_id IS NOT NULL),
+                    down(id) AS (SELECT id FROM mine UNION SELECT t.id FROM tasks t JOIN down d ON t.parent_id=d.id)
+                    SELECT t.* FROM tasks t WHERE t.id IN (SELECT id FROM up UNION SELECT id FROM down) ORDER BY t.id DESC''', (uid,))
         drawings = rows(db, joined + 'WHERE ? IN (d.author_id,d.checker_id,d.reviewer_id,d.approver_id,d.stamper_id) '
                                     'OR d.project_id IN (SELECT project_id FROM route_cosigners WHERE member_id=?) '
                                     'ORDER BY d.id DESC', (uid, uid))

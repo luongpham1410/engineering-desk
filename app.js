@@ -21,6 +21,7 @@ const icons = {
   down:'<path d="m6 9 6 6 6-6"/>',
   menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
   close:'<path d="m6 6 12 12M6 18 18 6"/>',
+  trash:'<path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v6m4-6v6"/>',
   image:'<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.6-4.6L5 21"/>',
   maximize:'<rect x="4" y="4" width="16" height="16" rx="2"/>',
   restore:'<rect x="3" y="8" width="13" height="13" rx="2"/><path d="M8 8V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-3"/>',
@@ -392,7 +393,7 @@ async function init(){
   render();
 }
 function brand(link=false){
-  const inner = `<span class="brand-mark">${icon('layers')}</span><span>工程协同台<small>项目与图纸工作台</small></span>`;
+  const inner = `${brandMark()}<span>工程协同台<small>项目与图纸工作台</small></span>`;
   return link ? `<a class="brand" href="#overview" title="首页" aria-label="首页">${inner}</a>` : `<div class="brand">${inner}</div>`;
 }
 function accountList(){
@@ -426,7 +427,7 @@ function render(){
   // 外壳照 Jira 的排法：顶栏左边是收起按钮和名称，中间是搜索和「新建」，右边是工具和账号；侧栏是页面、项目列表、资料三段。
   const createMenu = create.length ? `<details class="menu lk-create"><summary class="button primary" title="新建">${icon('plus')}<span>新建</span></summary><div class="menu-list" role="menu">${create.map(([text,action,symbol]) => `<button type="button" class="menu-item" role="menuitem" data-action="${action}">${icon(symbol)}<span>${text}</span></button>`).join('')}</div></details>` : '';
   root.innerHTML = `<div class="shell lk jr${rail ? ' is-rail' : ''}"><header class="lk-top">
-    <div class="lk-lead"><button type="button" class="lk-toggle" data-action="view-side-toggle" aria-label="收起或展开导航" title="收起或展开导航" aria-pressed="${!rail}">${icon('sidebar')}</button><a class="lk-brand" href="#overview" title="首页"><span class="lk-mark" aria-hidden="true">${icon('layers')}</span><span class="lk-brand-text"><strong>国际技术部</strong><small><span>工程协同台</span>${session.demo ? ' · <span>演示环境</span>' : ''}</small></span></a></div>
+    <div class="lk-lead"><button type="button" class="lk-toggle" data-action="view-side-toggle" aria-label="收起或展开导航" title="收起或展开导航" aria-pressed="${!rail}">${icon('sidebar')}</button><a class="lk-brand${session?.brand ? ' has-logo' : ''}" href="#overview" title="首页" aria-label="工程协同台 首页">${brandMark()}${session?.brand ? (session.demo ? '<em class="lk-demo" title="演示环境：这里是样例数据">演示</em>' : '') : `<span class="lk-brand-text"><strong><span>工程协同台</span>${session.demo ? '<em class="lk-demo">演示</em>' : ''}</strong><small><span>国际技术部</span></small></span>`}</a></div>
     <div class="lk-mid"><label class="search lk-find-box">${icon('search')}<input type="search" data-quick-find autocomplete="off" aria-label="搜索项目、任务、图纸" placeholder="搜索"><kbd aria-hidden="true">/</kbd></label>${createMenu}</div>
     <div class="lk-tools">${window.I18N ? `<button type="button" class="button compact" data-lang-switch></button>` : ''}${typeof notifBell==='function' ? notifBell() : ''}<button type="button" class="button icon lk-help" data-action="view-help" aria-label="使用帮助" title="使用帮助" aria-haspopup="dialog">${icon('help')}</button><button type="button" class="button icon" data-action="refresh" aria-label="同步最新数据" title="同步最新数据">${icon('refresh')}</button><button type="button" class="button icon" data-action="settings" aria-label="设置" title="设置" aria-haspopup="dialog">${icon('settings')}</button><button type="button" class="identity" data-action="account" title="当前账号" aria-haspopup="dialog">${avatar(user)}<span><strong>${esc(user.name)}</strong><small>${roles[user.role][0]}</small></span>${icon('down')}</button></div>
   </header><aside class="lk-side"><nav class="lk-nav" aria-label="主导航">${workNav.map(link).join('')}</nav>${typeof sideProjects==='function' ? sideProjects() : `<nav class="lk-nav">${link('projects')}</nav>`}<nav class="lk-nav lk-more" aria-label="更多">${moreNav.map(link).join('')}</nav></aside><main class="main" id="main" tabindex="-1">${content}</main></div>`;
@@ -438,6 +439,11 @@ function render(){
   if(page === 'overview' && typeof tickOverviewClock==='function') tickOverviewClock();
   if(page === 'overview' && typeof maybeTour==='function') maybeTour();
   if(typeof notifSync==='function') notifSync();
+}
+// 单位标志：主机上放了 brand-logo 文件就只显示这张图，旁边不再写字（演示环境多一个「演示」小标，免得和正式数据弄混）；
+// 没放就写单位名称和「工程协同台」。标志是单位给的原图，只裁掉了四周的白边。
+function brandMark(){
+  return session?.brand ? `<img class="lk-logo" src="/brand-logo?v=${Number(session.brand)}" alt="TGOOD">` : `<span class="lk-wordmark" translate="no">TGOOD</span>`;
 }
 function searchBar(page, label, statuses, projects=false){
   const f = filters[page];
@@ -1428,7 +1434,7 @@ function showTask(t){
   // 顶部是进度条和下一步的那一个动作（见 project.js 的 taskHeader）；状态不再用下拉框去选。
   const head = typeof taskHeader==='function' ? taskHeader(t,descendants) : `<div class="detail-actions">${t.can_update ? btn('更新状态','task-status',{id:t.id,icon:'edit',primary:true}) : ''}</div>`;
   const finished = descendants.filter(item => item.status === 'done').length;
-  openDialog(t.title,detailLayout(`${head}${description(t.description)}${typeof subtaskSection==='function' ? subtaskSection(t,descendants) : descendants.length ? detail(`子任务（${finished}/${descendants.length}）`,taskTable(descendants,true)) : ''}${typeof taskDocsSection==='function' ? taskDocsSection(t) : ''}${t.parent_id != null ? detail('派发链',taskChain(t)) : ''}`,`${sideStatus(typeof taskTag==='function' ? taskTag(t) : tag(taskStatus,t.status))}${fieldRows([['所属项目',recordLink('project',t.project_id)],['负责人',recordLink('member',t.assignee_id)],['派发人',recordLink('member',t.created_by)],['截止日期',`<span class="${isLate(t) ? 'late' : ''}">${time(t.due_at)}${isLate(t) ? ' · 已逾期' : ''}</span>`],['派发时间',time(t.created_at,true)],['签收',t.received_at ? time(t.received_at,true) : '尚未签收'],['更新时间',time(t.updated_at,true)]])}`),{wide:true});
+  openDialog(t.title,detailLayout(`${head}${description(t.description)}${typeof subtaskSection==='function' ? subtaskSection(t,descendants) : descendants.length ? detail(`子任务（${finished}/${descendants.length}）`,taskTable(descendants,true)) : ''}${typeof taskDocsSection==='function' ? taskDocsSection(t) : ''}${t.parent_id != null ? detail('派发链',taskChain(t)) : ''}`,`${sideStatus(typeof taskTag==='function' ? taskTag(t) : tag(taskStatus,t.status))}${fieldRows([['所属项目',recordLink('project',t.project_id)],['负责人',recordLink('member',t.assignee_id)],['派发人',recordLink('member',t.created_by)],['截止日期',`<span class="${isLate(t) ? 'late' : ''}">${time(t.due_at)}${isLate(t) ? ' · 已逾期' : ''}</span>`],['更新时间',time(t.updated_at,true)]])}`),{wide:true});
   if(typeof taskNav==='function') taskNav(t);
   if(typeof markDialog==='function') markDialog('task',t.id);
 }
@@ -1446,7 +1452,11 @@ function showDispatch(id){
   const decision=(value,label)=>`<button type="submit" class="button${value==='approve'?' primary':''}" value="${value}">${label}</button>`;
   const form = r.needs_ack ? 'dispatch-ack' : approve || cancel ? 'dispatch-decision' : '';
   const acknowledge = r.needs_ack ? '<button type="submit" class="button primary">我已知晓</button>' : '';
-  openDialog('跨组派发申请',info+(approve?area('note','处理意见（退回时必填）','',{max:1000}):''),{id:r.id,form,footer:btn('关闭','close')+(cancel?decision('cancel','撤回申请'):'')+(approve?decision('reject','退回')+decision('approve','同意派发'):'')+acknowledge});
+  const stepState = r.status==='approved' ? 2 : r.status==='pending' ? 1 : -1;
+  const steps = [['申请',memberName(r.requester_id),true],['直属上级审批',memberName(r.approver_id),stepState > 1],['派给负责人',memberName(r.assignee_id),stepState > 1]];
+  const track = stepState < 0 ? '' : `<ol class="tk-steps dp-steps" aria-label="跨组派发的步骤">${steps.map(([label,name,ok],i)=>`<li class="${ok ? 'is-done' : i===stepState ? 'is-now' : ''}"><i aria-hidden="true">${ok ? icon('check') : ''}</i><b>${label}</b><small><span>${esc(name)}</span></small></li>`).join('')}</ol>`;
+  const next = r.status!=='pending' ? '' : `<p class="dp-next">${approve ? `同意后，任务会派给 ${esc(memberName(r.assignee_id))}，${esc(memberName(r.requester_id))} 会收到通知。退回要写明原因。` : cancel ? `${esc(memberName(r.approver_id))} 同意后，任务才会派给 ${esc(memberName(r.assignee_id))}；同意或退回你都会收到通知。` : `等 ${esc(memberName(r.approver_id))} 审批。`}</p>`;
+  openDialog('跨组派发申请',track+next+info+(approve?area('note','处理意见（退回时必填）','',{max:1000}):''),{id:r.id,form,footer:btn('关闭','close')+(cancel?decision('cancel','撤回申请'):'')+(approve?decision('reject','退回')+decision('approve','同意派发'):'')+acknowledge});
 }
 function reportingTree(nodes, row, priorityManager=null){
   const byId = new Map(nodes.map(n=>[n.id,n]));

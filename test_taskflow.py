@@ -108,6 +108,49 @@ with wf.database(path, write=True) as db:
     fails('a member still cannot create a top-level task', lambda: wf.create_tasks(db, worker, {'project_id': parent['project_id'], 'title': 'x', 'description': '', 'due_at': parent_due, 'assignee_ids': [worker['id']]}), 403)
     fails('the member cannot complete their task while their own step is open', lambda: wf.update_task(db, worker, own, {'status': 'done'}), 409)
     fails('a subtask cannot be added under a completed task', lambda: wf.create_tasks(db, m(1), {'project_id': parent['project_id'], 'parent_id': 4, 'title': 'x', 'description': '', 'due_at': parent_due, 'assignee_ids': [worker['id']]}), 403)
+    # 删除任务、换负责人：派发人和管理员可以；有子任务、已完成的不能删；跨组不能直接换
+    step_id = step['ids'][0]
+    check('the assignee of a task sees a subtask an administrator added under it', any(k['id'] == own for k in wf.state(db, lead)['tasks']))
+    check('the assigner and administrators see that they may delete', view(m(1), own)['can_delete'] and not view(lead, own)['can_delete'] and view(worker, step_id)['can_delete'])
+    fails('a task that still has subtasks cannot be deleted', lambda: wf.delete_task(db, m(1), own), 409)
+    fails('someone who did not assign the task cannot delete it', lambda: wf.delete_task(db, lead, own), 403)
+    fails('a completed task cannot be deleted', lambda: wf.delete_task(db, lead, 4), 409)
+    wf.nudge(db, m(1), 'tasks', own)
+    wf.delete_task(db, worker, step_id)
+    check('a member deletes the step they added for themselves', db.execute('SELECT 1 FROM tasks WHERE id=?', (step_id,)).fetchone() is None)
+    moved = wf.update_task(db, m(1), own, {'assignee_id': stranger['id']})
+    row = wf.one(db, 'tasks', own)
+    check('the assigner can hand a task to someone else, who must acknowledge it again', moved['assignee_id'] == stranger['id'] and row['assignee_id'] == stranger['id'] and row['received_at'] is None)
+    fails('the assignee cannot hand their task to someone else', lambda: wf.update_task(db, stranger, own, {'assignee_id': worker['id']}), 403)
+    mine = wf.create_tasks(db, lead, {'project_id': parent['project_id'], 'parent_id': 2, 'title': '核对门板开孔', 'description': '', 'due_at': parent_due, 'assignee_ids': [worker['id']]})['ids'][0]
+    across = next(i for i, r in wf.dispatch_directory(db, lead).items() if r.get('cross'))
+    fails('a task cannot be handed to another team without their manager', lambda: wf.update_task(db, lead, mine, {'assignee_id': across}), 409)
+    wf.delete_task(db, m(1), own)
+    check('deleting a task removes it and its reminders', db.execute('SELECT 1 FROM tasks WHERE id=?', (own,)).fetchone() is None and not db.execute("SELECT 1 FROM nudges WHERE kind='task' AND ref_id=?", (own,)).fetchone())
+    wf.delete_task(db, lead, mine)
+    # 跨组派发：直属下级不用审批；在我下面但属于别的小组的人，要经他的直属上级
+    # 演示库里没有一级管理员：临时让周八（10）当一级管理员，两位组长向他汇报，检查完再改回去。
+    db.execute('SAVEPOINT cross_team')
+    db.execute("UPDATE members SET role='admin',manager_id=1 WHERE id=10")
+    db.execute('UPDATE members SET manager_id=10 WHERE id IN (2,3)')
+    admin, below = m(10), m(5)                      # 李四（5）在机械组，直属上级是李组长（3），李组长向周八汇报
+    for boss in (admin, m(2), m(3)):
+        routes = wf.dispatch_directory(db, boss)
+        reports = [r['id'] for r in db.execute('SELECT id FROM members WHERE active=1 AND manager_id=?', (boss['id'],))]
+        check(f"{boss['name']} assigns to direct reports without approval and never approves their own request", bool(reports) and all(not routes[i]['cross'] for i in reports) and all(r.get('approver_id') != boss['id'] for r in routes.values() if r.get('cross')))
+    route = wf.dispatch_directory(db, admin)[below['id']]
+    check('someone two levels below, in a sub-team, goes through their line manager', route['cross'] and route['approver_id'] == 3 and not route.get('blocked'))
+    wf.create_tasks(db, m(1), {'project_id': parent['project_id'], 'title': '统筹接口核对', 'description': '', 'due_at': parent_due, 'assignee_ids': [10]})   # 让周八看得到这个项目
+    asked = wf.create_tasks(db, admin, {'project_id': parent['project_id'], 'title': '跨组核对接口', 'description': '', 'due_at': parent_due, 'assignee_ids': [below['id']]})
+    check('the assignment waits as a request and no task exists yet', not asked['ids'] and len(asked['request_ids']) == 1)
+    check('the line manager sees the request to approve', any(r['id'] == asked['request_ids'][0] and r['status'] == 'pending' and r['approver_id'] == 3 for r in wf.state(db, m(3))['dispatch_requests']))
+    fails('the requester cannot approve their own request', lambda: wf.decide_dispatch(db, admin, asked['request_ids'][0], {'decision': 'approve', 'note': ''}), 403)
+    wf.decide_dispatch(db, m(3), asked['request_ids'][0], {'decision': 'approve', 'note': ''})
+    made_task = db.execute('SELECT t.* FROM tasks t JOIN dispatch_requests r ON r.task_id=t.id WHERE r.id=?', (asked['request_ids'][0],)).fetchone()
+    check('after approval the task belongs to the assignee and names the requester as assigner', made_task is not None and made_task['assignee_id'] == below['id'] and made_task['created_by'] == admin['id'])
+    check('the requester sees the decision', any(r['id'] == asked['request_ids'][0] and r['status'] == 'approved' and r['decided_at'] for r in wf.state(db, admin)['dispatch_requests']))
+    db.execute('ROLLBACK TO cross_team')
+    db.execute('RELEASE cross_team')
     # 项目封面：图库、上传、清除；谁可以换
     import base64
     png = base64.b64encode(bytes.fromhex('89504e470d0a1a0a') + b'\x00' * 64).decode()

@@ -326,7 +326,9 @@ function taskHeader(t,kids){
   const more = '';
   const up = t.parent_id != null ? fromId(state.tasks,String(t.parent_id)) : null;
   const crumb = t.parent_id == null ? '' : up ? `<button type="button" class="tk-parent" data-action="task" data-id="${up.id}">${icon('back')}<span>父任务</span><b>${esc(up.title)}</b></button>` : `<p class="tk-parent"><span>父任务不可见</span></p>`;
-  return `<div class="tk-head" data-id="${t.id}">${crumb}${track}<div class="detail-actions">${status}${primary}${actor}${remind}${hint}</div></div>`;
+  const ask = subMode.mode==='self' && subMode.id===String(t.id) && t.can_delete
+    ? `<div class="tk-confirm" role="alertdialog" aria-label="删除任务"><span class="sub-ask">${icon('alert')}<span>删除这条任务？删除后不能恢复。${kids.length ? '它下面还有子任务，要先删除或完成子任务。' : ''}</span></span><button type="button" class="button compact danger" data-action="view-sub-del-yes" data-id="${t.id}"${kids.length ? ' disabled' : ''}>删除任务</button><button type="button" class="button compact" data-action="view-sub-mode" data-id="">取消</button></div>` : '';
+  return `<div class="tk-head" data-id="${t.id}">${crumb}${track}<div class="detail-actions">${status}${primary}${actor}${remind}${hint}</div>${ask}</div>`;
 }
 
 /* ---------- 子任务：父任务面板里的一个清单；派发完就落在这里 ----------
@@ -343,6 +345,86 @@ function parentChip(t){
    · 不能加的人看到一句话：谁可以加。
    · 普通成员可以把自己的任务拆成几步，只能留给自己（负责人一栏只有自己）；组长及以上可以派给别人。 */
 const subDraft = {id:'',assignee:'',due:''};
+// 清单里正在改或者正在确认删除的那一行（一次只有一行）；mode 为 self 时是任务面板自己的删除确认。
+const subMode = {id:'',mode:''};
+function directPeople(){
+  const routes = state.dispatch_routes || {};
+  return state.members.filter(m=>m.active!==0 && routes[m.id] && !routes[m.id].blocked && !routes[m.id].cross);
+}
+function subEditRow(k,parent){
+  const limit = parent?.due_at ? String(parent.due_at).slice(0,10) : '';
+  const hasKids = state.tasks.some(x=>x.parent_id===k.id);
+  // 换负责人只在自己可以直接派发的人里换；跨组的要重新派发走审批。下面已有子任务的不能换人。
+  const people = k.can_delete && !hasKids ? directPeople() : [];
+  if(!people.some(m=>m.id===k.assignee_id) && member(k.assignee_id)) people.unshift(member(k.assignee_id));
+  const options = people.map(m=>`<option value="${m.id}"${m.id===k.assignee_id ? ' selected' : ''}>${esc(m.name)} · ${esc(m.team || roles[m.role][0])}</option>`).join('');
+  return `<li class="sub-row is-editing" data-sub="${k.id}"><form class="sub-new sub-edit" data-sub-edit="${k.id}" novalidate><span class="sub-plus" aria-hidden="true">${icon('edit')}</span><input type="text" name="title" maxlength="160" autocomplete="off" value="${esc(k.title)}" aria-label="子任务名称"><select name="assignee" aria-label="负责人"${people.length < 2 ? ` disabled title="${hasKids ? '下面已有子任务，不能换负责人' : '没有可以直接改派的人'}"` : ''}>${options}</select><input type="date" name="due" value="${esc(String(k.due_at).slice(0,10))}"${limit ? ` max="${esc(limit)}"` : ''} aria-label="截止日期"><button type="submit" class="button primary compact">保存</button><button type="button" class="button compact" data-action="view-sub-mode" data-id="">取消</button><p class="sub-error" role="alert" hidden></p></form></li>`;
+}
+// 面板里换了内容再画一遍时，滚动位置留在原处。
+function reshowTask(id){
+  const t = fromId(state.tasks,String(id));
+  if(!t) return closeDialog();
+  const top = dialog.querySelector('.dialog-body')?.scrollTop || 0;
+  showTask(t);
+  const body = dialog.querySelector('.dialog-body');
+  if(body) body.scrollTop = top;
+}
+function subSetMode(id,mode){
+  Object.assign(subMode,{id:String(id || ''),mode:id ? mode : ''});
+  const shown = dialog.dataset.view?.startsWith('task:') ? dialog.dataset.view.slice(5) : '';
+  if(shown) reshowTask(shown);
+  if(id && mode==='edit') dialog.querySelector('.sub-edit input[name=title]')?.select();
+}
+async function subSave(form){
+  const k = fromId(state.tasks,String(form.dataset.subEdit)), error = form.querySelector('.sub-error');
+  if(!k) return subSetMode('','');
+  const title = form.elements.title.value.trim(), due = form.elements.due.value, assignee = Number(form.elements.assignee.value || k.assignee_id), max = form.elements.due.max;
+  const bad = !title ? ['title','请填写子任务名称。'] : !due ? ['due','请选择截止日期。'] : max && due > max ? ['due',`截止日期不能晚于父任务的 ${max}。`] : null;
+  for(const el of form.querySelectorAll('.is-bad')) el.classList.remove('is-bad');
+  if(bad){error.textContent = bad[1];error.hidden = false;form.elements[bad[0]].classList.add('is-bad');form.elements[bad[0]].focus();return;}
+  const body = {};
+  if(title!==k.title) body.title = title;
+  if(due!==String(k.due_at).slice(0,10)) body.due_at = due;
+  if(assignee!==k.assignee_id) body.assignee_id = assignee;
+  if(!Object.keys(body).length) return subSetMode('','');
+  form.querySelector('[type=submit]').disabled = true;
+  try{
+    await api(`tasks/${encodeURIComponent(k.id)}`,{method:'PATCH',body});
+    state = await api('state');
+    todoBaseline = todoMap(state);
+    Object.assign(subMode,{id:'',mode:''});
+    render();
+    reshowTask(k.parent_id ?? k.id);
+    flashNew([k.id],dialog);
+    showToast(!body.assignee_id ? '子任务已修改' : body.assignee_id===state.user.id ? '已改为自己负责' : `已改派给 ${memberName(body.assignee_id)}，需要对方重新签收`);
+  }catch(problem){
+    const submit = form.querySelector('[type=submit]');
+    if(submit?.isConnected) submit.disabled = false;
+    error.textContent = problem.message;
+    error.hidden = false;
+  }
+}
+async function taskDelete(id,button){
+  const t = fromId(state.tasks,String(id));
+  if(!t) return;
+  if(button) button.disabled = true;
+  try{
+    await api(`tasks/${encodeURIComponent(t.id)}`,{method:'DELETE',body:{}});
+    state = await api('state');
+    todoBaseline = todoMap(state);
+    Object.assign(subMode,{id:'',mode:''});
+    render();
+    // 删的是清单里的子任务：留在父任务面板。删的是面板里这条任务本身：回到它的父任务，没有父任务就关掉面板。
+    const shown = dialog.dataset.view?.startsWith('task:') ? dialog.dataset.view.slice(5) : '';
+    const back = shown && shown!==String(t.id) ? shown : t.parent_id != null ? String(t.parent_id) : '';
+    if(back && fromId(state.tasks,back)) reshowTask(back);
+    else closeDialog();
+    showToast(`已删除「${t.title}」`);
+  }catch(problem){
+    if(button?.isConnected) button.disabled = false;
+    showToast(problem.message,true);
+  }
+}
 function subQuickAdd(t){
   const routes = state.dispatch_routes || {};
   // 这里只列一步就能派到的人：本组的直接派发；跨组的要走审批，带着说明；抄送人还没定的（要另选）留给完整表单。
@@ -363,14 +445,20 @@ function subtaskSection(t,kids){
   const done = kids.filter(k=>k.status==='done').length;
   const row = k => {
     const finished = k.status==='done';
-    return `<li class="sub-row${finished ? ' is-done' : ''}" data-sub="${k.id}"><button type="button" class="ck-box" data-action="view-check" data-id="${k.id}" data-done="${finished ? 1 : 0}" aria-pressed="${finished}" aria-label="${finished ? '标为未完成' : '标为已完成'}" title="${k.can_update ? (finished ? '标为未完成' : '标为已完成') : '仅负责人可以更新'}"${k.can_update ? '' : ' disabled'}>${icon('check')}</button><button type="button" class="sub-title" data-action="task" data-id="${k.id}">${esc(k.title)}</button>${who(k.assignee_id)}<span class="sub-due">${finished ? '' : dueLabel(k)}</span><span class="sub-state">${stepButton(k,['receive']) || (finished ? '' : receiptChip(k)) || taskTag(k)}</span></li>`;
+    if(subMode.id===String(k.id) && subMode.mode==='edit' && k.can_edit) return subEditRow(k,t);
+    if(subMode.id===String(k.id) && subMode.mode==='del' && k.can_delete) return `<li class="sub-row is-confirm" data-sub="${k.id}"><span class="sub-ask">${icon('alert')}<span>删除「${esc(k.title)}」？删除后不能恢复。</span></span><button type="button" class="button compact danger" data-action="view-sub-del-yes" data-id="${k.id}">删除</button><button type="button" class="button compact" data-action="view-sub-mode" data-id="">取消</button></li>`;
+    // 改和删平时不占地方：鼠标移到这一行或者键盘走到这里才出现。能改的是派发人和管理员。
+    const acts = `${k.can_edit ? `<button type="button" class="cell-edit" data-action="view-sub-mode" data-id="${k.id}" data-mode="edit" aria-label="修改子任务" title="修改名称、负责人、截止日期">${icon('edit')}</button>` : ''}${k.can_delete ? `<button type="button" class="cell-edit" data-action="view-sub-mode" data-id="${k.id}" data-mode="del" aria-label="删除子任务" title="删除子任务">${icon('trash')}</button>` : ''}`;
+    return `<li class="sub-row${finished ? ' is-done' : ''}" data-sub="${k.id}"><button type="button" class="ck-box" data-action="view-check" data-id="${k.id}" data-done="${finished ? 1 : 0}" aria-pressed="${finished}" aria-label="${finished ? '标为未完成' : '标为已完成'}" title="${k.can_update ? (finished ? '标为未完成' : '标为已完成') : '仅负责人可以更新'}"${k.can_update ? '' : ' disabled'}>${icon('check')}</button><button type="button" class="sub-title" data-action="task" data-id="${k.id}">${esc(k.title)}</button>${who(k.assignee_id)}<span class="sub-due">${finished ? '' : dueLabel(k)}</span><span class="sub-state">${stepButton(k,['receive']) || (finished ? '' : receiptChip(k)) || taskTag(k)}</span><span class="sub-acts">${acts}</span></li>`;
   };
+  // 派给别的小组的人，要先等对方直属上级审批：审批前还不是任务，但发起人要在这里看得到它卡在谁那里。
+  const waiting = (state.dispatch_requests || []).filter(r=>r.parent_id===t.id && r.status==='pending').map(r=>`<li class="sub-row is-pending"><span class="sub-clock" aria-hidden="true">${icon('clock')}</span><button type="button" class="sub-title" data-action="dispatch" data-id="${r.id}">${esc(r.title)}</button>${who(r.assignee_id)}<span class="sub-due">${time(r.due_at)}</span><span class="sub-state"><span class="wait" title="跨组派发：对方直属上级同意后，任务才会派给负责人">待 ${esc(memberName(r.approver_id))} 审批</span></span><span class="sub-acts"></span></li>`).join('');
   const meter = kids.length ? `<span class="sub-meter"><b>${done}/${kids.length}</b><span class="dv-bar" aria-hidden="true">${done ? `<i class="f-stamped" style="flex:${done}"></i>` : ''}${kids.length > done ? `<i class="f-rest" style="flex:${kids.length-done}"></i>` : ''}</span></span>` : '';
   const add = can ? subQuickAdd(t) : '';
   const open = can && add ? `<button type="button" class="button compact sub-open" data-action="view-sub-add" data-id="${t.id}">${icon('plus')}添加子任务</button>` : '';
   const none = kids.length ? '' : `<p class="sub-none">${can ? (canRootTask() ? '还没有子任务。把这件事拆成几块，各有负责人和截止日期；全部完成后，这条任务才能完成。' : '还没有子任务。把这件事拆成几步，各有截止日期；全部完成后，这条任务才能完成。') : '还没有子任务。'}</p>`;
   const note = can ? '' : `<p class="sub-note">${icon('help')}<span>子任务由这条任务的负责人或管理员添加。</span></p>`;
-  return `<section class="detail-section sub-section"><h3><span>子任务</span>${meter}${open}</h3><div class="sub-list">${kids.length ? `<ul>${kids.map(row).join('')}</ul>` : none}${add}</div>${note}</section>`;
+  return `<section class="detail-section sub-section"><h3><span>子任务</span>${meter}${open}</h3><div class="sub-list">${kids.length || waiting ? `<ul>${kids.map(row).join('')}${waiting}</ul>` : none}${add}</div>${note}</section>`;
 }
 function subFocus(id){
   const input = dialog.querySelector(`.sub-new[data-sub-form="${CSS.escape(String(id))}"] input[name=title]`);
@@ -420,7 +508,11 @@ document.addEventListener('submit',event=>{
   if(!event.target.matches?.('.sub-new')) return;
   event.preventDefault();
   event.stopImmediatePropagation();
-  subSubmit(event.target);
+  if(event.target.matches('.sub-edit')) subSave(event.target);
+  else subSubmit(event.target);
+},true);
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape' && event.target.closest?.('.sub-edit')){event.preventDefault();event.stopPropagation();subSetMode('','');}
 },true);
 /* 派发之后：不弹结果窗，留在原地。子任务回到父任务的面板，新的一行闪一下；一级任务留在当前页，新卡片或新行闪一下。
    提示条写清楚派出了几个、几个要等跨组审批，并带一个「查看」。 */
@@ -910,7 +1002,7 @@ const TOUR = [
   ['.lk-mid','搜索与新建','按 / 搜索项目、任务、图纸；派发任务和上传图纸都在「新建」里。'],
   ['.lk-side','导航','首页、任务、图纸库在上面，进行中的项目列在下面，点一下就进项目页。'],
   ['.home-projects','项目','一张卡片一个项目：任务完成多少、图纸盖了几张、现在卡在谁手里。点开看概况。'],
-  ['.home-work','待我处理','要你签收、完成或审签的事都在这里，多数可以直接点按钮办完。'],
+  ['.home-work','待我处理','下一步在你这里的事：等你审批的跨组派发、等你审签的图纸、派给你的任务。多数可以直接点右边的按钮办完。'],
   ['.lk-help','随时再看','快捷键、任务流转和这段引导都在问号里。']
 ];
 const tour = {at:-1, pending:false};
@@ -961,7 +1053,7 @@ function showHelp(){
   const scenes = session.demo ? [[27,'还没有任何工作的新成员'],[28,'只参与一个项目的成员'],[13,'参与两个项目的成员'],[24,'参与三个项目的成员'],[18,'参与六个项目的设计人'],[2,'带十二个项目的组长'],[1,'看得到全部项目的超级管理员']].filter(([id])=>session.demoUsers?.some(m=>m.id===id)) : [];
   const scene = ([id,label]) => `<li><span>${label}</span><button type="button" class="button compact" data-action="demo-login" data-id="${id}"${id===state.user.id ? ' disabled' : ''}>${esc(session.demoUsers.find(m=>m.id===id).name)}</button></li>`;
   openDialog('使用帮助',`<div class="hp">${scenes.length ? `<section><h3>样例场景</h3><p class="hp-note">演示环境里可以直接换成下面的人，看内容多和内容少时页面各是什么样子。</p><ul class="hp-list hp-scenes">${scenes.map(scene).join('')}</ul></section>` : ''}
-    <section><h3>任务怎么流转</h3>${flow([['派发','组长或管理员'],['签收','负责人'],['进行中','负责人'],['完成','负责人']])}<p class="hp-note">派发人可以把已完成的任务退回重做；有子任务没完成时，上级任务不能完成。</p><p class="hp-note">怎么加子任务：打开一条任务，在「子任务」那一块点「添加子任务」，或者直接在清单最下面一行填名称、负责人和截止日期，按回车。任务表格里，鼠标移到一行上也有一个加号。</p><p class="hp-note">谁可以加子任务：这条任务的负责人和管理员。组长及以上可以派给别人；普通成员只能把自己的任务拆成几步留给自己。子任务的截止日期不能晚于父任务；子任务全部完成后，父任务才能完成。</p></section>
+    <section><h3>任务怎么流转</h3>${flow([['派发','组长或管理员'],['签收','负责人'],['进行中','负责人'],['完成','负责人']])}<p class="hp-note">派发人可以把已完成的任务退回重做；有子任务没完成时，上级任务不能完成。</p><p class="hp-note">跨组派发：把任务派给别的小组的人（包括你下面、但不直接向你汇报的人），要先经对方的直属上级同意。申请发出后，对方上级的「待我处理」里会多一条「待审批」；同意后任务才派给负责人，你和负责人都会收到通知；退回会写明原因。超级管理员派发不用审批。</p><p class="hp-note">改和删：派发人和管理员可以改任务的名称、说明、截止日期，可以改派给能直接派发的人，也可以删除还没完成、下面没有子任务和图纸的任务。在子任务清单里，鼠标移到一行上就有「改」和「删」。</p><p class="hp-note">怎么加子任务：打开一条任务，在「子任务」那一块点「添加子任务」，或者直接在清单最下面一行填名称、负责人和截止日期，按回车。任务表格里，鼠标移到一行上也有一个加号。</p><p class="hp-note">谁可以加子任务：这条任务的负责人和管理员。组长及以上可以派给别人；普通成员只能把自己的任务拆成几步留给自己。子任务的截止日期不能晚于父任务；子任务全部完成后，父任务才能完成。</p></section>
     <section><h3>图纸怎么审签</h3>${flow([['设计','设计人上传'],['标准化','标准化人'],['审核','审核人与会签人'],['批准','批准人与会签人'],['盖章','盖章人']])}</section>
     <section><h3>谁可以改什么</h3><ul class="hp-list hp-who"><li><span>任务的名称、说明、截止日期</span><b>派发人、管理员</b></li><li><span>任务的状态（签收、开始、完成）</span><b>负责人、管理员</b></li><li><span>把已完成的任务退回重做</span><b>派发人、管理员</b></li><li><span>把图纸关联到任务，或取消关联</span><b>设计人、任务负责人或派发人</b></li><li><span>在图纸上批注，通过或退回</span><b>当前环节的审签人</b></li><li><span>提醒对方</span><b>任务派发人、图纸的设计人和审签人</b></li></ul><p class="hp-note">能改的地方，鼠标移上去会出现一支笔；不能改的地方，鼠标停一下会写明谁能改。</p></section>
     <section><h3>任务和图纸怎么配合</h3><ul class="hp-tips"><li>任务是要做的事，图纸是做出来的东西。图纸属于项目，可以挂在一个任务名下。</li><li>要动手的事都在「任务」页的「待我处理」：派给你的任务，和等你提交、审签、盖章的图纸。</li><li>「图纸库」用来查找和翻看全部图纸，不用到这里找待办。</li><li>挂图纸有三种办法：在任务里上传；在任务里点「关联已有图纸」；在图纸详情最上面选任务。</li><li>审签在图纸详情里做：在图上批注，然后点「审签通过」或「退回修改」。从任务、待办、通知点进去是同一个界面。</li></ul></section>

@@ -4,7 +4,8 @@
    · 人：职位、小组，未完成 / 逾期 / 在手图纸三个数，最近到期的一件事。
    · 项目：封面、状态、截止，任务和图纸的进度，直接进任务页、图纸页或派发任务。
    · 图纸：第一页的缩略图、图号、版本、走到哪一步、在谁手里、等了几天、挂在哪个任务下，不用打开就知道是不是要找的那张。
-   · 侧栏入口：我的任务最近到期的几条、等我处理的图纸；侧栏收起成一列图标时，每个图标都有卡片，项目列表也在里面。
+   · 侧栏入口：只在侧栏收成一列图标时才有（名称、我的任务、等我处理的图纸、项目列表）；侧栏展开时入口的名称就在眼前，不弹。
+   哪些不弹（第三十版删掉的）：每一行都有的项目标签；已经把这个人的数写在旁边的成员名单、负荷表、成员页；图纸行里名称和图标以外的地方。
    触屏没有悬停，这一层不出现，原来的点击照旧。键盘用户按 Tab 到侧栏图标上同样会出卡片。 */
 const hov = {el:null,anchor:null,key:'',open:0,close:0};
 const HOVER_FINE = window.matchMedia('(hover:hover) and (pointer:fine)');
@@ -19,19 +20,20 @@ function hovClose(){
 function hovKind(target){
   const nav = target.closest('.lk-side a.lk-link');
   if(nav){
-    if(nav.classList.contains('lk-proj')) return {el:nav,kind:'project',id:nav.dataset.project,delay:hovRail() ? 140 : 360,side:'right'};
+    if(nav.classList.contains('lk-proj')) return {el:nav,kind:'project',id:nav.dataset.project,delay:hovRail() ? 180 : 520,side:'right'};
     const name = (nav.getAttribute('href') || '').slice(1);
     if(nav.classList.contains('lk-all') || !name) return null;
-    if(hovRail()) return {el:nav,kind:'nav',id:name,delay:140,side:'right'};
-    return ['tasks','drawings'].includes(name) ? {el:nav,kind:'nav',id:name,delay:380,side:'right'} : null;
+    // 侧栏展开时，入口的名称就写在那里，点一下就到，不再弹卡片；收成一列图标时才用卡片补上名称和内容。
+    return hovRail() ? {el:nav,kind:'nav',id:name,delay:180,side:'right'} : null;
   }
+  // 人：要停稳了才出（0.6 秒）。成员名单、人员负荷表、成员页里这个人的数已经写在旁边，不再出卡片。
   const person = target.closest('.who.is-link[data-id], .pc-face.is-link[data-id]');
-  if(person && !person.closest('.hc')) return {el:person,kind:'person',id:person.dataset.id,delay:340,side:'bottom'};
+  if(person && !person.closest('.hc, .org-row, .al-person, .person-dialog')) return {el:person,kind:'person',id:person.dataset.id,delay:600,side:'bottom'};
   const project = target.closest('[data-hc-project]');
-  if(project && !project.closest('.hc')) return {el:project,kind:'project',id:project.dataset.hcProject,delay:340,side:'bottom'};
-  // 图纸：列表、看板、弹窗里凡是点了会打开单张图纸的地方。停得久一点才出，免得扫一眼列表时一路弹。
+  if(project && !project.closest('.hc')) return {el:project,kind:'project',id:project.dataset.hcProject,delay:600,side:'bottom'};
+  // 图纸：只有鼠标停在名称或图标上才出缩略图，停在这一行的其他地方不出，免得扫一眼列表时一路弹。
   const sheet = target.closest('[data-action="drawing"][data-id]');
-  if(sheet && !sheet.closest('.hc, .dialog-actions, .menu-list') && fromId(state.drawings,sheet.dataset.id)) return {el:sheet,kind:'drawing',id:sheet.dataset.id,delay:520,side:'bottom'};
+  if(sheet && target.closest('.pq-title, .ht-title, .type, .ty, h4, .text-button, .kb-id') && !sheet.closest('.hc, .dialog-actions, .menu-list, .wk-row') && fromId(state.drawings,sheet.dataset.id)) return {el:sheet,kind:'drawing',id:sheet.dataset.id,delay:650,side:'bottom'};
   return null;
 }
 function hovStat(label,value,tone='',sub=''){return `<div class="${tone}"><dt>${label}</dt><dd>${value}</dd>${sub}</div>`;}

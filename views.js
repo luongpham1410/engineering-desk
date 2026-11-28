@@ -117,7 +117,7 @@ function chip(text,tone='gray'){return `<span class="chip ${tone}">${esc(text)}<
 // 每个项目有一个固定的小色点（七种颜色轮着用），在卡片、表格、侧栏、甘特图里都是同一个颜色，扫一眼就知道是哪个项目的。
 function projectHue(id){return Number(id) % 7;}
 function projectDot(id){return `<i class="pj-dot" style="--pj:var(--pj-${projectHue(id)})" aria-hidden="true"></i>`;}
-function projectChip(id){return `<span class="chip pj"${project(id) ? ` data-hc-project="${id}"` : ''}>${projectDot(id)}<span>${esc(projectName(id))}</span></span>`;}
+function projectChip(id){return `<span class="chip pj">${projectDot(id)}<span>${esc(projectName(id))}</span></span>`;}
 // 每条任务有一个短编号（T-编号），卡片、表格、任务详情里都写着，口头或聊天里提到某条任务时好指认，搜索框里也能直接搜。
 function taskKey(t){return `T-${t.id}`;}
 function taskKeyHtml(t){return `<span class="jc-key"><i class="ty${t.parent_id != null ? ' sub' : ''}" aria-hidden="true"></i><span>${taskKey(t)}</span></span>`;}

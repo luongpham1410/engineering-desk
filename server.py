@@ -56,6 +56,20 @@ agreements=optional_module('agreements')
 
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get('DESK_DATA') or ROOT/'data').resolve()
+BRAND_TYPES = {'.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp'}
+
+
+def brand_logo():
+    """单位标志：把 brand-logo.svg（或 .png、.jpg、.webp）放在数据目录或程序目录里，顶栏和登录页就显示它；没放就显示文字。
+
+    标志是单位自己的图形，程序里不带，也不自己画一个相近的。
+    """
+    for folder in (DATA, ROOT):
+        for suffix, mime in BRAND_TYPES.items():
+            path = folder / f'brand-logo{suffix}'
+            if path.is_file() and 0 < path.stat().st_size <= 512 * 1024:
+                return path, mime
+    return None
 # 通用图检索是另一台机器上的独立服务，它自带 X-Frame-Options: DENY，浏览器不允许嵌入。
 # 这里只做只读转发，把这个头摘掉，工作台里就能直接看。
 GENERAL_DRAWINGS = os.environ.get('GENERAL_DRAWINGS_URL', 'http://10.1.15.111:8787').rstrip('/')
@@ -532,6 +546,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not (ROOT / filename).is_file():
                     raise wf.Problem('页面资源尚未就绪。', 503)
                 return self.reply(200, (ROOT / filename).read_bytes(), mime)
+            if method in ('GET', 'HEAD') and path == '/brand-logo':
+                found = brand_logo()
+                wf.require(found, '没有放置单位标志。', 404)
+                return self.reply(200, found[0].read_bytes(), found[1])
             if method in ('GET', 'HEAD') and path == '/api/shell-version':
                 return self.shell_version()
             if method in ('GET', 'HEAD') and path.startswith('/pet-assets/'):
@@ -586,7 +604,7 @@ class Handler(BaseHTTPRequestHandler):
                 demo_users = wf.catalog(db, True, True) if demo else []
                 result = {'user': wf.public_member(user, True) if user else None, 'demo': demo,
                           'demoUsers': demo_users, 'demoPassword': wf.DEMO_PASSWORD if demo else None,
-                          'passwordless': wf.PASSWORDLESS,
+                          'passwordless': wf.PASSWORDLESS, 'brand': int(brand_logo()[0].stat().st_mtime) if brand_logo() else 0,
                           'limits': {'file': wf.MAX_FILE, 'batch': wf.MAX_BATCH}}
             elif path == '/api/converter' and method == 'GET':
                 wf.require(user, '请先登录。', 401)
@@ -751,6 +769,8 @@ class Handler(BaseHTTPRequestHandler):
                     result = wf.delete_member(db, user, record_id)
                 elif method == 'DELETE' and action is None and kind == 'projects':
                     result = wf.delete_project(db, user, record_id, data)
+                elif method == 'DELETE' and action is None and kind == 'tasks':
+                    result = wf.delete_task(db, user, record_id)
                 elif method == 'PATCH' and kind == 'projects' and action is None:
                     result = {'id': wf.save_project(db, user, data, record_id)}
                 elif method == 'PATCH' and kind == 'members' and action is None:

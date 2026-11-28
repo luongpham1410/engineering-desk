@@ -153,13 +153,41 @@ function tableToggle(){return `<button type="button" class="button icon compact 
 function dataTable(head,rows){
   return `<div class="dc-table" hidden><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>i ? `<td>${c}</td>` : `<th scope="row">${c}</th>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
-function dashTasks(p){
-  const st = p.stats, by = st.by_status || {pending:st.tasks-st.tasks_done,progress:0,done:st.tasks_done};
-  if(!st.tasks) return dashCard('dc-tasks','任务','',quiet('task','还没有任务',canRootTask() && p.status!=='closed' ? '' : '任务派发后，这里显示完成情况。',canRootTask() && p.status!=='closed' ? `<button type="button" class="button primary" data-action="new-task" data-project="${p.id}">${icon('plus')}派发任务</button>` : ''));
-  const row = (key,label,tone) => `<li><button type="button" data-action="view-dash-status" data-id="${key}" title="在任务页签里看"${by[key] ? '' : ' disabled'}><i class="sw ${tone}"></i><span>${label}</span><b>${by[key]}</b></button></li>`;
-  const bar = `<span class="stbar" aria-hidden="true">${[['pending','plan'],['progress','run'],['done','done']].filter(([key])=>by[key]).map(([key,tone])=>`<i class="${tone}" style="flex:${by[key]}"></i>`).join('')}</span>`;
-  const flags = `<div class="dt-flags"><span class="dt-flag${st.tasks_late ? ' late' : ''}">${icon('alert')}<span>逾期</span><b>${st.tasks_late || 0}</b></span><span class="dt-flag">${icon('clock')}<span>7 天内截止</span><b>${st.due_week || 0}</b></span></div>`;
-  return dashCard('dc-tasks','任务','',`<div class="dt">${ringMeter(st.tasks_done || 0,st.tasks,'已完成')}<div class="dt-side">${bar}<ul class="dt-legend">${row('pending','待开始','plan')}${row('progress','进行中','run')}${row('done','已完成','done')}</ul></div></div>${flags}`);
+/* 概览页的排法（第三十版改过）：项目负责人打开这一页，先要知道「哪里要我管」，再看流程、期限、人，最后才是趋势。
+   · 需要关注：逾期的任务、在一个环节停了 3 天以上的图纸、被退回的图纸、还没签收的任务。每条可以直接点开或提醒。
+   · 接下来到期。
+   · 图纸审签（各环节的张数和最久等待）。
+   · 人员负荷、最近动态。
+   · 趋势（任务进度和每周盖章合成一张卡片，点着切换）。
+   以前第一行是任务环形图，和页面顶上那一行数字说的是同一件事，去掉了。 */
+const dashView = {trend:'tasks'};
+function dashAttention(p){
+  const st = p.stats || {};
+  const tasks = state.tasks.filter(t=>t.project_id===p.id && t.status!=='done');
+  const late = tasks.filter(isLate).sort(byDue), unack = tasks.filter(t=>!t.received_at && !isLate(t));
+  const units = flowUnits().filter(e=>e.project_id===p.id);
+  const stalled = units.filter(e=>inFlight(e) && e.status!=='returned' && isStalled(e)).sort(byWait), returned = units.filter(e=>e.status==='returned').sort(byWait);
+  const face = id => member(id) ? `<span class="pc-face is-link" role="button" tabindex="-1" data-action="view-person" data-id="${id}">${avatar(member(id))}</span>` : '';
+  const taskRow = t => `<li><div class="wk-row" role="button" tabindex="0" data-action="task" data-id="${t.id}"><i class="ty${t.parent_id != null ? ' sub' : ''}" aria-hidden="true"></i><span class="ht-text"><span class="ht-title">${esc(t.title)}</span><span class="ht-sub"><span>${taskKey(t)}</span>${t.received_at ? '' : '<span class="wait">未签收</span>'}</span></span><span class="wk-when">${dueLabel(t)}</span><span class="wk-act">${canNudgeTask(t) ? nudgeButton('tasks',t.id,t.received_at ? '提醒处理' : '提醒签收','mini-act is-icon') : ''}${face(t.assignee_id)}</span></div></li>`;
+  const unitRow = e => `<li><div class="wk-row" role="button" tabindex="0" data-action="${e.pack ? 'package' : 'drawing'}" data-id="${e.id}"><span class="type ${e.pack ? 'set' : 'drawing'}">${icon(e.pack ? 'folder' : 'file')}</span><span class="ht-text"><span class="ht-title">${esc(e.title)}</span><span class="ht-sub"><span>${FLOW_LABEL[e.status] || ''}</span>${e.status==='returned' ? '<span class="wait">已退回</span>' : ''}</span></span><span class="wk-when">${waitChip(e)}</span><span class="wk-act">${canNudgeDoc(e) ? nudgeButton(e.pack ? 'sets' : 'drawings',e.id,'提醒处理','mini-act is-icon') : ''}${face(holdersOf(e).find(id=>id != null))}</span></div></li>`;
+  const group = (label,count,rows,more,tone='') => count ? `<section class="wk-group${tone}"><h3><span>${label}</span><b>${count}</b></h3><ul class="wk-list">${rows.join('')}</ul>${more}</section>` : '';
+  const jump = (tab,text) => `<button type="button" class="wk-more" data-action="view-ptab" data-id="${tab}"><span>${text}</span></button>`;
+  const lateAll = Math.max(st.tasks_late || 0,late.length);
+  const body = [
+    group('逾期任务',lateAll,late.slice(0,3).map(taskRow),lateAll > Math.min(3,late.length) ? jump('tasks',late.length > 3 ? `其余 ${lateAll-3} 条` : `另有 ${lateAll-late.length} 条你没有查看权限`) : '',' is-late'),
+    group('审签滞留',stalled.length,stalled.slice(0,3).map(unitRow),stalled.length > 3 ? jump('drawings',`其余 ${stalled.length-3} 件`) : ''),
+    group('被退回的图纸',returned.length,returned.slice(0,2).map(unitRow),returned.length > 2 ? jump('drawings',`其余 ${returned.length-2} 件`) : ''),
+    group('未签收的任务',unack.length,unack.slice(0,2).map(taskRow),unack.length > 2 ? jump('tasks',`其余 ${unack.length-2} 条`) : ''),
+  ].join('');
+  return dashCard('dc-attn','需要关注','',body || quiet('check','没有需要关注的问题','没有逾期的任务，也没有停了 3 天以上或被退回的图纸。'));
+}
+function dashTrend(p){
+  const sealed = dashView.trend==='sealed' ? dashWeekly(p) : '';
+  const html = sealed || dashBurn(p);
+  if(!html) return '';
+  const on = sealed ? 'sealed' : 'tasks';
+  const pick = `<span class="chips dc-switch" role="group" aria-label="趋势">${[['tasks','任务进度'],['sealed','每周盖章']].map(([key,label])=>`<button type="button" data-action="view-dash-trend" data-id="${key}" aria-pressed="${on===key}"><span>${label}</span></button>`).join('')}</span>`;
+  return html.replace(/<section class="dc dc-(week|burn)">/,'<section class="dc dc-trend">').replace(/<h3>[^<]*<\/h3>/,`<h3>趋势</h3>${pick}`);
 }
 function dashBurn(p){
   const st = p.stats, points = burnPoints(st);
@@ -217,10 +245,11 @@ function dashLoad(p){
   return dashCard('dc-load','人员负荷','未完成的任务数',`${busy.length ? '' : '<p class="dc-note">所有任务都已完成。</p>'}<ul class="ld">${shown.map(row).join('')}</ul>${more}`,legend);
 }
 function dashNext(p){
-  const open = state.tasks.filter(t=>t.project_id===p.id && t.status!=='done').sort((x,y)=>Number(isLate(y))-Number(isLate(x)) || byDue(x,y));
-  const title = canRootTask() ? '接下来到期' : '我的任务';
+  // 逾期的已经排在「需要关注」里，这里只列还没到期的，两张卡片不重复。
+  const open = state.tasks.filter(t=>t.project_id===p.id && t.status!=='done' && !isLate(t)).sort(byDue);
+  const title = '接下来到期';
   const more = open.length > 5 ? `<button type="button" class="text-button dc-more" data-action="view-ptab" data-id="tasks">全部 ${open.length} 条</button>` : '';
-  return dashCard('dc-next',title,'',open.length ? `<ul class="pk-list">${open.slice(0,5).map(taskRowHtml).join('')}</ul>${more}` : quiet('check','没有未完成的任务'));
+  return dashCard('dc-next',title,'',open.length ? `<ul class="pk-list">${open.slice(0,5).map(taskRowHtml).join('')}</ul>${more}` : quiet('check','没有即将到期的任务'));
 }
 function feedVerb(e){
   if(e.kind==='set' && e.action==='created') return '登记图纸包';
@@ -255,7 +284,7 @@ function dashStart(p){
 function projectDash(p){
   const st = p.stats || {}, counts = sheetCounts(p), sheets = SHEET_ORDER.reduce((sum,key)=>sum+counts[key],0);
   if(!st.tasks && !sheets) return dashStart(p);
-  return `<section class="dash" aria-label="概览"><div class="dash-grid">${dashTasks(p)}${dashBurn(p)}${dashPipeline(p)}${dashLoad(p)}${dashWeekly(p)}${dashNext(p)}${dashFeed(p)}</div></section>`;
+  return `<section class="dash" aria-label="概览"><div class="dash-grid">${dashAttention(p)}${dashNext(p)}${dashPipeline(p)}${dashLoad(p)}${dashFeed(p)}${dashTrend(p)}</div></section>`;
 }
 
 /* ---------- 通知中心 ---------- */
@@ -602,7 +631,11 @@ function dashAction(button,action,id){
     case 'cell-edit': cellEdit(button,id,button.dataset.field);return true;
     case 'status-menu': statusMenu(button,id);return true;
     case 'nudge': nudgeSend(button,button.dataset.kind,id);return true;
+    case 'dispatch-ok': dispatchApprove(id,button);return true;
+    case 'dash-trend': dashView.trend = id==='sealed' ? 'sealed' : 'tasks';render();return true;
     case 'sub-add': subAdd(id);return true;
+    case 'sub-mode': subSetMode(id,button.dataset.mode || '');return true;
+    case 'sub-del-yes': taskDelete(id,button);return true;
     case 'doc-link': docLink(button,button.dataset.kind,id,button.dataset.task);return true;
     case 'person': showPerson(id,button.dataset.project ?? (typeof projectCtx==='function' && projectCtx() && !button.closest('dialog') ? projectCtx() : ''));return true;
     case 'person-scope': personView.pid = id;{const m = dialog.dataset.view?.startsWith('person:') ? dialog.dataset.view.slice(7) : '';if(m) showPerson(m);}return true;
@@ -980,7 +1013,7 @@ function refreshViews(){
   if(shown) dialogReopen(shown);
 }
 async function taskEdit(t,field,value,old,undo=false){
-  const key = {due:'due_at',title:'title',description:'description'}[field], what = {due:'截止日期',title:'任务名称',description:'任务说明'}[field];
+  const key = {due:'due_at',title:'title',description:'description',assignee:'assignee_id'}[field], what = {due:'截止日期',title:'任务名称',description:'任务说明',assignee:'负责人'}[field];
   try{
     await api(`tasks/${encodeURIComponent(t.id)}`,{method:'PATCH',body:{[key]:value}});
     state = await api('state');
@@ -996,6 +1029,27 @@ async function taskEdit(t,field,value,old,undo=false){
 function cellEdit(button,id,field){
   const t = fromId(state.tasks,String(id)), host = button.closest('.tt-line, .ie-host');
   if(!t || !host) return;
+  if(field==='assignee'){
+    // 负责人：在可以直接派发的人里选一个；选了就保存，可以撤销。
+    const people = directPeople();
+    if(!people.some(m=>m.id===t.assignee_id) && member(t.assignee_id)) people.unshift(member(t.assignee_id));
+    host.classList.add('is-editing');
+    host.innerHTML = `<span class="ie-wrap"><select class="ie" aria-label="负责人">${people.map(m=>`<option value="${m.id}"${m.id===t.assignee_id ? ' selected' : ''}>${esc(m.name)} · ${esc(m.team || roles[m.role][0])}</option>`).join('')}</select></span>`;
+    const select = host.querySelector('select');
+    select.focus({preventScroll:true});
+    let over = false;
+    const done = save => {
+      if(over) return;
+      over = true;
+      const value = Number(select.value);
+      if(!save || value===t.assignee_id) return refreshViews();
+      taskEdit(t,'assignee',value,t.assignee_id);
+    };
+    select.addEventListener('change',()=>done(true));
+    select.addEventListener('blur',()=>done(false));
+    select.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();done(false);}});
+    return;
+  }
   const old = field==='due' ? String(t.due_at).slice(0,10) : field==='description' ? t.description : t.title;
   const control = field==='due' ? `<input class="ie" type="date" value="${esc(old)}" aria-label="截止日期">` : field==='description' ? `<textarea class="ie" rows="4" maxlength="4000" aria-label="任务说明">${esc(old)}</textarea>` : `<input class="ie" type="text" maxlength="160" value="${esc(old)}" aria-label="任务名称">`;
   host.classList.add('is-editing');
@@ -1036,6 +1090,11 @@ function taskDialogEdit(id){
   title.classList.add('ie-host');
   title.insertAdjacentHTML('beforeend',pen('title','改名称'));
   if(due){due.classList.add('ie-host');due.insertAdjacentHTML('beforeend',pen('due','改截止日期'));}
+  // 负责人：派发人和管理员可以改派给能直接派发的人；下面已有子任务的不能换。
+  const owner = [...dialog.querySelectorAll('.fr > div')].find(row=>row.querySelector('dt span')?.textContent.trim()==='负责人')?.querySelector('dd');
+  if(owner && t.can_delete && !state.tasks.some(k=>k.parent_id===t.id) && directPeople().some(m=>m.id!==t.assignee_id)){owner.classList.add('ie-host');owner.insertAdjacentHTML('beforeend',pen('assignee','改负责人'));}
+  // 删除：收在标题栏的「更多」里，点了以后在面板里再确认一次。
+  if(t.can_delete) head.querySelector('[data-action=close]')?.insertAdjacentHTML('beforebegin',`<details class="menu tk-more"><summary class="button icon" aria-label="更多操作" title="更多操作">${icon('more')}</summary><div class="menu-list" role="menu"><button type="button" class="menu-item is-danger" role="menuitem" data-action="view-sub-mode" data-id="${t.id}" data-mode="self">${icon('trash')}<span>删除任务</span></button></div></details>`);
   const desc = dialog.querySelector('.dl-main > .description');
   if(desc){desc.classList.add('ie-host');desc.insertAdjacentHTML('beforeend',pen('description','改说明'));}
   else dialog.querySelector('.tk-head')?.insertAdjacentHTML('afterend',`<p class="description ie-host is-empty"><button type="button" class="text-button" data-action="view-cell-edit" data-field="description" data-id="${t.id}">${icon('plus')}添加说明</button></p>`);

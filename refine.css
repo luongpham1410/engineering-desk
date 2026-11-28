@@ -3618,3 +3618,88 @@ summary.list-caption:hover span{color:var(--fg-1868DB)}
 .ck-row:hover .ck-add,.ck-add:focus-visible{opacity:1}
 .cp-now.is-off{filter:grayscale(1) opacity(.6)}
 .cp-now.is-off .cp-tag{filter:none}
+
+/* ---------- 41. 第三十版：子任务的改和删、首页的两张清单、跨组派发 ---------- */
+/* 子任务行：最右边留一格放「改」「删」，平时看不见 */
+:root[data-theme] .sub-row{grid-template-columns:20px minmax(0,1fr) auto auto auto 50px}
+.sub-acts{display:inline-flex;justify-content:flex-end;gap:2px}
+.sub-row:hover .cell-edit,.sub-row:focus-within .cell-edit{opacity:1}
+:root[data-theme] .sub-row.is-editing{display:block;padding:0}
+.sub-row.is-editing .sub-new{border-top:0}
+.sub-edit{grid-template-columns:20px minmax(120px,1fr) minmax(0,156px) 136px auto auto}
+:root[data-theme] .sub-row.is-confirm{grid-template-columns:minmax(0,1fr) auto auto;background:var(--bg-FFECEB)}
+.sub-ask{display:flex;align-items:center;gap:8px;min-width:0;font-size:13px;line-height:20px;color:var(--fg-292A2E)}
+.sub-ask svg{flex:none;width:16px;height:16px;color:var(--fg-AE2E24)}
+.sub-row.is-pending .sub-title{color:var(--muted)}
+.sub-clock{display:grid;place-items:center;color:var(--muted)}
+.sub-clock svg{width:15px;height:15px}
+.tk-confirm{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;padding:8px 12px;border:1px solid var(--ln-0B120E24);border-radius:4px;background:var(--bg-FFECEB)}
+.tk-confirm .sub-ask{flex:1 1 240px}
+.tk-more{position:relative;flex:none}
+.tk-more>summary{list-style:none}
+.tk-more>summary::-webkit-details-marker{display:none}
+.menu-item.is-danger,.menu-item.is-danger svg{color:var(--fg-AE2E24)}
+@media (max-width:760px){:root[data-theme] .sub-row{grid-template-columns:20px minmax(0,1fr) auto 50px}}
+/* 首页：待我处理（分组的清单）和等别人处理 */
+.home-n{flex:none;min-width:20px;height:20px;padding:0 6px;border-radius:3px;display:inline-grid;place-items:center;background:var(--bg-E9F2FE);color:var(--fg-1868DB);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.home-cap{margin-right:auto;font-size:12px;line-height:16px;color:var(--muted);white-space:nowrap}
+:root[data-theme] .home-work .home-head,:root[data-theme] .home-tasks .home-head{align-items:center;gap:8px;padding:0 12px 0 16px}
+.home-grid.is-solo{grid-template-columns:minmax(0,1fr)}
+.wk-group+.wk-group{border-top:1px solid var(--ln-E4E5E7)}
+.wk-group h3{display:flex;align-items:center;gap:8px;margin:0;padding:10px 16px 4px;font-size:12px;line-height:16px;font-weight:600;color:var(--fg-505258)}
+.wk-group h3 b{font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+.wk-group.is-late h3 span{color:var(--fg-AE2E24)}
+.wk-list{list-style:none;margin:0;padding:0}
+.wk-row{display:grid;grid-template-columns:20px minmax(0,1fr) auto auto;align-items:center;gap:12px;min-height:48px;padding:6px 16px;cursor:pointer;transition:background-color var(--t-fast) var(--ease)}
+.wk-row:hover{background:var(--bg-F8F8F8)}
+.wk-row:focus-visible{outline:2px solid var(--fg-1868DB);outline-offset:-2px}
+.wk-row>.type,.wk-row>.ty{justify-self:center}
+.wk-row .ht-sub{display:flex;align-items:center;gap:0;min-width:0}
+.wk-row .ht-sub>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wk-row .ht-sub>span:first-child{flex:none;max-width:60%}
+.wk-row .ht-sub>span+span::before{content:'·';margin:0 6px}
+.wk-row .ht-sub>.wait{color:var(--fg-AE2E24)}
+.wk-when{white-space:nowrap;font-size:12px}
+.wk-act{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;white-space:nowrap}
+:root[data-theme] .mini-act.is-go{border-color:var(--bg-1868DB);background:var(--bg-1868DB);color:#FFFFFF}
+:root[data-theme] .mini-act.is-go:hover{filter:brightness(.94)}
+:root[data-theme] .mini-act.is-icon{width:24px;padding:0;display:inline-grid;place-items:center}
+.mini-act.is-icon span{display:none}
+.mini-act.is-icon svg{width:14px;height:14px}
+.wk-more{display:flex;align-items:center;gap:6px;width:100%;min-height:36px;padding:0 16px 4px 48px;border:0;background:none;color:var(--fg-1868DB);font:inherit;font-size:13px;cursor:pointer}
+.wk-more svg{width:14px;height:14px}
+.wk-more:hover{text-decoration:underline}
+.home-tasks .home-tabs{padding:0 16px;border-bottom:1px solid var(--ln-E4E5E7)}
+@media (max-width:640px){.wk-row{grid-template-columns:20px minmax(0,1fr) auto}.wk-when{display:none}}
+:root[data-theme] .home-work .home-body,:root[data-theme] .home-tasks .home-body{padding:0;background:var(--bg-FFF)}
+:root[data-theme] .home-tasks .wt-tabs{flex:none;display:flex;justify-content:flex-start;align-self:stretch;margin:0;padding:0 12px;min-height:40px;overflow:visible;border-bottom:1px solid var(--ln-E4E5E7)}
+.home-tasks>.wk-group{flex:none}
+.home-tasks .mw-more{display:block;padding:10px 16px;border-top:1px solid var(--ln-E4E5E7)}
+/* 单位标志：放了图片就显示图片，没放就是文字 */
+.lk-logo{flex:none;display:block;height:36px;width:auto;max-width:160px;object-fit:contain}
+/* 标志的原图是白底的：深色界面里给它垫一块白色圆角底，颜色和形状都不改 */
+:root[data-theme=dark] .lk-logo{box-sizing:content-box;height:30px;padding:3px 6px;border-radius:4px;background:#FFFFFF}
+/* 位置：标志的左边线对齐侧栏文字那一列（44px，和「首页」「任务」的字对齐）；上下各留 5.5px，和顶栏里 32px 高的按钮、搜索框同一条中线；
+   「演示」小标离标志 10px。 */
+.jr .lk-brand.has-logo{gap:10px;overflow:visible;margin-left:-8px;align-self:center}
+.lk-wordmark{flex:none;font-size:17px;line-height:24px;font-weight:800;letter-spacing:.04em;color:var(--fg-1868DB)}
+.jr .lk-brand{gap:10px}
+.jr .lk-brand .lk-brand-text{padding-left:10px;border-left:1px solid var(--ln-0B120E24)}
+.auth-card .brand .lk-wordmark{font-size:20px;line-height:28px}
+.auth-card .brand .lk-logo{height:44px}
+@media (max-width:1023px){.jr .lk-brand .lk-brand-text{display:none}}
+/* 项目概览：需要关注、接下来到期在第一行；趋势合成一张卡片放在最后 */
+.dc-attn{grid-column:span 7}
+.dc-next{grid-column:span 5}
+.dc-trend{grid-column:span 12}
+:root[data-theme] .dc-attn .dc-body{padding:0}
+.dc-attn .wk-group:first-child h3{padding-top:12px}
+.dc-attn .wk-more{padding-left:48px}
+.dc-switch{margin-left:4px}
+.dc-switch button{height:24px}
+@container (max-width:900px){.dc-attn,.dc-next{grid-column:span 12}}
+/* 跨组派发申请：三步 */
+.dp-steps{margin:0 0 12px}
+.dp-next{margin:0 0 16px;padding:8px 12px;border-radius:4px;background:var(--bg-E9F2FE);color:var(--fg-292A2E);font-size:13px;line-height:20px}
+:root[data-theme] .jr .lk-brand-text strong{display:flex;align-items:center;gap:6px}
+.lk-demo{flex:none;height:16px;padding:0 5px;border-radius:3px;background:var(--bg-F0F1F2);color:var(--fg-505258);font-size:11px;line-height:16px;font-weight:600;font-style:normal}

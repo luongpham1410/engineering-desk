@@ -2,7 +2,7 @@
 
 const boardColors = ['#3370FF','#2EA121','#DE7802','#7F3BF5','#078372','#D83931','#4954E6','#D99904'];
 const boardShortcuts = ['attendance','bom'];
-const board = {project:null, month:null, day:'', wheelAt:0, filter:'all', flow:'', tab:'todo', tfilter:'all', pfilter:'all', allOpen:false, week:0, weekMonth:null, days:new Map(), counts:{all:0,late:0,week:0}};
+const board = {project:null, month:null, day:'', wheelAt:0, filter:'all', flow:'', tab:'tasks', more:new Set(), tfilter:'all', pfilter:'all', allOpen:false, week:0, weekMonth:null, days:new Map(), counts:{all:0,late:0,week:0}};
 function resetOverview(){Object.assign(board,{project:null,month:null,day:'',wheelAt:0,filter:'all',flow:'',tab:'todo',tfilter:'all',pfilter:'all',allOpen:false,week:0,weekMonth:null});}
 function boardKey(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
 function boardLink(kind,id){return `#projects/${kind}/${encodeURIComponent(id)}`;}
@@ -56,39 +56,97 @@ function flowItems(){
   const units = flowUnits().filter(e=>inFlight(e) && project(e.project_id)?.status!=='closed' && !holdersOf(e).includes(uid));
   return {units,sent:units.filter(e=>e.author_id===uid)};
 }
-/* 首页右栏「待办」：一列小卡片（看板的样子）。两个页签——「待我处理」是要我动手的，「在审图纸」是我在等别人的。 */
-function todoCard(e){
-  const symbol = {task:'task',personal:'clock',dispatch:'users',set:'folder',drawing:'file'}[e.type];
-  const action = {task:'task',personal:'personal',dispatch:'dispatch',set:'inbox-set',drawing:'drawing'}[e.type];
-  return `<li><article class="td-card" role="button" tabindex="0" data-action="${action}" data-id="${e.id}"><header><span class="type ${e.type}">${icon(symbol)}</span><h4>${esc(e.title)}</h4></header>${e.project ? `<p class="kb-chips">${e.pid ? projectChip(e.pid) : chip(e.project)}</p>` : ''}<footer><span class="td-state">${e.state}</span><span class="td-when">${e.when}</span></footer></article></li>`;
+/* ---------- 首页中间两块：按「下一步在谁」分，两块不重叠 ----------
+   · 待我处理（左，宽）：下一步在我。按要做的动作分组——待审批（跨组派发等我同意）、待审签（图纸到了我这一步）、
+     待签收、已逾期、7 天内截止、之后。每行右边就是能直接点的那一步，多数不用打开详情。
+   · 等别人处理（右，窄）：下一步在别人，但事情是我发起的。两个页签——我派出的任务（含等对方上级审批的跨组申请）、
+     在审图纸（组长和管理员看全部，成员看自己提交的）。可以直接提醒。
+   以前这里是「任务概览」和「待我处理」两个框，自己的任务在两边都出现，分不清各管什么。 */
+const WORK_CAP = 5;
+function workGroups(){
+  const uid = state.user.id;
+  const open = item => project(item.project_id)?.status!=='closed';
+  const soon = boardKey(new Date(Date.now()+7*864e5));
+  const row = (action,id,mark,title,sub,when,act) => `<li><div class="wk-row" role="button" tabindex="0" data-action="${action}" data-id="${id}">${mark}<span class="ht-text"><span class="ht-title">${esc(title)}</span><span class="ht-sub">${sub}</span></span><span class="wk-when">${when}</span><span class="wk-act">${act}</span></div></li>`;
+  const type = (kind,symbol) => `<span class="type ${kind}">${icon(symbol)}</span>`;
+  const approve = (state.dispatch_requests || []).filter(r=>r.status==='pending' && r.approver_id===uid).map(r=>row('dispatch',r.id,type('dispatch','users'),r.title,
+    `<span>${esc(memberName(r.requester_id))} 派发给 ${esc(memberName(r.assignee_id))}</span><span>${esc(r.project_name)}</span>`,dueText(r.due_at),
+    `<button type="button" class="mini-act is-go" data-action="view-dispatch-ok" data-id="${r.id}">同意</button><button type="button" class="mini-act" data-action="dispatch" data-id="${r.id}">退回</button>`));
+  const returned = (state.dispatch_requests || []).filter(r=>r.needs_ack).map(r=>row('dispatch',r.id,type('dispatch','users'),r.title,
+    `<span>${esc(memberName(r.approver_id))} 退回了你的跨组派发</span><span>${esc(r.project_name)}</span>`,'',`<span class="tag red">已退回</span>`));
+  const sign = [...todoMap(state).values()].filter(({kind,item})=>['drawing','set'].includes(kind) && open(item)).sort((x,y)=>waitDays(y.item)-waitDays(x.item))
+    .map(({kind,item})=>row(kind==='set' ? 'inbox-set' : 'drawing',item.id,type(kind,kind==='set' ? 'folder' : 'file'),item.title || item.name,
+      `<span>${FLOW_LABEL[item.status] || ''}</span><span>${esc(projectName(item.project_id))}</span>`,waitChip(item),`<button type="button" class="mini-act" data-action="${kind==='set' ? 'inbox-set' : 'drawing'}" data-id="${item.id}">${item.status==='awaiting_stamp' ? '盖章' : item.status==='returned' || item.status==='draft' ? '修改' : '审签'}</button>`));
+  const mine = state.tasks.filter(t=>taskMine(t) && t.status!=='done' && open(t)).sort(byDue);
+  const taskRow = t => row('task',t.id,`<i class="ty${t.parent_id != null ? ' sub' : ''}" aria-hidden="true"></i>`,t.title,`<span>${taskKey(t)}</span><span>${esc(projectName(t.project_id))}</span>`,dueLabel(t),stepButton(t) || taskTag(t));
+  const personal = myPersonalTasks().filter(t=>t.status==='progress').map(t=>({t,late:Boolean(t.due_at) && isLate(t),week:Boolean(t.due_at) && !isLate(t) && String(t.due_at).slice(0,10) <= soon,
+    html:row('personal',t.id,type('personal','clock'),t.title,'<span>个人任务</span>',t.due_at ? dueLabel(t) : '',`<button type="button" class="mini-act" data-action="view-check" data-id="p${t.id}" data-done="0">完成</button>`)}));
+  const got = mine.filter(t=>t.received_at), week = t => t.due_at && !isLate(t) && String(t.due_at).slice(0,10) <= soon;
+  return [
+    ['approve','待审批',[...approve,...returned]],
+    ['sign','待审签',sign],
+    ['ack','待签收',mine.filter(t=>!t.received_at).map(taskRow)],
+    ['late','已逾期',[...got.filter(isLate).map(taskRow),...personal.filter(e=>e.late).map(e=>e.html)]],
+    ['week','7 天内截止',[...got.filter(week).map(taskRow),...personal.filter(e=>e.week).map(e=>e.html)]],
+    ['later','之后',[...got.filter(t=>!isLate(t) && !week(t)).map(taskRow),...personal.filter(e=>!e.late && !e.week).map(e=>e.html)]],
+  ].filter(([,,rows])=>rows.length);
 }
-function boardInbox(){
-  const {drawings,requests,tasks,all} = actionItems();
-  const {units,sent} = flowItems();
-  const tab = board.tab==='flow' && units.length ? 'flow' : 'todo';
-  const tabs = `<div class="home-tabs" role="tablist" aria-label="我的工作">${[['todo','待我处理',all.length],['flow','在审图纸',units.length]].map(([id,label,count])=>`<button type="button" role="tab" data-action="board-tab" data-id="${id}" aria-selected="${tab===id}"${id==='flow' && !count ? ' disabled' : ''}><span>${label}</span><b>${count}</b></button>`).join('')}</div>`;
+function dueText(due){return due ? `<span class="due">${esc(String(due).slice(5,10))}</span>` : '';}
+function homeWork(){
+  const groups = workGroups(), total = groups.reduce((n,[,,rows])=>n+rows.length,0);
   const add = Array.isArray(state.personal_tasks) ? `<button type="button" class="button icon compact home-add" data-action="new-personal" aria-label="新建个人任务" title="新建个人任务">${icon('plus')}</button>` : '';
-  let tools = '', body;
-  if(tab==='todo'){
-    const counts = {all:all.length, late:all.filter(e=>e.late).length, stall:all.filter(e=>e.stall).length, week:all.filter(e=>e.week).length};
-    if(!counts[board.filter]) board.filter = 'all';
-    const keep = e => board.filter==='all' || e[board.filter];
-    const options = [['all','全部'],['late','逾期'],['stall','滞留'],['week','7 天内截止']].filter(([id])=>id==='all' || counts[id]);
-    tools = options.length > 1 ? `<div class="chips" role="group" aria-label="筛选">${options.map(([id,label])=>`<button type="button" data-action="board-filter" data-id="${id}" aria-pressed="${board.filter===id}"><span>${label}</span><b>${counts[id]}</b></button>`).join('')}</div>` : '';
-    const list = [...drawings,...requests,...tasks].filter(keep);
-    body = list.length ? `<ul class="td-list">${list.map(todoCard).join('')}</ul>` : quiet('check','没有等你处理的事项','派给你的任务和等你审签的图纸会排在这里。');
+  const body = groups.length ? groups.map(([key,label,rows])=>{
+    const all = board.more.has(key) || rows.length <= WORK_CAP+1, shown = all ? rows : rows.slice(0,WORK_CAP);
+    return `<section class="wk-group${key==='late' ? ' is-late' : ''}" aria-label="${label}"><h3><span>${label}</span><b>${rows.length}</b></h3><ul class="wk-list">${shown.join('')}</ul>${rows.length > shown.length ? `<button type="button" class="wk-more" data-action="board-more" data-id="${key}" aria-expanded="false">${icon('down')}<span>其余 ${rows.length-shown.length} 条</span></button>` : ''}</section>`;
+  }).join('') : quiet('check','没有等你处理的事项','派给你的任务、等你审签的图纸和等你审批的跨组派发会排在这里。');
+  return `<section class="home-panel home-work" id="overview-tasks" aria-label="待我处理"><header class="home-head"><h2>待我处理</h2><b class="home-n">${total}</b><span class="home-cap">下一步在我</span>${add}</header><div class="home-body">${body}</div></section>`;
+}
+function homeWaiting(){
+  const uid = state.user.id;
+  const open = item => project(item.project_id)?.status!=='closed';
+  const rank = t => isLate(t) ? 0 : !t.received_at ? 1 : 2;
+  const given = state.tasks.filter(t=>t.created_by===uid && t.assignee_id!==uid && t.status!=='done' && open(t)).sort((x,y)=>rank(x)-rank(y) || byDue(x,y));
+  const asked = (state.dispatch_requests || []).filter(r=>r.status==='pending' && r.requester_id===uid);
+  const {units,sent} = flowItems();
+  const flow = (canRootTask() ? units : sent).sort(byWait);
+  const counts = {tasks:given.length+asked.length, flow:flow.length};
+  if(!counts.tasks && !counts.flow) return '';
+  const tab = counts[board.tab] ? board.tab : counts.tasks ? 'tasks' : 'flow';
+  const kinds = [['tasks','我派出的任务'],['flow','在审图纸']].filter(([id])=>counts[id]);
+  // 两种都有才出页签；只有一种时就是一个小标题，不摆一个没得选的页签。
+  const tabs = kinds.length > 1 ? `<div class="home-tabs wt-tabs" role="tablist" aria-label="等别人处理">${kinds.map(([id,label])=>`<button type="button" role="tab" data-action="board-tab" data-id="${id}" aria-selected="${tab===id}"><span>${label}</span><b>${counts[id]}</b></button>`).join('')}</div>` : `<div class="wk-group"><h3><span>${kinds[0][1]}</span><b>${counts[kinds[0][0]]}</b></h3></div>`;
+  const face = id => member(id) ? `<span class="pc-face is-link" role="button" tabindex="-1" data-action="view-person" data-id="${id}">${avatar(member(id))}</span>` : '';
+  let rows, more = '';
+  if(tab==='tasks'){
+    const ask = r => `<li><div class="wk-row wt-row" role="button" tabindex="0" data-action="dispatch" data-id="${r.id}"><span class="type dispatch">${icon('users')}</span><span class="ht-text"><span class="ht-title">${esc(r.title)}</span><span class="ht-sub"><span>待 ${esc(memberName(r.approver_id))} 审批</span><span>${esc(r.project_name)}</span></span></span><span class="wk-when"></span><span class="wk-act">${face(r.approver_id)}</span></div></li>`;
+    const task = t => `<li><div class="wk-row wt-row" role="button" tabindex="0" data-action="task" data-id="${t.id}"><i class="ty${t.parent_id != null ? ' sub' : ''}" aria-hidden="true"></i><span class="ht-text"><span class="ht-title">${esc(t.title)}</span><span class="ht-sub">${t.received_at ? '' : '<span class="wait">未签收</span>'}<span>${esc(projectName(t.project_id))}</span></span></span><span class="wk-when">${dueLabel(t)}</span><span class="wk-act">${canNudgeTask(t) ? nudgeButton('tasks',t.id,t.received_at ? '提醒处理' : '提醒签收','mini-act is-icon') : ''}${face(t.assignee_id)}</span></div></li>`;
+    rows = [...asked.map(ask),...given.slice(0,7).map(task)];
+    if(given.length > 7) more = `<a class="mw-more" href="#tasks" data-action="board-open-given">全部 ${given.length} 条</a>`;
   }else{
-    if(!['sent','all'].includes(board.flow) || (board.flow==='sent' && !sent.length)) board.flow = sent.length ? 'sent' : 'all';
-    const list = (board.flow==='sent' ? sent : units).sort(byWait);
-    const card = e => `<li><article class="td-card" role="button" tabindex="0" data-action="${e.pack ? 'inbox-set' : 'drawing'}" data-id="${e.id}"><header><span class="type ${e.pack ? 'set' : 'drawing'}">${icon(e.pack ? 'folder' : 'file')}</span><h4>${esc(e.title)}</h4></header><p class="kb-chips">${projectChip(e.project_id)}${tag(drawingStatus,e.status)}</p><footer><span class="td-state">${holderHtml(e)}</span><span class="td-when">${waitChip(e)}</span></footer></article></li>`;
-    tools = `${sent.length && sent.length < units.length ? `<div class="chips" role="group" aria-label="范围">${[['sent','我提交的',sent.length],['all','全部',units.length]].map(([id,label,count])=>`<button type="button" data-action="board-flow" data-id="${id}" aria-pressed="${board.flow===id}"><span>${label}</span><b>${count}</b></button>`).join('')}</div>` : ''}<a class="text-button" href="#drawings" data-action="board-open-flow">看板</a>`;
-    body = `<ul class="td-list">${list.map(card).join('')}</ul>`;
+    const unit = e => `<li><div class="wk-row wt-row" role="button" tabindex="0" data-action="${e.pack ? 'inbox-set' : 'drawing'}" data-id="${e.id}"><span class="type ${e.pack ? 'set' : 'drawing'}">${icon(e.pack ? 'folder' : 'file')}</span><span class="ht-text"><span class="ht-title">${esc(e.title)}</span><span class="ht-sub"><span>${FLOW_LABEL[e.status] || ''}</span><span>${esc(projectName(e.project_id))}</span></span></span><span class="wk-when">${waitChip(e)}</span><span class="wk-act">${face(holdersOf(e).find(id=>id != null))}</span></div></li>`;
+    rows = flow.slice(0,8).map(unit);
+    if(flow.length > 8) more = `<a class="mw-more" href="#drawings" data-action="board-open-flow">全部 ${flow.length} 件</a>`;
   }
-  return `<section class="home-panel home-work" id="overview-tasks" aria-label="${tab==='todo' ? '待我处理' : '在审图纸'}"><header class="home-head">${tabs}${add}</header>${tools ? `<div class="home-tools">${tools}</div>` : ''}<div class="home-body">${body}</div></section>`;
+  return `<section class="home-panel home-tasks" aria-label="等别人处理"><header class="home-head"><h2>等别人处理</h2><span class="home-cap">下一步在别人</span></header>${tabs}<div class="home-body"><ul class="wk-list">${rows.join('')}</ul>${more}</div></section>`;
+}
+async function dispatchApprove(id,button){
+  const r = fromId(state.dispatch_requests || [],String(id));
+  if(!r) return;
+  button.disabled = true;
+  try{
+    await api(`dispatch-requests/${encodeURIComponent(id)}/decision`,{method:'POST',body:{decision:'approve',note:''}});
+    state = await api('state');
+    todoBaseline = todoMap(state);
+    render();
+    showToast(`已同意，任务已派给 ${memberName(r.assignee_id)}，${memberName(r.requester_id)} 会收到通知`);
+  }catch(error){
+    if(button.isConnected) button.disabled = false;
+    showToast(error.message,true);
+  }
 }
 /* ---------- 首页顶部：进行中的项目，一个项目一张卡片，最需要处理的排在最前，可以左右滚动 ----------
    卡片上放的是打开项目之前就要知道的几件事：什么时候截止、任务完成了几个、图纸盖了几张、
-   哪里卡住了（逾期的任务数、等得最久的审签环节和天数）、谁在做。卡片的属性自上而下排列，参照 Notion 看板卡片。 */
+   哪里卡住了（逾期的任务数、等得最久的审签环节和天数）、谁在做。 */
 function projectStuck(p){
   const st = p.stats || {};
   return st.waiting_since ? Math.max(0,dayGap(dayOf(st.waiting_since),dayOf(todayDate()))) : 0;
@@ -211,19 +269,6 @@ function homeShortcuts(){
   return `<section class="home-short" aria-label="快捷入口"><h2>快捷入口</h2><div class="sc-row">${items.map(([label,action,symbol]) => action[0]==='#' ? `<a class="sc" href="${action}">${inner(label,symbol)}</a>` : `<button type="button" class="sc" data-action="${action}">${inner(label,symbol)}</button>`).join('')}</div></section>`;
 }
 /* ---------- 任务概览：看得到的全部任务。上面一排筛选（带数量），下面是任务，一行一条：状态圆点、名称、项目、负责人、截止 ---------- */
-function homeTasks(){
-  const open = t => project(t.project_id)?.status!=='closed';
-  const tasks = state.tasks.filter(open), todo = tasks.filter(t=>t.status!=='done');
-  const soon = boardKey(new Date(Date.now()+7*864e5));
-  const sets = {all:todo, late:todo.filter(isLate), week:todo.filter(t=>t.due_at && !isLate(t) && String(t.due_at).slice(0,10) <= soon), progress:todo.filter(t=>t.status==='progress'), pending:todo.filter(t=>t.status==='pending')};
-  if(!sets[board.tfilter]?.length) board.tfilter = 'all';
-  const chips = `<div class="chips" role="group" aria-label="筛选">${[['all','全部'],['late','已逾期'],['week','7 天内截止'],['progress','进行中'],['pending','待开始']].filter(([id])=>id==='all' || sets[id].length).map(([id,label])=>`<button type="button" class="${id==='late' ? 'is-late' : ''}" data-action="board-tfilter" data-id="${id}" aria-pressed="${board.tfilter===id}"><span>${label}</span><b>${sets[id].length}</b></button>`).join('')}</div>`;
-  const order = t => (isLate(t) ? 0 : t.due_at ? 1 : 2);
-  const list = [...sets[board.tfilter]].sort((x,y)=>order(x)-order(y) || byDue(x,y));
-  const shown = list.slice(0,7);
-  const row = taskRowHtml;
-  return `<section class="home-panel home-tasks" aria-label="任务概览"><header class="home-head"><h2>${canRootTask() ? '任务概览' : '我的任务'}</h2><a class="text-button" href="#tasks">全部任务</a></header><div class="home-tools">${chips}</div><div class="home-body">${shown.length ? `<ul class="mw-list">${shown.map(row).join('')}</ul>${list.length > shown.length ? `<a class="mw-more" href="#tasks">全部 ${list.length} 条</a>` : ''}` : quiet('task',canRootTask() ? '没有未完成的任务' : '没有派给你的任务',tasks.length ? '看得到的任务都已完成。' : canRootTask() ? '' : '任务派发给你之后会出现在这里。',canRootTask() && state.projects.some(p=>p.status!=='closed') ? `<button type="button" class="button" data-action="new-task">${icon('plus')}派发任务</button>` : '')}</div></section>`;
-}
 /* ---------- 截止日历：横向铺满一整行的两周（本周和下周），每天一格，格子里是当天到期的任务、项目和个人任务 ---------- */
 function homeWeeksContents(){
   const today = dayOf(todayDate()), monday = addDays(today,-((today.getDay()+6)%7)), start = addDays(monday,(board.week || 0)*14);
@@ -374,6 +419,8 @@ function boardAction(action,id){
   if(action==='board-filter'){board.filter=id;return render();}
   if(action==='board-flow'){board.flow=id;return render();}
   if(action==='board-tfilter'){board.tfilter=id;return render();}
+  if(action==='board-more'){board.more.add(id);return render();}
+  if(action==='board-open-given'){viewState.tasks='list';filters.tasks.scope='assigned';return go('tasks');}
   if(action==='board-tab'){board.tab=id;render();document.querySelector(`.home-tabs [data-id="${id}"]`)?.focus({preventScroll:true});return;}
   if(action==='board-open-flow'){viewState.drawings='board';filters.drawings.scope='all';return go('drawings');}
   if(action==='board-flip') return flipProject(Number(id));
@@ -389,7 +436,11 @@ function overview(){
   const hello = hour < 5 ? '晚上好' : hour < 11 ? '上午好' : hour < 13 ? '中午好' : hour < 18 ? '下午好' : '晚上好';
   // 版式照手绘稿：项目卡片一行；快捷入口一行；任务概览（宽）和待办（窄）并排；日历铺满一行。
   const nothing = !state.projects.length && !state.tasks.length && !actionItems().all.length;
-  const body = nothing ? `${homeFresh()}${homeShortcuts()}${homeCalendar()}` : `${homeProjects()}${homeShortcuts()}<div class="home-grid"><div class="home-main">${homeTasks()}</div><aside class="home-side">${boardInbox()}</aside></div>${homeCalendar()}`;
+  const body = nothing ? `${homeFresh()}${homeShortcuts()}${homeCalendar()}` : (()=>{
+    const side = homeWaiting(), work = `<div class="home-grid${side ? '' : ' is-solo'}"><div class="home-main">${homeWork()}</div>${side ? `<aside class="home-side">${side}</aside>` : ''}</div>`;
+    // 顺序跟着角色走：组长和管理员先看项目（哪里要管），成员先看自己手上的事（要做什么），项目排在后面当背景。
+    return (canRootTask() ? `${homeProjects()}${homeShortcuts()}${work}` : `${work}${homeProjects()}${homeShortcuts()}`)+homeCalendar();
+  })();
   // 问候语和日期写在首页封面上（cover.js）；封面隐藏了就是原来那一行字，鼠标移上去有「添加封面」。
   const helloText = `<h1>${hello}，${esc(state.user.name)}</h1><p><span>${todayDate()}</span><span class="home-wk">周${'日一二三四五六'[now.getDay()]}</span></p>`;
   const cover = typeof homeCover==='function' ? homeCover(helloText) : '';
