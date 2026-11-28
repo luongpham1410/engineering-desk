@@ -67,6 +67,19 @@ CREATE TABLE IF NOT EXISTS nudges (
     from_id INTEGER NOT NULL, to_id INTEGER NOT NULL, created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS nudges_to ON nudges(to_id,created_at);
+CREATE TABLE IF NOT EXISTS task_comments (
+    id INTEGER PRIMARY KEY, task_id INTEGER NOT NULL, author_id INTEGER NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS task_comments_task ON task_comments(task_id,id);
+CREATE TABLE IF NOT EXISTS task_mentions (
+    comment_id INTEGER NOT NULL, member_id INTEGER NOT NULL, PRIMARY KEY(comment_id,member_id)
+);
+CREATE INDEX IF NOT EXISTS task_mentions_member ON task_mentions(member_id,comment_id);
+CREATE TABLE IF NOT EXISTS task_files (
+    id INTEGER PRIMARY KEY, task_id INTEGER NOT NULL, uploader_id INTEGER NOT NULL, filename TEXT NOT NULL,
+    size INTEGER NOT NULL, contents BLOB NOT NULL, created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS task_files_task ON task_files(task_id,id);
 CREATE TABLE IF NOT EXISTS project_covers (
     project_id INTEGER PRIMARY KEY, mime TEXT NOT NULL, data BLOB NOT NULL, updated_at TEXT NOT NULL
 );
@@ -326,7 +339,7 @@ def migrate(db):
         db.execute("UPDATE drawing_sets SET status='returned' WHERE id IN (SELECT d.set_id FROM drawings d JOIN prior_seals s ON s.drawing_id=d.id)")
         db.execute("UPDATE drawings SET status='returned',stamped_pdf=NULL,stamp_provider=NULL WHERE id IN(SELECT drawing_id FROM prior_seals) OR set_id IN(SELECT set_id FROM drawings WHERE id IN(SELECT drawing_id FROM prior_seals))")
         db.execute("INSERT INTO meta VALUES ('controlled_migration','1')")
-    for table in ('projects','tasks','personal_tasks','members','drawing_sets','drawings','drawing_versions','drawing_signatures','dispatch_requests','nudges'):
+    for table in ('projects','tasks','personal_tasks','members','drawing_sets','drawings','drawing_versions','drawing_signatures','dispatch_requests','nudges','task_comments','task_files'):
         for action in ('INSERT','UPDATE','DELETE'):
             db.execute(f"CREATE TRIGGER IF NOT EXISTS rev_{table}_{action} AFTER {action} ON {table} BEGIN UPDATE meta SET value=CAST(value AS INTEGER)+1 WHERE key='state_revision'; END")
 
@@ -838,6 +851,9 @@ def delete_project(db, user, project_id, data=None):
     db.execute('DELETE FROM drawing_bundles WHERE project_id=?', (project_id,))
     db.execute('DELETE FROM drawings WHERE project_id=?', (project_id,))
     db.execute('DELETE FROM drawing_sets WHERE project_id=?', (project_id,))
+    db.execute('DELETE FROM task_mentions WHERE comment_id IN (SELECT c.id FROM task_comments c JOIN tasks t ON t.id=c.task_id WHERE t.project_id=?)', (project_id,))
+    db.execute('DELETE FROM task_comments WHERE task_id IN (SELECT id FROM tasks WHERE project_id=?)', (project_id,))
+    db.execute('DELETE FROM task_files WHERE task_id IN (SELECT id FROM tasks WHERE project_id=?)', (project_id,))
     db.execute('DELETE FROM tasks WHERE project_id=? AND parent_id IS NOT NULL', (project_id,))
     db.execute('DELETE FROM tasks WHERE project_id=?', (project_id,))
     for table in ('agreement_data', 'agreement_files'):
@@ -1144,6 +1160,126 @@ def edit_task(db, user, task_id, data):
     return {'id': task_id, 'title': title, 'description': description, 'due_at': due, 'assignee_id': assignee}
 
 
+# ---------- 任务里的讨论和附件 ----------
+# 看得到这条任务的人都可以评论、传附件、下载附件。评论里可以 @ 人，被 @ 的人会收到通知；
+# 只能 @ 本来就看得到这条任务的人（负责人、派发人、上下级任务上的人、管理员），这样通知点进来一定打得开，
+# 也不会因为一句评论就把任务悄悄分享给不相干的人。
+# 评论和附件由本人或管理员删除。项目归档以后只读。
+TASK_FILE_LIMIT = 50 * 1024 * 1024
+TASK_FILES_MAX = 40
+COMMENT_DAYS = 30
+
+
+def task_viewers(db, task):
+    """谁看得到这条任务：和 state() 里的范围一致。返回成员 id 的集合（只含在职的）。"""
+    chain = {r[0] for r in db.execute('''WITH RECURSIVE up(id) AS (SELECT ? UNION SELECT t.parent_id FROM tasks t JOIN up u ON u.id=t.id WHERE t.parent_id IS NOT NULL),
+                                         down(id) AS (SELECT ? UNION SELECT t.id FROM tasks t JOIN down d ON t.parent_id=d.id)
+                                         SELECT id FROM up UNION SELECT id FROM down''', (task['id'], task['id']))}
+    marks = ','.join('?' * len(chain))
+    people = set()
+    for row in db.execute(f'SELECT created_by,assignee_id FROM tasks WHERE id IN ({marks})', tuple(chain)):
+        people.update((row['created_by'], row['assignee_id']))
+    for row in db.execute("SELECT * FROM members WHERE active=1 AND role IN ('owner','admin')"):
+        if can_view_project(db, row, task['project_id']):
+            people.add(row['id'])
+    active = {r['id'] for r in db.execute('SELECT id FROM members WHERE active=1')}
+    return people & active
+
+
+def view_task(db, user, task_id):
+    task = one(db, 'tasks', task_id)
+    require(user['id'] in task_viewers(db, task), '记录不存在或不可访问。', 404)
+    return task
+
+
+def task_thread(db, user, task_id):
+    task = view_task(db, user, task_id)
+    project = one(db, 'projects', task['project_id'])
+    uid, boss = user['id'], manages(user)
+    mentions = {}
+    for row in db.execute('SELECT m.comment_id,m.member_id FROM task_mentions m JOIN task_comments c ON c.id=m.comment_id WHERE c.task_id=?', (task_id,)):
+        mentions.setdefault(row['comment_id'], []).append(row['member_id'])
+    comments = [{**c, 'mentions': mentions.get(c['id'], []), 'can_delete': c['author_id'] == uid or boss}
+                for c in rows(db, 'SELECT id,author_id,body,created_at FROM task_comments WHERE task_id=? ORDER BY id', (task_id,))]
+    files = [{**f, 'can_delete': f['uploader_id'] == uid or boss}
+             for f in rows(db, 'SELECT id,uploader_id,filename,size,created_at FROM task_files WHERE task_id=? ORDER BY id', (task_id,))]
+    return {'task_id': task_id, 'comments': comments, 'files': files, 'people': sorted(task_viewers(db, task)),
+            'can_write': project['status'] != 'closed', 'file_limit': TASK_FILE_LIMIT}
+
+
+def add_task_comment(db, user, task_id, data):
+    task = view_task(db, user, task_id)
+    require(one(db, 'projects', task['project_id'])['status'] != 'closed', '项目已归档，不能再评论。', 409)
+    require(isinstance(data, dict), '请填写评论内容。')
+    body = text(data, 'body', '评论', 2000, True)
+    picked = data.get('mentions') or []
+    require(isinstance(picked, list) and len(picked) <= 20, '一条评论最多 @ 20 人。')
+    allowed = task_viewers(db, task)
+    ids = []
+    for value in picked:
+        member_id = ident(value, '成员')
+        require(member_id in allowed, '只能 @ 看得到这条任务的人。', 409)
+        if member_id != user['id'] and member_id not in ids:
+            ids.append(member_id)
+    comment_id = db.execute('INSERT INTO task_comments(task_id,author_id,body,created_at) VALUES (?,?,?,?)', (task_id, user['id'], body, now())).lastrowid
+    db.executemany('INSERT INTO task_mentions(comment_id,member_id) VALUES (?,?)', [(comment_id, m) for m in ids])
+    return {'id': comment_id, 'mentions': ids}
+
+
+def delete_task_comment(db, user, task_id, comment_id):
+    view_task(db, user, task_id)
+    row = db.execute('SELECT * FROM task_comments WHERE id=? AND task_id=?', (comment_id, task_id)).fetchone()
+    require(row is not None, '这条评论已经不在了。', 404)
+    require(row['author_id'] == user['id'] or manages(user), '只能删除自己的评论。', 403)
+    db.execute('DELETE FROM task_mentions WHERE comment_id=?', (comment_id,))
+    db.execute('DELETE FROM task_comments WHERE id=?', (comment_id,))
+    return {'id': comment_id}
+
+
+def add_task_file(db, user, task_id, filename, content):
+    task = view_task(db, user, task_id)
+    require(one(db, 'projects', task['project_id'])['status'] != 'closed', '项目已归档，不能再上传附件。', 409)
+    name = Path(str(filename).replace(chr(92), '/')).name.strip()[:160]
+    require(name and name not in ('.', '..'), '文件名无效。')
+    require(0 < len(content) <= TASK_FILE_LIMIT, f'附件单个不能超过 {TASK_FILE_LIMIT // 1048576} MB。', 413)
+    count = db.execute('SELECT COUNT(*) FROM task_files WHERE task_id=?', (task_id,)).fetchone()[0]
+    require(count < TASK_FILES_MAX, f'一条任务最多 {TASK_FILES_MAX} 个附件。', 409)
+    file_id = db.execute('INSERT INTO task_files(task_id,uploader_id,filename,size,contents,created_at) VALUES (?,?,?,?,?,?)',
+                         (task_id, user['id'], name, len(content), content, now())).lastrowid
+    return {'id': file_id, 'filename': name, 'size': len(content)}
+
+
+def task_file(db, user, task_id, file_id):
+    view_task(db, user, task_id)
+    row = db.execute('SELECT filename,contents FROM task_files WHERE id=? AND task_id=?', (file_id, task_id)).fetchone()
+    require(row is not None, '这个附件已经不在了。', 404)
+    return row['filename'], bytes(row['contents'])
+
+
+def delete_task_file(db, user, task_id, file_id):
+    view_task(db, user, task_id)
+    row = db.execute('SELECT uploader_id FROM task_files WHERE id=? AND task_id=?', (file_id, task_id)).fetchone()
+    require(row is not None, '这个附件已经不在了。', 404)
+    require(row['uploader_id'] == user['id'] or manages(user), '只能删除自己上传的附件。', 403)
+    db.execute('DELETE FROM task_files WHERE id=?', (file_id,))
+    return {'id': file_id}
+
+
+def comment_notices(db, user, visible_ids):
+    """近 30 天里和我有关的评论：@ 了我的，或者评论在我负责、我派发的任务上（别人写的）。只取我现在看得到的任务。"""
+    if not visible_ids:
+        return []
+    uid = user['id']
+    since = (datetime.now() - timedelta(days=COMMENT_DAYS)).isoformat(timespec='seconds')
+    found = rows(db, '''SELECT c.id,c.task_id,c.author_id,c.created_at,substr(c.body,1,120) AS excerpt,
+                               EXISTS(SELECT 1 FROM task_mentions m WHERE m.comment_id=c.id AND m.member_id=:uid) AS mentioned
+                        FROM task_comments c JOIN tasks t ON t.id=c.task_id
+                        WHERE c.author_id<>:uid AND c.created_at>=:since
+                          AND (EXISTS(SELECT 1 FROM task_mentions m WHERE m.comment_id=c.id AND m.member_id=:uid) OR :uid IN (t.assignee_id,t.created_by))
+                        ORDER BY c.id DESC LIMIT 80''', {'uid': uid, 'since': since})
+    return [c for c in found if c['task_id'] in visible_ids]
+
+
 def delete_task(db, user, task_id):
     """删除一条派错了或者不再需要的任务。
 
@@ -1163,6 +1299,9 @@ def delete_task(db, user, task_id):
     db.execute('UPDATE dispatch_requests SET task_id=NULL WHERE task_id=?', (task_id,))
     db.execute('UPDATE dispatch_requests SET parent_id=NULL WHERE parent_id=?', (task_id,))
     db.execute("DELETE FROM nudges WHERE kind='task' AND ref_id=?", (task_id,))
+    db.execute('DELETE FROM task_mentions WHERE comment_id IN (SELECT id FROM task_comments WHERE task_id=?)', (task_id,))
+    db.execute('DELETE FROM task_comments WHERE task_id=?', (task_id,))
+    db.execute('DELETE FROM task_files WHERE task_id=?', (task_id,))
     db.execute('DELETE FROM tasks WHERE id=?', (task_id,))
     return {'id': task_id, 'parent_id': task['parent_id'], 'title': task['title']}
 
@@ -2587,6 +2726,9 @@ def state(db, user):
     attach_signers(db, drawings, 'drawing')
     packages = [permissions_set(s, user, index[s['project_id']]) for s in packages if s['project_id'] in index]
     counts = {r['pdf_state']: r['n'] for r in db.execute('SELECT pdf_state,COUNT(*) AS n FROM drawing_versions GROUP BY pdf_state')}
+    # 每条任务有几条评论、几个附件：卡片和表格上各显示一个小数字。
+    talk = {r[0]: r[1] for r in db.execute('SELECT task_id,COUNT(*) FROM task_comments GROUP BY task_id')}
+    held = {r[0]: r[1] for r in db.execute('SELECT task_id,COUNT(*) FROM task_files GROUP BY task_id')}
     return {'revision':state_revision(db,user),'overview_prefs':json.loads(user['overview_prefs']),'user': {**public_member(user, True), 'pet_slug': user['pet_slug'], 'pet_size': user['pet_size']}, 'members': catalog(db, manages_directory(user)), 'projects': projects,
             'org': org_tree(db, user), 'dispatch_routes': dispatch_directory(db, user),
             'dispatch_requests': rows(db, '''SELECT r.*, p.name AS project_name,
@@ -2594,7 +2736,8 @@ def state(db, user):
                 FROM dispatch_requests r
                 JOIN projects p ON p.id=r.project_id WHERE r.requester_id=? OR r.approver_id=? OR r.cc_id=?
                 ORDER BY (r.status='pending') DESC, r.id DESC''', (uid, uid, uid, uid)),
-            'tasks': [permissions_task(t, user, index[t['project_id']]) for t in tasks],
+            'tasks': [{**permissions_task(t, user, index[t['project_id']]), 'comments': talk.get(t['id'], 0), 'files': held.get(t['id'], 0)} for t in tasks],
+            'comment_notices': comment_notices(db, user, {t['id'] for t in tasks}),
             'personal_tasks': rows(db, '''SELECT id,title,description,due_at,status,updated_at FROM personal_tasks
                 WHERE owner_id=? ORDER BY status='done',due_at='',due_at,id DESC''',(uid,)),
             'drawings': [permissions_drawing(d, user, index[d['project_id']]) for d in drawings],

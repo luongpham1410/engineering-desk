@@ -64,7 +64,7 @@ function coverPickerHtml(target){
   const upload = home ? '' : `<label class="button cp-upload">${icon('upload')}<span>上传图片</span><input type="file" class="sr-only" data-cover-file="${p.id}" accept="image/jpeg,image/png,image/webp"></label>`;
   const reset = `${chosen || hidden ? `<button type="button" class="button" data-action="view-cover-reset" data-id="${esc(target)}">${home ? '跟着时间自动换' : '恢复自动选图'}</button>` : ''}${home && !hidden ? `<button type="button" class="button" data-action="view-cover-hide">隐藏封面</button>` : ''}`;
   const pos = !home && chosen==='upload' ? `<label class="cp-pos"><span>上下位置</span><input type="range" min="0" max="100" step="5" value="${Number(p.cover_pos ?? 50)}" data-cover-pos="${p.id}" aria-label="封面图片的上下位置"></label>` : '';
-  const hint = home ? '首页封面只在这台电脑上生效，别人看不到。' : '封面让项目在卡片、侧栏和列表里一眼认得出来。上传的图片会先在这台电脑上缩小，再存到主机。';
+  const hint = home ? '首页封面只在这台电脑上生效，别人看不到。' : '上传的图片会先缩小再保存。';
   return `<div class="cp" data-cover-target="${esc(target)}">${now}<div class="cp-bar">${upload}${reset}${pos}</div><p class="cp-hint">${hint}</p>${groups}</div>`;
 }
 function coverPicker(target){

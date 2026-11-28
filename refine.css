@@ -3676,15 +3676,15 @@ summary.list-caption:hover span{color:var(--fg-1868DB)}
 .home-tasks>.wk-group{flex:none}
 .home-tasks .mw-more{display:block;padding:10px 16px;border-top:1px solid var(--ln-E4E5E7)}
 /* 单位标志：放了图片就显示图片，没放就是文字 */
-.lk-logo{flex:none;display:block;height:36px;width:auto;max-width:160px;object-fit:contain}
-/* 标志的原图是白底的：深色界面里给它垫一块白色圆角底，颜色和形状都不改 */
-:root[data-theme=dark] .lk-logo{box-sizing:content-box;height:30px;padding:3px 6px;border-radius:4px;background:#FFFFFF}
-/* 位置：标志的左边线对齐侧栏文字那一列（44px，和「首页」「任务」的字对齐）；上下各留 5.5px，和顶栏里 32px 高的按钮、搜索框同一条中线；
+.lk-logo{flex:none;display:block;height:30px;width:auto;max-width:140px;object-fit:contain}
+/* 标志是去掉了白底的透明图，浅色和深色界面用同一张 */
+/* 位置：标志的左边在 88px，高 30px。一个位置照顾两种状态：
+   侧栏收成一列图标时（宽 56px），页面内容从 88px 开始，标志的左边和内容的左边对成一条线；
+   侧栏展开时（宽 232px），标志的中点（117px）正好在侧栏这一列的正中。上下各留 5.5px，和顶栏里 32px 高的按钮、搜索框同一条中线；
    「演示」小标离标志 10px。 */
-.jr .lk-brand.has-logo{gap:10px;overflow:visible;margin-left:-8px;align-self:center}
+.jr .lk-brand.has-logo{gap:10px;overflow:visible;margin-left:36px;align-self:center}
 .lk-wordmark{flex:none;font-size:17px;line-height:24px;font-weight:800;letter-spacing:.04em;color:var(--fg-1868DB)}
 .jr .lk-brand{gap:10px}
-.jr .lk-brand .lk-brand-text{padding-left:10px;border-left:1px solid var(--ln-0B120E24)}
 .auth-card .brand .lk-wordmark{font-size:20px;line-height:28px}
 .auth-card .brand .lk-logo{height:44px}
 @media (max-width:1023px){.jr .lk-brand .lk-brand-text{display:none}}
@@ -3703,3 +3703,190 @@ summary.list-caption:hover span{color:var(--fg-1868DB)}
 .dp-next{margin:0 0 16px;padding:8px 12px;border-radius:4px;background:var(--bg-E9F2FE);color:var(--fg-292A2E);font-size:13px;line-height:20px}
 :root[data-theme] .jr .lk-brand-text strong{display:flex;align-items:center;gap:6px}
 .lk-demo{flex:none;height:16px;padding:0 5px;border-radius:3px;background:var(--bg-F0F1F2);color:var(--fg-505258);font-size:11px;line-height:16px;font-weight:600;font-style:normal}
+
+/* ---------- 42. 第三十一版：子任务行点哪改哪、下拉浮在最上层、首页标题一行 ---------- */
+/* 可搜索的下拉：列表是 popover，按按钮的位置放，不会被容器裁掉 */
+:root[data-theme] .combo-pop{position:fixed;inset:auto;z-index:96;top:0;left:0;margin:0;width:max-content;max-width:min(440px,calc(100vw - 16px));color:var(--text)}
+.combo-pop li.combo-group{padding:8px 8px 2px;font-size:12px;line-height:16px;font-weight:600;color:var(--muted);cursor:default;background:none}
+.combo-pop li.combo-group:hover{background:none}
+.combo-pop li.combo-group:first-child{padding-top:2px}
+/* 子任务行：六列固定，行与行、行与下面的添加行都对齐。勾选 | 名称 | 负责人 | 截止 | 状态 | 操作 */
+:root[data-theme] .sub-row,:root[data-theme] .sub-new{grid-template-columns:20px minmax(0,1fr) 116px 104px 148px 52px;gap:8px;padding-inline:12px}
+:root[data-theme] .sub-row{min-height:44px;padding-block:4px}
+.sub-name,.sub-who,.sub-due,.sub-state{display:flex;align-items:center;min-width:0;justify-self:stretch}
+:root[data-theme] .sub-due,:root[data-theme] .sub-state{justify-self:stretch;justify-content:flex-start}
+.sub-state{gap:6px}
+.sub-who .who,.sub-row .who{min-width:0;max-width:100%}
+.sub-row .who>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sub-acts{justify-content:flex-end}
+.sub-row .sub-go{opacity:1}
+/* 能改的格子：平时是文字，鼠标移上去或键盘走到时有边框，告诉人这里可以点 */
+.sub-cell{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;min-height:28px;padding:0 6px;border:1px solid transparent;border-radius:4px;background:none;color:var(--text);font:inherit;font-size:14px;line-height:20px;text-align:left;cursor:text;transition:border-color var(--t-fast) var(--ease),background-color var(--t-fast) var(--ease)}
+.sub-cell:hover,.sub-cell:focus-visible,.sub-combo.open .sub-cell{border-color:var(--ln-8C8F97);background:var(--bg-FFF);outline:0}
+.sub-cell:focus-visible{border-color:var(--fg-1868DB);box-shadow:inset 0 0 0 1px var(--fg-1868DB)}
+:root[data-theme] .sub-title.sub-cell{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root[data-theme] .sub-title.sub-cell:hover{color:var(--text)}
+:root[data-theme] .sub-combo{display:flex;min-width:0}
+:root[data-theme] .sub-combo .combo-btn.sub-cell{width:auto;max-width:100%;justify-content:flex-start;min-height:28px;height:28px;padding:0 6px 0 2px;border-color:transparent;background:none;cursor:pointer;box-shadow:none}
+:root[data-theme] .sub-combo .combo-btn.sub-cell:hover,:root[data-theme] .sub-combo.open .combo-btn.sub-cell{border-color:var(--ln-8C8F97);background:var(--bg-FFF)}
+.sub-combo .combo-btn .avatar,.sub-who .avatar{flex:none;width:24px;height:24px;font-size:11px}
+.sub-combo .combo-btn>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--fg-505258)}
+.sub-due .sub-cell{cursor:pointer;font-size:13px}
+.sub-row.is-done .sub-title{color:var(--muted);text-decoration:line-through}
+.sub-row .ie-host.is-editing{display:flex;min-width:0}
+.sub-row .ie-wrap{flex:1}
+.sub-row .ie{height:28px}
+.sub-row input[type=date].ie{width:100%;padding:0 4px;font-size:13px}
+/* 添加行和上面各行同列：名称 | 负责人 | 截止 | 添加和更多 */
+.sub-new>.button.primary{justify-self:start}
+.sub-new>.sub-more{justify-self:end}
+.sub-new input[type=date]{padding:0 4px;font-size:13px}
+@media (max-width:860px){:root[data-theme] .sub-row{grid-template-columns:20px minmax(0,1fr) auto 56px}.sub-row .sub-due,.sub-row .sub-state .wait{display:none}:root[data-theme] .sub-new{grid-template-columns:20px minmax(0,1fr) minmax(0,1fr)}.sub-new input[name=title]{grid-column:2/-1}}
+/* 首页两块的标题：一行，标题加数量；说明放在悬停提示里，不再折到第二行 */
+:root[data-theme] .home-work .home-head,:root[data-theme] .home-tasks .home-head{flex-wrap:nowrap;min-height:48px}
+.home-head h2{white-space:nowrap}
+.home-head .home-add{margin-left:auto}
+.home-n.is-quiet{background:var(--bg-F0F1F2);color:var(--fg-505258)}
+/* 图纸详情：顶上一行摘要（状态、图号、版本、当前处理人）和操作按钮；和下面的两栏之间留出间距，不再压到右栏上 */
+:root[data-theme] .review-summary{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin:0 0 16px;font-size:13px;color:var(--text)}
+.rs-facts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-width:0}
+.rs-facts b{font-size:14px}
+.rs-wait{display:inline-flex;align-items:center;gap:6px;color:var(--fg-292A2E)}
+.rs-wait>span:first-child{color:var(--muted)}
+:root[data-theme] .review-summary .detail-actions{margin:0;flex-wrap:wrap;justify-content:flex-end}
+.ap-sig{display:flex;align-items:center;gap:4px;color:var(--fg-216E4E)}
+.ap-sig svg{width:12px;height:12px}
+.ap-sig.is-none{color:var(--muted)}
+:root[data-theme] ul.note-list{margin:12px 0 0;padding:10px 12px 10px 28px;list-style:disc;display:grid;gap:4px;font-size:13px;line-height:20px}
+
+/* ---------- 43. 第三十二版：项目概览的图放回最上面 ---------- */
+.dc-week,.dc-load{grid-column:span 6}
+.dc-feed{grid-column:span 12}
+.dc-feed .fd{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}
+@container (max-width:900px){.dc-week,.dc-load{grid-column:span 12}.dc-feed .fd{grid-template-columns:minmax(0,1fr)}}
+ol.hp-tips{list-style:decimal;padding-left:20px}
+
+/* ---------- 44. 第三十三版：进度条不顶到格子边、首页「全部任务」 ---------- */
+/* 表格里的进度条：宽度跟着格子的内容区走，左右都留着格子的内边距，不再顶到右边的分隔线 */
+.table td .pl-meter,.table td .pg-meter{display:grid;width:auto;max-width:100%;min-width:0}
+.table td .dv-bar{width:100%;min-width:0;max-width:100%}
+.home-head .home-all{margin-left:auto;white-space:nowrap}
+.home-head .home-all+.home-add{margin-left:4px}
+/* 表格里的人名：长名字（Nguyen Van An）在格子里截断，不顶出格子 */
+.table td .who{display:inline-flex;max-width:100%;min-width:0}
+.table td .who>.avatar{flex:none}
+.table td .who>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.table.pjt{min-width:1080px}
+
+/* ---------- 45. 第三十四版：侧栏的项目列表可以收起、快捷操作在侧栏 ---------- */
+.lk-fold svg{transition:transform var(--t-fast) var(--ease)}
+.lk-fold[aria-expanded=false] svg{transform:rotate(-90deg)}
+.lk-sec .lk-secbtn{opacity:0;transition:opacity var(--t-fast) var(--ease),background-color var(--t-fast) var(--ease)}
+.lk-sec:hover .lk-secbtn,.lk-sec:focus-within .lk-secbtn,.lk-sec .lk-fold{opacity:1}
+@media (hover:none){.lk-sec .lk-secbtn{opacity:1}}
+.jr .lk-quick{margin-top:12px;padding-top:12px;border-top:1px solid var(--ln-0B120E24)}
+.lk-head{margin:0;padding:0 8px 4px;font-size:12px;line-height:16px;font-weight:600;color:var(--fg-6B6E76)}
+:root[data-theme] .jr button.lk-link.lk-act{width:100%;border:0;background:none;font:inherit;font-size:14px;font-weight:500;text-align:left;cursor:pointer;display:flex;align-items:center}
+:root[data-theme] .jr button.lk-link.lk-act:hover{background:var(--hover)}
+:root[data-theme] .jr button.lk-link.lk-act:active{background:var(--bg-DDDEE1)}
+.lk-act>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (min-width:900px){.is-rail .lk-head{display:none}:root[data-theme] .jr.is-rail button.lk-link.lk-act{justify-content:center;padding:0}.is-rail .lk-act>span{display:none}}
+@media (max-width:899px){.lk-quick{display:none}}
+/* 侧栏收成一列图标时，项目那几行显示封面小图（以前被「隐藏文字」的规则一起藏掉了，留下一段空白） */
+@media (min-width:900px){.is-rail .lk-link.lk-proj>.cv{display:inline-block}.is-rail .lk-row{display:block}:root[data-theme] .jr.is-rail .lk-row .lk-proj{width:100%;justify-content:center;padding:0}}
+
+/* ---------- 46. 第三十五版：快捷操作收进「新建」、侧栏自己安排 ---------- */
+.menu-sep{height:1px;margin:4px 0;border:0;background:var(--ln-E4E5E7)}
+.jr .lk-side>.lk-nav+.lk-nav{margin-top:2px}
+/* 「自定义侧栏」在侧栏最下面，颜色淡一点，不抢页面入口 */
+:root[data-theme] .jr button.lk-link.lk-custom{margin-top:auto;flex:none;font-size:13px;font-weight:400;color:var(--fg-6B6E76)}
+.jr .lk-side>.lk-custom{position:sticky;bottom:0}
+:root[data-theme] .jr button.lk-link.lk-custom:hover{color:var(--fg-292A2E)}
+.lk-custom svg{width:15px;height:15px}
+.sn{display:grid;gap:12px}
+.sn-hint{margin:0;font-size:13px;line-height:20px;color:var(--muted)}
+.sn-list{list-style:none;margin:0;padding:0;border:1px solid var(--ln-0B120E24);border-radius:4px}
+.sn-row{position:relative;display:grid;grid-template-columns:20px 20px minmax(0,1fr) auto auto;align-items:center;gap:8px;min-height:44px;padding:4px 12px 4px 8px;background:var(--bg-FFF);cursor:grab}
+.sn-row+.sn-row{border-top:1px solid var(--ln-E4E5E7)}
+.sn-row:first-child{border-radius:4px 4px 0 0}
+.sn-row:last-child{border-radius:0 0 4px 4px}
+.sn-row.is-drag{opacity:.5}
+.sn-row.drop-before::before,.sn-row.drop-after::after{content:'';position:absolute;left:0;right:0;height:2px;background:var(--mk-1868DB)}
+.sn-row.drop-before::before{top:-1px}
+.sn-row.drop-after::after{bottom:-1px}
+.sn-grip{display:grid;place-items:center;color:var(--fg-6B6E76)}
+.sn-grip svg{width:16px;height:16px;fill:currentColor;stroke:none}
+.sn-ico{display:grid;place-items:center;color:var(--fg-505258)}
+.sn-ico svg{width:16px;height:16px}
+.sn-name{min-width:0;font-size:14px;line-height:20px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sn-row.is-off .sn-name,.sn-row.is-off .sn-ico{color:var(--fg-6B6E76)}
+.sn-move{display:inline-flex;gap:2px}
+.sn-move button[data-dir="-1"] svg{transform:rotate(180deg)}
+.sn-switch{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--fg-505258);cursor:pointer}
+.sn-switch input,.sn-opt input{width:16px;height:16px;margin:0;accent-color:var(--mk-1868DB)}
+.sn-opt{display:flex;align-items:center;gap:8px;font-size:14px;line-height:20px;cursor:pointer}
+
+/* ---------- 47. 第三十六版：任务里的附件和评论、弹窗开关的动作 ---------- */
+.th-sec h3{display:flex;align-items:center;gap:8px}
+.th-n{flex:none;min-width:20px;height:18px;padding:0 6px;border-radius:3px;display:inline-grid;place-items:center;background:var(--bg-F0F1F2);color:var(--fg-505258);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.th-add{margin-left:auto;position:relative;cursor:pointer;font-weight:500}
+.th-add input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.th-add:focus-within{outline:2px solid var(--fg-1868DB);outline-offset:2px}
+.th-none{margin:0;padding:12px;border:1px dashed var(--ln-0B120E24);border-radius:4px;font-size:13px;line-height:20px;color:var(--muted)}
+.th-files-sec{border-radius:6px;transition:box-shadow var(--t-fast) var(--ease)}
+.th-files-sec.is-drop{box-shadow:0 0 0 2px var(--mk-1868DB),0 0 0 6px var(--bg-E9F2FE)}
+.th-files{list-style:none;margin:0;padding:0;border:1px solid var(--ln-0B120E24);border-radius:4px}
+.th-file{display:grid;grid-template-columns:24px minmax(0,1fr) auto 56px;align-items:center;gap:8px;min-height:44px;padding:4px 12px;transition:background-color var(--t-fast) var(--ease)}
+.th-file+.th-file{border-top:1px solid var(--ln-E4E5E7)}
+.th-file:hover{background:var(--bg-F8F8F8)}
+.th-file .type svg{width:15px;height:15px}
+.th-name{min-width:0;font-size:14px;line-height:20px;color:var(--fg-292A2E);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+a.th-name:hover{color:var(--fg-1868DB);text-decoration:underline}
+.th-meta{display:inline-flex;align-items:center;gap:8px;min-width:0;font-size:12px;line-height:16px;color:var(--muted);white-space:nowrap}
+.th-meta .who{font-size:12px}
+.th-acts{display:inline-flex;justify-content:flex-end;gap:2px}
+.th-file:hover .cell-edit,.th-file:focus-within .cell-edit,.th-item:hover .cell-edit,.th-item:focus-within .cell-edit{opacity:1}
+.th-file.is-confirm,.th-item.is-confirm{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;background:var(--bg-FFECEB)}
+.th-item.is-confirm{padding:8px 12px;border-radius:4px}
+.th-file.is-busy .th-name{color:var(--muted)}
+.th-list{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:16px}
+.th-item{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;align-items:start}
+.th-item.is-new{animation:th-in .28s var(--ease)}
+@keyframes th-in{from{opacity:0;transform:translateY(6px)}}
+.th-face .avatar{width:32px;height:32px;font-size:12px}
+.th-main{min-width:0}
+.th-head{display:flex;align-items:center;gap:8px;margin:0;min-height:24px;font-size:13px;line-height:20px;color:var(--muted)}
+.th-head>:first-child,.th-head .who,.th-head strong{font-size:14px;font-weight:600;color:var(--fg-292A2E)}
+.th-head .who .avatar{display:none}
+.th-head .cell-edit{margin-left:auto}
+.th-text{margin:2px 0 0;font-size:14px;line-height:22px;color:var(--fg-292A2E);overflow-wrap:anywhere}
+.mention{padding:0 3px;border-radius:3px;background:var(--bg-E9F2FE);color:var(--fg-1868DB);font-weight:500;cursor:pointer}
+.mention:hover{text-decoration:underline}
+.th-form{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;align-items:start;margin:0}
+.th-box{min-width:0;border:1px solid var(--ln-8C8F97);border-radius:4px;background:var(--bg-FFF);transition:border-color var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease)}
+.th-box:focus-within{border-color:#4688EC;box-shadow:inset 0 0 0 1px #4688EC}
+:root[data-theme] .th-box textarea{display:block;width:100%;min-height:56px;height:56px;max-height:220px;padding:8px 10px;border:0;background:none;box-shadow:none;resize:none;font:inherit;font-size:14px;line-height:20px;color:var(--fg-292A2E)}
+:root[data-theme] .th-box textarea:focus-visible{outline:0;box-shadow:none;border:0}
+.th-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px 8px 10px}
+.th-tip{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}
+.th-tip kbd{min-width:20px;height:18px;padding:0 4px;border:1px solid var(--ln-0B120E24);border-radius:3px;display:inline-grid;place-items:center;background:var(--bg-F8F8F8);font:inherit;font-size:11px;color:var(--fg-505258)}
+.th-box .sub-error{grid-column:auto;padding:0 10px 8px}
+:root[data-theme] .combo-pop.th-pop{width:260px;padding:6px}
+.th-pop-head{margin:0;padding:2px 8px 4px;font-size:12px;line-height:16px;font-weight:600;color:var(--muted)}
+:root[data-theme] .th-pop ul{margin:0;max-height:296px}
+.th-pop li{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:36px}
+.th-pop li .avatar{width:24px;height:24px;font-size:10px}
+.th-pop li small{font-size:12px;color:var(--muted)}
+.kb-doc svg{flex:none}
+@media (max-width:640px){.th-file{grid-template-columns:24px minmax(0,1fr) 56px}.th-meta{display:none}}
+/* 弹窗：打开时从略小、略低的位置出来；关闭时缩回去并淡出。背景同步淡入淡出。 */
+@keyframes dialog-in{from{opacity:0;transform:translateY(8px) scale(.97)}}
+@keyframes dialog-out{to{opacity:0;transform:translateY(4px) scale(.98)}}
+@keyframes fade-out{to{opacity:0}}
+:root[data-theme] dialog[open]{animation:dialog-in .2s var(--ease)}
+:root[data-theme] dialog[open].is-closing{animation:dialog-out .13s ease-in forwards;pointer-events:none}
+:root[data-theme] dialog[open].is-closing::backdrop{animation:fade-out .13s ease-in forwards}
+/* 提示条：从上面滑出来 */
+:root[data-theme] .toast:not([hidden]){animation:toast-in .2s var(--ease)}
+@media (prefers-reduced-motion:reduce){:root[data-theme] dialog[open],:root[data-theme] dialog[open].is-closing,:root[data-theme] .toast:not([hidden]),.th-item.is-new{animation:none}}
+

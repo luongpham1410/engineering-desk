@@ -515,7 +515,7 @@ function comboLabel(wrap){
   button.innerHTML = `<span>${esc(text)}</span>${icon('down')}`;
 }
 function enhanceSelect(sel){
-  if(sel.dataset.combo || sel.multiple || sel.options.length < COMBO_MIN || sel.closest('.ag-form,.ag-bar,.combo')) return;
+  if(sel.dataset.combo || sel.multiple || sel.options.length < COMBO_MIN || sel.closest('.ag-form,.ag-bar,.combo,.ie-wrap')) return;
   sel.dataset.combo = '1';
   const wrap = document.createElement('span');
   wrap.className = `combo${sel.classList.contains('filter') ? ' combo-filter' : ''}`;
@@ -530,12 +530,27 @@ function enhanceSelect(sel){
   sel.tabIndex = -1;
   comboLabel(wrap);
 }
+// 打开的列表浮在最上层（popover），位置按按钮算：这样不会被带圆角、会裁切的容器（子任务清单、弹窗）切掉一半，
+// 下面放不下就朝上开。combo.wrap 记着是哪个下拉打开的，因为列表不在它里面了。
+const combo = {wrap:null, pop:null};
 function closeCombo(){
-  const open = document.querySelector('.combo.open');
-  if(!open) return;
-  open.classList.remove('open');
-  open.querySelector('.combo-pop')?.remove();
-  open.querySelector('.combo-btn')?.setAttribute('aria-expanded','false');
+  if(!combo.wrap) return;
+  combo.wrap.classList.remove('open');
+  combo.wrap.querySelector('.combo-btn')?.setAttribute('aria-expanded','false');
+  combo.pop?.remove();
+  Object.assign(combo,{wrap:null,pop:null});
+}
+function placeCombo(){
+  const {wrap,pop} = combo;
+  if(!wrap?.isConnected) return closeCombo();
+  const box = wrap.getBoundingClientRect();
+  pop.style.minWidth = `${Math.round(box.width)}px`;
+  const list = pop.querySelector('ul');
+  list.style.maxHeight = '';
+  const below = innerHeight-box.bottom-12, above = box.top-12, up = pop.offsetHeight > below && above > below;
+  list.style.maxHeight = `${Math.max(96,Math.min(248,(up ? above : below)-(pop.offsetHeight-list.offsetHeight)))}px`;
+  pop.style.left = `${Math.round(Math.max(8,Math.min(innerWidth-pop.offsetWidth-8,box.left)))}px`;
+  pop.style.top = `${Math.round(up ? box.top-pop.offsetHeight-4 : box.bottom+4)}px`;
 }
 function openCombo(wrap){
   closeCombo();
@@ -543,22 +558,30 @@ function openCombo(wrap){
   if(sel.disabled) return;
   const pop = document.createElement('div');
   pop.className = 'combo-pop';
-  pop.innerHTML = `<label class="search">${icon('search')}<input type="search" class="combo-q" aria-label="筛选选项" placeholder="输入关键字筛选" autocomplete="off"></label><ul role="listbox">${[...sel.options].map((o,i)=>`<li role="option" data-index="${i}" aria-selected="${o.selected}"${o.disabled ? ' aria-disabled="true"' : ''}>${esc(o.textContent)}</li>`).join('')}</ul><p class="combo-none" hidden>没有匹配的选项</p>`;
-  wrap.append(pop);
+  pop.setAttribute('popover','manual');
+  // 分了组的下拉（optgroup）在列表里保留组名；没有值的那一项是占位（「负责人」「请选择」），不当成选项列出来。
+  let index = -1;
+  const item = o => {index++;return o.value==='' && sel.options.length > 1 ? '' : `<li role="option" data-index="${index}" aria-selected="${o.selected}"${o.disabled ? ' aria-disabled="true"' : ''}>${esc(o.textContent)}</li>`;};
+  const rows = [...sel.children].map(node=>node.tagName==='OPTGROUP' ? `<li class="combo-group" role="presentation" aria-disabled="true">${esc(node.label)}</li>${[...node.children].map(item).join('')}` : item(node)).join('');
+  pop.innerHTML = `<label class="search">${icon('search')}<input type="search" class="combo-q" aria-label="筛选选项" placeholder="输入关键字筛选" autocomplete="off"></label><ul role="listbox">${rows}</ul><p class="combo-none" hidden>没有匹配的选项</p>`;
+  (wrap.closest('dialog[open]') || document.body).append(pop);
+  try{pop.showPopover();}catch{/* 旧浏览器没有 popover：按固定定位显示 */}
+  Object.assign(combo,{wrap,pop});
   wrap.classList.add('open');
   wrap.querySelector('.combo-btn').setAttribute('aria-expanded','true');
+  placeCombo();
   pop.querySelector('[aria-selected="true"]')?.scrollIntoView({block:'nearest'});
   pop.querySelector('.combo-q').focus({preventScroll:true});
 }
 function pickCombo(item){
-  if(!item || item.getAttribute('aria-disabled') === 'true') return;
-  const wrap = item.closest('.combo'), sel = wrap.querySelector('select');
+  if(!item || item.getAttribute('aria-disabled') === 'true' || !combo.wrap) return;
+  const wrap = combo.wrap, sel = wrap.querySelector('select');
   sel.selectedIndex = Number(item.dataset.index);
   closeCombo();
-  comboLabel(wrap);
+  if(!wrap.dataset.keep) comboLabel(wrap);
   sel.dispatchEvent(new Event('input',{bubbles:true}));
   sel.dispatchEvent(new Event('change',{bubbles:true}));
-  wrap.querySelector('.combo-btn').focus({preventScroll:true});
+  wrap.querySelector('.combo-btn')?.focus({preventScroll:true});
 }
 document.addEventListener('click',event=>{
   const label = event.target.closest?.('label[for]');
@@ -567,14 +590,18 @@ document.addEventListener('click',event=>{
   const item = event.target.closest?.('.combo-pop li');
   if(item) return pickCombo(item);
   const button = event.target.closest?.('.combo-btn');
-  if(button) return button.parentElement.classList.contains('open') ? closeCombo() : openCombo(button.parentElement);
+  if(button){event.stopPropagation();return button.parentElement.classList.contains('open') ? closeCombo() : openCombo(button.parentElement);}
   if(!event.target.closest?.('.combo-pop')) closeCombo();
-});
+},true);
+document.addEventListener('scroll',event=>{if(combo.pop && !combo.pop.contains(event.target)) closeCombo();},{capture:true,passive:true});
+window.addEventListener('resize',closeCombo);
 document.addEventListener('input',event=>{
   if(event.target.matches?.('.combo-q')){
     const pop = event.target.closest('.combo-pop'), query = event.target.value;
     let shown = 0;
-    for(const item of pop.querySelectorAll('li')){item.hidden = !matches(query,item.textContent);if(!item.hidden) shown++;}
+    for(const item of pop.querySelectorAll('li:not(.combo-group)')){item.hidden = !matches(query,item.textContent);if(!item.hidden) shown++;}
+    // 一组里一个都不剩，组名也收起来。
+    for(const group of pop.querySelectorAll('li.combo-group')){let next = group.nextElementSibling, any = false;while(next && !next.classList.contains('combo-group')){if(!next.hidden) any = true;next = next.nextElementSibling;}group.hidden = !any;}
     pop.querySelectorAll('li.active').forEach(item=>item.classList.remove('active'));
     pop.querySelector('.combo-none').hidden = shown > 0;
     return;
@@ -599,7 +626,7 @@ document.addEventListener('input',event=>{
 document.addEventListener('keydown',event=>{
   const pop = event.target.closest?.('.combo-pop');
   if(!pop) return;
-  if(event.key === 'Escape'){event.preventDefault();event.stopPropagation();const wrap = pop.closest('.combo');closeCombo();return wrap.querySelector('.combo-btn').focus({preventScroll:true});}
+  if(event.key === 'Escape'){event.preventDefault();event.stopPropagation();const wrap = combo.wrap;closeCombo();return wrap?.querySelector('.combo-btn')?.focus({preventScroll:true});}
   if(!['ArrowDown','ArrowUp','Enter'].includes(event.key)) return;
   event.preventDefault();
   const items = [...pop.querySelectorAll('li:not([hidden]):not([aria-disabled="true"])')];
@@ -618,4 +645,4 @@ new MutationObserver(records=>{
   }
 }).observe(document.documentElement,{childList:true,subtree:true});
 // 表单里有些联动会直接改 select 的值或选项而不触发事件，这里定时把按钮上的文字对齐。
-window.setInterval(()=>document.querySelectorAll('.combo').forEach(comboLabel),400);
+window.setInterval(()=>document.querySelectorAll('.combo:not([data-keep])').forEach(comboLabel),400);

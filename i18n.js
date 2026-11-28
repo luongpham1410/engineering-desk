@@ -11,7 +11,7 @@
   const KEY = 'engineering.lang';
   const CJK = /[\u3400-\u9fff]/;
   const ATTRS = ['title', 'aria-label', 'placeholder', 'alt', 'aria-valuetext', 'label'];
-  const CONTEXTS = [['@nav ', '.lk-nav a, .page-head h1, .mw-group h3, .home-head h2, .home-bar h2, .pp-tabs button span, .crumb a, .pc-k, .pp-fact dt, .home-tabs button span, th.pl-h, .sub-section h3 > span, .dc-head h3, .hf-list strong, .hc-actions .button, .hc-head strong, .hc-stats dt'], ['@weekday ', '.op-days > small, .cal-week > span, .hw-week > span'], ['@button ', 'button, .button']];
+  const CONTEXTS = [['@nav ', '.lk-nav a, .page-head h1, .mw-group h3, .home-head h2, .home-bar h2, .pp-tabs button span, .crumb a, .pc-k, .pp-fact dt, .home-tabs button span, th.pl-h, .sub-section h3 > span, .dc-head h3, .hf-list strong, .hc-actions .button, .hc-head strong, .hc-stats dt, .wk-group h3 span, .sn-name'], ['@weekday ', '.op-days > small, .cal-week > span, .hw-week > span'], ['@button ', 'button, .button']];
   const SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, NOSCRIPT: 1 };
   const exact = new Map(), patterns = [], cache = new Map(), missing = new Set();
   const textMemo = new WeakMap(), attrMemo = new WeakMap();

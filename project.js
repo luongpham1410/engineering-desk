@@ -102,7 +102,7 @@ function projectListTable(items){
     const meter = (done,all,bar,extra='') => `<span class="pl-meter"><span class="pl-num"><b>${done}</b>/${all}${extra}</span>${bar}</span>`;
     return `<tr class="row-link" data-action="project" data-id="${p.id}"><td><span class="pjt-name">${projectTile(p)}<span class="pjt-text">${actionText(p.name,'project',p.id)}<span class="subline mono">${esc(p.code)}</span></span></span></td><td>${faces}</td><td>${meter(st.tasks_done || 0,st.tasks || 0,taskBar,st.tasks_late ? `<span class="wait stall">逾期 ${st.tasks_late}</span>` : '')}</td><td>${meter(counts.stamped,total,sheetBar)}</td><td>${stuck}</td><td>${tag(projectStatus,p.status)}</td><td class="pjt-due">${p.status==='closed' ? (p.due_at ? time(p.due_at) : '—') : dueFact(p.due_at)}</td><td class="action-col"><button type="button" class="button icon compact" data-action="local-flow" data-id="${p.id}" aria-label="派发记录" title="派发记录">${icon('clock')}</button></td></tr>`;
   }),'项目列表');
-  const widths = ['',124,148,132,168,124,128,52];
+  const widths = ['',140,148,148,168,124,128,52];
   return html.replace('<table class="table"','<table class="table pjt"').replace('<thead>',`<colgroup>${widths.map(w=>w ? `<col style="width:${w}px">` : '<col>').join('')}</colgroup><thead>`);
 }
 function projectTaskTable(items){
@@ -256,7 +256,9 @@ function stepButton(t,only){
 function taskProgressLine(t){
   const kids = taskKids(t);
   const sub = kids.length ? `<span class="kb-doc">${icon('task')}<span>子任务 ${kids.filter(k=>k.status==='done').length}/${kids.length}</span></span>` : '';
-  return `${taskDocLine(t)}${sub}`;
+  // 评论和附件各一个小数字：有才显示。
+  const talk = `${t.comments ? `<span class="kb-doc" title="评论">${icon('comment')}<span>${t.comments}</span></span>` : ''}${t.files ? `<span class="kb-doc" title="附件">${icon('clip')}<span>${t.files}</span></span>` : ''}`;
+  return `${taskDocLine(t)}${sub}${talk}`;
 }
 async function taskStep(id,step,button){
   const t = fromId(state.tasks,String(id));
@@ -351,15 +353,6 @@ function directPeople(){
   const routes = state.dispatch_routes || {};
   return state.members.filter(m=>m.active!==0 && routes[m.id] && !routes[m.id].blocked && !routes[m.id].cross);
 }
-function subEditRow(k,parent){
-  const limit = parent?.due_at ? String(parent.due_at).slice(0,10) : '';
-  const hasKids = state.tasks.some(x=>x.parent_id===k.id);
-  // 换负责人只在自己可以直接派发的人里换；跨组的要重新派发走审批。下面已有子任务的不能换人。
-  const people = k.can_delete && !hasKids ? directPeople() : [];
-  if(!people.some(m=>m.id===k.assignee_id) && member(k.assignee_id)) people.unshift(member(k.assignee_id));
-  const options = people.map(m=>`<option value="${m.id}"${m.id===k.assignee_id ? ' selected' : ''}>${esc(m.name)} · ${esc(m.team || roles[m.role][0])}</option>`).join('');
-  return `<li class="sub-row is-editing" data-sub="${k.id}"><form class="sub-new sub-edit" data-sub-edit="${k.id}" novalidate><span class="sub-plus" aria-hidden="true">${icon('edit')}</span><input type="text" name="title" maxlength="160" autocomplete="off" value="${esc(k.title)}" aria-label="子任务名称"><select name="assignee" aria-label="负责人"${people.length < 2 ? ` disabled title="${hasKids ? '下面已有子任务，不能换负责人' : '没有可以直接改派的人'}"` : ''}>${options}</select><input type="date" name="due" value="${esc(String(k.due_at).slice(0,10))}"${limit ? ` max="${esc(limit)}"` : ''} aria-label="截止日期"><button type="submit" class="button primary compact">保存</button><button type="button" class="button compact" data-action="view-sub-mode" data-id="">取消</button><p class="sub-error" role="alert" hidden></p></form></li>`;
-}
 // 面板里换了内容再画一遍时，滚动位置留在原处。
 function reshowTask(id){
   const t = fromId(state.tasks,String(id));
@@ -373,36 +366,6 @@ function subSetMode(id,mode){
   Object.assign(subMode,{id:String(id || ''),mode:id ? mode : ''});
   const shown = dialog.dataset.view?.startsWith('task:') ? dialog.dataset.view.slice(5) : '';
   if(shown) reshowTask(shown);
-  if(id && mode==='edit') dialog.querySelector('.sub-edit input[name=title]')?.select();
-}
-async function subSave(form){
-  const k = fromId(state.tasks,String(form.dataset.subEdit)), error = form.querySelector('.sub-error');
-  if(!k) return subSetMode('','');
-  const title = form.elements.title.value.trim(), due = form.elements.due.value, assignee = Number(form.elements.assignee.value || k.assignee_id), max = form.elements.due.max;
-  const bad = !title ? ['title','请填写子任务名称。'] : !due ? ['due','请选择截止日期。'] : max && due > max ? ['due',`截止日期不能晚于父任务的 ${max}。`] : null;
-  for(const el of form.querySelectorAll('.is-bad')) el.classList.remove('is-bad');
-  if(bad){error.textContent = bad[1];error.hidden = false;form.elements[bad[0]].classList.add('is-bad');form.elements[bad[0]].focus();return;}
-  const body = {};
-  if(title!==k.title) body.title = title;
-  if(due!==String(k.due_at).slice(0,10)) body.due_at = due;
-  if(assignee!==k.assignee_id) body.assignee_id = assignee;
-  if(!Object.keys(body).length) return subSetMode('','');
-  form.querySelector('[type=submit]').disabled = true;
-  try{
-    await api(`tasks/${encodeURIComponent(k.id)}`,{method:'PATCH',body});
-    state = await api('state');
-    todoBaseline = todoMap(state);
-    Object.assign(subMode,{id:'',mode:''});
-    render();
-    reshowTask(k.parent_id ?? k.id);
-    flashNew([k.id],dialog);
-    showToast(!body.assignee_id ? '子任务已修改' : body.assignee_id===state.user.id ? '已改为自己负责' : `已改派给 ${memberName(body.assignee_id)}，需要对方重新签收`);
-  }catch(problem){
-    const submit = form.querySelector('[type=submit]');
-    if(submit?.isConnected) submit.disabled = false;
-    error.textContent = problem.message;
-    error.hidden = false;
-  }
 }
 async function taskDelete(id,button){
   const t = fromId(state.tasks,String(id));
@@ -443,20 +406,38 @@ function subtaskSection(t,kids){
   const can = Boolean(t.can_delegate) && t.status!=='done';
   if(!kids.length && t.status==='done') return '';
   const done = kids.filter(k=>k.status==='done').length;
+  /* 一行里的每一格，能改的人直接点那一格就改（Asana 子任务的做法），不用先找「编辑」：
+     · 名称：点一下变成输入框，回车保存，Esc 取消。
+     · 负责人：点一下出可以搜索的名单，选了就改派（对方要重新签收）。
+     · 截止日期：点一下出日期。
+     · 状态：点一下出「我现在能做的几步」。
+     能改的格子鼠标移上去有一圈边框。不能改的人看到的是普通文字，点名称是打开这条子任务。
+     最右边：打开详情（一直在），删除（鼠标移到这一行才出现）。 */
+  const people = directPeople();
   const row = k => {
     const finished = k.status==='done';
-    if(subMode.id===String(k.id) && subMode.mode==='edit' && k.can_edit) return subEditRow(k,t);
     if(subMode.id===String(k.id) && subMode.mode==='del' && k.can_delete) return `<li class="sub-row is-confirm" data-sub="${k.id}"><span class="sub-ask">${icon('alert')}<span>删除「${esc(k.title)}」？删除后不能恢复。</span></span><button type="button" class="button compact danger" data-action="view-sub-del-yes" data-id="${k.id}">删除</button><button type="button" class="button compact" data-action="view-sub-mode" data-id="">取消</button></li>`;
-    // 改和删平时不占地方：鼠标移到这一行或者键盘走到这里才出现。能改的是派发人和管理员。
-    const acts = `${k.can_edit ? `<button type="button" class="cell-edit" data-action="view-sub-mode" data-id="${k.id}" data-mode="edit" aria-label="修改子任务" title="修改名称、负责人、截止日期">${icon('edit')}</button>` : ''}${k.can_delete ? `<button type="button" class="cell-edit" data-action="view-sub-mode" data-id="${k.id}" data-mode="del" aria-label="删除子任务" title="删除子任务">${icon('trash')}</button>` : ''}`;
-    return `<li class="sub-row${finished ? ' is-done' : ''}" data-sub="${k.id}"><button type="button" class="ck-box" data-action="view-check" data-id="${k.id}" data-done="${finished ? 1 : 0}" aria-pressed="${finished}" aria-label="${finished ? '标为未完成' : '标为已完成'}" title="${k.can_update ? (finished ? '标为未完成' : '标为已完成') : '仅负责人可以更新'}"${k.can_update ? '' : ' disabled'}>${icon('check')}</button><button type="button" class="sub-title" data-action="task" data-id="${k.id}">${esc(k.title)}</button>${who(k.assignee_id)}<span class="sub-due">${finished ? '' : dueLabel(k)}</span><span class="sub-state">${stepButton(k,['receive']) || (finished ? '' : receiptChip(k)) || taskTag(k)}</span><span class="sub-acts">${acts}</span></li>`;
+    const m = member(k.assignee_id);
+    const name = k.can_edit
+      ? `<span class="ie-host sub-name"><button type="button" class="sub-title sub-cell" data-action="view-cell-edit" data-field="title" data-id="${k.id}" title="点一下改名称">${esc(k.title)}</button></span>`
+      : `<span class="sub-name"><button type="button" class="sub-title" data-action="task" data-id="${k.id}">${esc(k.title)}</button></span>`;
+    const choices = k.can_delete && m && !state.tasks.some(x=>x.parent_id===k.id) ? (people.some(x=>x.id===m.id) ? people : [m,...people]) : [];
+    const owner = choices.length > 1
+      ? `<span class="combo sub-combo" data-keep="1"><button type="button" class="combo-btn sub-cell" aria-haspopup="listbox" aria-label="负责人" title="点一下改派">${avatar(m)}<span>${esc(m.name)}</span></button><select class="combo-native" data-combo="1" data-sub-assign="${k.id}" tabindex="-1" aria-hidden="true">${choices.map(x=>`<option value="${x.id}"${x.id===m.id ? ' selected' : ''}>${esc(x.name)} · ${esc(x.team || roles[x.role][0])}</option>`).join('')}</select></span>`
+      : `<span class="sub-who">${who(k.assignee_id)}</span>`;
+    const due = finished ? '<span class="sub-due"></span>' : k.can_edit
+      ? `<span class="ie-host sub-due"><button type="button" class="sub-cell" data-action="view-cell-edit" data-field="due" data-id="${k.id}" title="点一下改截止日期">${dueLabel(k)}</button></span>`
+      : `<span class="sub-due">${dueLabel(k)}</span>`;
+    const state_ = stepButton(k,['receive']) || (!finished && !k.received_at ? `<span class="wait">未签收</span>${canNudgeTask(k) ? nudgeButton('tasks',k.id,'提醒签收','mini-act is-icon') : ''}` : typeof statusCell==='function' ? statusCell(k) : taskTag(k));
+    const acts = `${k.can_delete ? `<button type="button" class="cell-edit" data-action="view-sub-mode" data-id="${k.id}" data-mode="del" aria-label="删除子任务" title="删除子任务">${icon('trash')}</button>` : ''}<button type="button" class="cell-edit sub-go" data-action="task" data-id="${k.id}" aria-label="打开子任务" title="打开子任务">${icon('expand')}</button>`;
+    return `<li class="sub-row${finished ? ' is-done' : ''}" data-sub="${k.id}"><button type="button" class="ck-box" data-action="view-check" data-id="${k.id}" data-done="${finished ? 1 : 0}" aria-pressed="${finished}" aria-label="${finished ? '标为未完成' : '标为已完成'}" title="${k.can_update ? (finished ? '标为未完成' : '标为已完成') : '仅负责人可以更新'}"${k.can_update ? '' : ' disabled'}>${icon('check')}</button>${name}${owner}${due}<span class="sub-state">${state_}</span><span class="sub-acts">${acts}</span></li>`;
   };
   // 派给别的小组的人，要先等对方直属上级审批：审批前还不是任务，但发起人要在这里看得到它卡在谁那里。
-  const waiting = (state.dispatch_requests || []).filter(r=>r.parent_id===t.id && r.status==='pending').map(r=>`<li class="sub-row is-pending"><span class="sub-clock" aria-hidden="true">${icon('clock')}</span><button type="button" class="sub-title" data-action="dispatch" data-id="${r.id}">${esc(r.title)}</button>${who(r.assignee_id)}<span class="sub-due">${time(r.due_at)}</span><span class="sub-state"><span class="wait" title="跨组派发：对方直属上级同意后，任务才会派给负责人">待 ${esc(memberName(r.approver_id))} 审批</span></span><span class="sub-acts"></span></li>`).join('');
+  const waiting = (state.dispatch_requests || []).filter(r=>r.parent_id===t.id && r.status==='pending').map(r=>`<li class="sub-row is-pending"><span class="sub-clock" aria-hidden="true">${icon('clock')}</span><span class="sub-name"><button type="button" class="sub-title" data-action="dispatch" data-id="${r.id}">${esc(r.title)}</button></span><span class="sub-who">${who(r.assignee_id)}</span><span class="sub-due">${dueText(r.due_at)}</span><span class="sub-state"><span class="wait" title="跨组派发：对方直属上级同意后，任务才会派给负责人">待 ${esc(memberName(r.approver_id))} 审批</span></span><span class="sub-acts"><button type="button" class="cell-edit sub-go" data-action="dispatch" data-id="${r.id}" aria-label="查看申请" title="查看申请">${icon('expand')}</button></span></li>`).join('');
   const meter = kids.length ? `<span class="sub-meter"><b>${done}/${kids.length}</b><span class="dv-bar" aria-hidden="true">${done ? `<i class="f-stamped" style="flex:${done}"></i>` : ''}${kids.length > done ? `<i class="f-rest" style="flex:${kids.length-done}"></i>` : ''}</span></span>` : '';
   const add = can ? subQuickAdd(t) : '';
   const open = can && add ? `<button type="button" class="button compact sub-open" data-action="view-sub-add" data-id="${t.id}">${icon('plus')}添加子任务</button>` : '';
-  const none = kids.length ? '' : `<p class="sub-none">${can ? (canRootTask() ? '还没有子任务。把这件事拆成几块，各有负责人和截止日期；全部完成后，这条任务才能完成。' : '还没有子任务。把这件事拆成几步，各有截止日期；全部完成后，这条任务才能完成。') : '还没有子任务。'}</p>`;
+  const none = kids.length ? '' : `<p class="sub-none">${can ? (canRootTask() ? '还没有子任务。可以把这件事拆成几块，各有负责人和截止日期。' : '还没有子任务。可以把这件事拆成几步，各有截止日期。') : '还没有子任务。'}</p>`;
   const note = can ? '' : `<p class="sub-note">${icon('help')}<span>子任务由这条任务的负责人或管理员添加。</span></p>`;
   return `<section class="detail-section sub-section"><h3><span>子任务</span>${meter}${open}</h3><div class="sub-list">${kids.length || waiting ? `<ul>${kids.map(row).join('')}${waiting}</ul>` : none}${add}</div>${note}</section>`;
 }
@@ -508,12 +489,15 @@ document.addEventListener('submit',event=>{
   if(!event.target.matches?.('.sub-new')) return;
   event.preventDefault();
   event.stopImmediatePropagation();
-  if(event.target.matches('.sub-edit')) subSave(event.target);
-  else subSubmit(event.target);
+  subSubmit(event.target);
 },true);
-document.addEventListener('keydown',event=>{
-  if(event.key==='Escape' && event.target.closest?.('.sub-edit')){event.preventDefault();event.stopPropagation();subSetMode('','');}
-},true);
+// 子任务行里选了新的负责人：直接改派，可以撤销。
+document.addEventListener('change',event=>{
+  const id = event.target.dataset?.subAssign;
+  if(!id) return;
+  const k = fromId(state.tasks,String(id)), value = Number(event.target.value);
+  if(k && value && value!==k.assignee_id) taskEdit(k,'assignee',value,k.assignee_id);
+});
 /* 派发之后：不弹结果窗，留在原地。子任务回到父任务的面板，新的一行闪一下；一级任务留在当前页，新卡片或新行闪一下。
    提示条写清楚派出了几个、几个要等跨组审批，并带一个「查看」。 */
 function flashNew(ids,scope=document){
@@ -681,7 +665,7 @@ function taskDocsSection(t){
   const loose = can ? flowUnits().filter(e=>e.project_id===t.project_id && !e.task_id).sort((a,b)=>String(a.title).localeCompare(String(b.title),'zh-CN')) : [];
   const attach = loose.length ? `<details class="menu tl-menu"><summary class="button compact" title="把项目里已有的图纸挂到这个任务名下">${icon('link')}<span>关联已有图纸</span></summary><div class="menu-list" role="menu">${loose.slice(0,40).map(e=>`<button type="button" class="menu-item" role="menuitem" data-action="view-doc-link" data-kind="${e.pack ? 'sets' : 'drawings'}" data-id="${e.id}" data-task="${t.id}"><i class="ty ${e.pack ? 'pack' : 'sheet'}" aria-hidden="true"></i><span>${esc(e.title)}</span><span class="mono tl-code">${e.pack ? `${e.count} 张` : esc(e.code)}</span></button>`).join('')}</div></details>` : '';
   const add = can ? `<div class="doc-add"><button type="button" class="button compact" data-action="drawing-batch" data-project="${t.project_id}" data-task="${t.id}">${icon('upload')}上传图纸包</button><button type="button" class="button compact" data-action="new-drawing" data-project="${t.project_id}" data-task="${t.id}">${icon('file')}新建单张图纸</button>${attach}</div>` : '';
-  const lead = docs.length ? '' : `<p class="dx-none">把图纸传到这个任务名下，审签和盖章的进度就记在这里。图纸全部盖章后，任务自动完成。</p>`;
+  const lead = docs.length ? '' : `<p class="dx-none">传到这个任务名下的图纸，审签进度记在这里。全部盖章后任务自动完成。</p>`;
   return `<section class="detail-section dx-section"><h3><span>图纸审签</span>${docs.length ? `<span class="sub-meter"><b>${sealed}/${docs.length}</b><span class="dv-bar" aria-hidden="true">${sealed ? `<i class="f-stamped" style="flex:${sealed}"></i>` : ''}${docs.length > sealed ? `<i class="f-rest" style="flex:${docs.length-sealed}"></i>` : ''}</span></span>` : ''}</h3>${lead}${docs.length ? `<ul class="dx-list">${docs.map(block).join('')}</ul>` : ''}${add}</section>`;
 }
 /* 上传图纸包、新建单张图纸的表单里的「关联任务」：只列所选项目里自己负责或派发、还没完成的任务。 */
@@ -694,8 +678,13 @@ function bindTaskLink(){
   const uid = state.user.id;
   const fill = () => {
     const list = proj.value ? state.tasks.filter(t=>String(t.project_id)===String(proj.value) && (String(t.id)===linkedTask || t.status!=='done' && (isAdmin() || t.assignee_id===uid || t.created_by===uid))).sort(byDue) : [];
-    select.replaceChildren(new Option('不关联',''),...list.map(t=>new Option(`${t.title} · ${memberName(t.assignee_id)}`,t.id,false,String(t.id)===linkedTask)));
-    select.closest('.field').hidden = !list.length;
+    // 没有指定任务时：这个项目里派给我的未完成任务只有一条，就先选上（多半就是为它出的图），可以改成不关联。
+    const mine = list.filter(t=>t.assignee_id===uid && t.status!=='done');
+    const pick = linkedTask || (mine.length===1 ? String(mine[0].id) : '');
+    select.replaceChildren(new Option('不关联',''),...list.map(t=>new Option(`${t.title} · ${memberName(t.assignee_id)}`,t.id,false,String(t.id)===pick)));
+    const box = select.closest('.field');
+    box.hidden = !list.length;
+    if(!box.querySelector('small')) box.insertAdjacentHTML('beforeend','<small>关联后，审签进度记在任务里；图纸全部盖章，任务自动完成。</small>');
   };
   proj.addEventListener('change',fill);
   fill();
@@ -776,14 +765,121 @@ document.addEventListener('keydown',event=>{
 });
 
 /* ---------- 侧栏里的项目（Jira 侧栏的 Spaces）：一行「项目」通向项目列表，下面是进行中的项目，最紧急的在前，各带自己的方块标 ---------- */
+/* ---------- 侧栏由自己安排 ----------
+   每个人在这台电脑上决定侧栏里放哪些入口、按什么顺序（存在浏览器里，按账号分开）：
+   · 「自定义侧栏」里拖动或者用上下箭头调顺序，用开关隐藏或恢复；首页不能隐藏。
+   · 「项目」下面要不要列出进行中的项目，也是这里的一个开关（以前是侧栏里的一个小箭头）。
+   隐藏只是不在侧栏里占地方，页面还在：搜索、首页上的链接照样能到。 */
+function sidePrefs(){
+  try{return JSON.parse(localStorage.getItem(`desk.nav.${state.user.id}`)) || {};}catch{return {};}
+}
+function sidePrefsSave(prefs){
+  try{localStorage.setItem(`desk.nav.${state.user.id}`,JSON.stringify(prefs));}catch{/* 存不了就只在这一次有效 */}
+}
+function sideAvailable(){
+  return ['overview','tasks','drawings','projects',...(canViewDirectory() ? ['members'] : []),...(canSearchGeneral() || typeof libView==='function' ? ['general'] : []),'contracts'];
+}
+// 全部入口按自己排的顺序（新出现的入口排在最后）；hidden 是被隐藏的那些。
+function sideOrder(available=sideAvailable()){
+  const prefs = sidePrefs(), saved = (prefs.order || []).filter(key=>available.includes(key));
+  const order = [...saved,...available.filter(key=>!saved.includes(key))];
+  const hidden = new Set((prefs.hidden || []).filter(key=>key!=='overview' && available.includes(key)));
+  return {order,hidden};
+}
+function sideProjectsOpen(){
+  const prefs = sidePrefs();
+  if(typeof prefs.projects==='boolean') return prefs.projects;
+  try{return localStorage.getItem('desk.sideProjects')!=='closed';}catch{return true;}
+}
+function sideNavHtml(link,available){
+  const {order,hidden} = sideOrder(available);
+  let html = '', run = [];
+  const flush = () => {if(run.length){html += `<nav class="lk-nav" aria-label="导航">${run.map(link).join('')}</nav>`;run = [];}};
+  for(const key of order){
+    if(hidden.has(key)) continue;
+    if(key==='projects'){flush();html += sideProjects();}
+    else run.push(key);
+  }
+  flush();
+  return `${html}<button type="button" class="lk-link lk-act lk-custom" data-action="view-side-custom" title="自定义侧栏">${icon('settings')}<span>自定义侧栏</span></button>`;
+}
+function sideCustomizeHtml(){
+  const {order,hidden} = sideOrder();
+  const rows = order.map((key,i)=>{
+    const on = !hidden.has(key), fixed = key==='overview';
+    return `<li class="sn-row${on ? '' : ' is-off'}" draggable="true" data-key="${key}"><span class="sn-grip" aria-hidden="true" title="拖动调整顺序">${icon('grip')}</span><span class="sn-ico">${icon(nav[key][1])}</span><span class="sn-name">${nav[key][0]}</span><span class="sn-move"><button type="button" class="button icon compact" data-action="view-side-move" data-id="${key}" data-dir="-1" aria-label="上移" title="上移"${i ? '' : ' disabled'}>${icon('down')}</button><button type="button" class="button icon compact" data-action="view-side-move" data-id="${key}" data-dir="1" aria-label="下移" title="下移"${i < order.length-1 ? '' : ' disabled'}>${icon('down')}</button></span><label class="sn-switch" title="${fixed ? '首页一直显示' : on ? '在侧栏里显示' : '已隐藏'}"><input type="checkbox" data-side-show="${key}"${on ? ' checked' : ''}${fixed ? ' disabled' : ''}><span>显示</span></label></li>`;
+  }).join('');
+  return `<div class="sn"><p class="sn-hint">拖动或用箭头调整顺序，用开关隐藏不常用的入口。只在这台电脑上对你生效。</p><ul class="sn-list">${rows}</ul><label class="sn-opt"><input type="checkbox" data-side-projects${sideProjectsOpen() ? ' checked' : ''}><span>在「项目」下面列出进行中的项目</span></label></div>`;
+}
+function sideCustomize(){
+  openDialog('自定义侧栏',sideCustomizeHtml(),{footer:`<button type="button" class="button" data-action="view-side-reset">恢复默认</button>${btn('关闭','close',{primary:true})}`});
+  dialog.classList.add('sn-dialog');
+  if(typeof markDialog==='function') markDialog('sidenav','1');
+}
+function sideApply(change,focus=''){
+  const {order,hidden} = sideOrder(), prefs = {...sidePrefs(),order,hidden:[...hidden]};
+  change(prefs);
+  sidePrefsSave(prefs);
+  render();
+  const box = dialog.open && dialog.querySelector('.sn');
+  if(box) box.outerHTML = sideCustomizeHtml();
+  if(focus) dialog.querySelector(focus)?.focus({preventScroll:true});
+}
+function sideMove(key,to){
+  sideApply(prefs=>{
+    const from = prefs.order.indexOf(key);
+    if(from < 0) return;
+    prefs.order.splice(from,1);
+    prefs.order.splice(Math.max(0,Math.min(prefs.order.length,to)),0,key);
+  });
+}
+document.addEventListener('change',event=>{
+  const key = event.target.dataset?.sideShow;
+  if(key) return sideApply(prefs=>{prefs.hidden = event.target.checked ? prefs.hidden.filter(k=>k!==key) : [...new Set([...prefs.hidden,key])];},`[data-side-show="${key}"]`);
+  if(event.target.matches?.('[data-side-projects]')) sideApply(prefs=>{prefs.projects = event.target.checked;},'[data-side-projects]');
+});
+// 拖动一行到另一行上：放在它前面还是后面，看落点在那一行的上半还是下半。
+const snDrag = {key:''};
+document.addEventListener('dragstart',event=>{
+  const row = event.target.closest?.('.sn-row');
+  if(!row) return;
+  snDrag.key = row.dataset.key;
+  event.dataTransfer.effectAllowed = 'move';
+  try{event.dataTransfer.setData('text/plain',row.dataset.key);}catch{/* 个别浏览器不让写，不影响拖动 */}
+  row.classList.add('is-drag');
+});
+document.addEventListener('dragover',event=>{
+  const row = snDrag.key && event.target.closest?.('.sn-row');
+  if(!row) return;
+  event.preventDefault();
+  const box = row.getBoundingClientRect(), after = event.clientY > box.top+box.height/2;
+  dialog.querySelectorAll('.sn-row.drop-before, .sn-row.drop-after').forEach(el=>el.classList.remove('drop-before','drop-after'));
+  if(row.dataset.key!==snDrag.key) row.classList.add(after ? 'drop-after' : 'drop-before');
+});
+document.addEventListener('drop',event=>{
+  const row = snDrag.key && event.target.closest?.('.sn-row');
+  if(!row) return;
+  event.preventDefault();
+  const key = snDrag.key, target = row.dataset.key, after = row.classList.contains('drop-after');
+  snDrag.key = '';
+  if(key===target) return;
+  sideApply(prefs=>{
+    prefs.order.splice(prefs.order.indexOf(key),1);
+    prefs.order.splice(prefs.order.indexOf(target)+(after ? 1 : 0),0,key);
+  });
+});
+document.addEventListener('dragend',()=>{snDrag.key = '';dialog.querySelectorAll('.sn-row.is-drag, .sn-row.drop-before, .sn-row.drop-after').forEach(el=>el.classList.remove('is-drag','drop-before','drop-after'));});
 function sideProjects(){
   const open = state.projects.filter(p=>p.status!=='closed');
   const here = projectCtx(), onList = navPage()==='projects' && !here;
   const rank = p => typeof projectUrgency==='function' ? projectUrgency(p) : 0;
-  const list = [...open].sort((x,y)=>rank(y)-rank(x) || String(x.due_at || '9999').localeCompare(String(y.due_at || '9999'))).slice(0,6);
+  const shown = sideProjectsOpen();
+  // 要不要在「项目」下面列出进行中的项目，在「自定义侧栏」里定。不列的时候只留「项目」这一行；正在看某个项目时，这个项目那一行还留着，知道自己在哪。
+  let list = shown ? [...open].sort((x,y)=>rank(y)-rank(x) || String(x.due_at || '9999').localeCompare(String(y.due_at || '9999'))).slice(0,6) : [];
   const current = here && !list.some(p=>String(p.id)===here) ? fromId(state.projects,here) : null;
   if(current) list.push(current);
-  return `<nav class="lk-nav lk-projects" aria-label="项目"><div class="lk-sec"><a class="lk-link" href="#projects" title="项目"${onList ? ' aria-current="page"' : ''}>${icon('folder')}<span>项目</span><b class="lk-count">${open.length}</b></a>${canProject() ? `<button type="button" class="lk-secbtn" data-action="new-project" aria-label="新建项目" title="新建项目">${icon('plus')}</button>` : ''}</div>${list.map(p=>`<div class="lk-row"><a class="lk-link lk-proj" href="#projects/project/${p.id}" data-project="${p.id}" aria-label="${esc(p.name)}"${String(p.id)===here ? ' aria-current="page"' : ''}>${projectTile(p,'sm')}<span>${esc(p.name)}</span></a>${canRootTask() ? `<button type="button" class="lk-add" data-action="new-task" data-project="${p.id}" title="派发任务" aria-label="在 ${esc(p.name)} 派发任务">${icon('plus')}</button>` : ''}</div>`).join('')}${open.length > list.length ? `<a class="lk-link lk-all" href="#projects"><span>全部 ${open.length} 个项目</span></a>` : ''}${open.length ? '' : '<p class="lk-none">暂无项目</p>'}</nav>`;
+  const row = p => `<div class="lk-row"><a class="lk-link lk-proj" href="#projects/project/${p.id}" data-project="${p.id}" aria-label="${esc(p.name)}"${String(p.id)===here ? ' aria-current="page"' : ''}>${projectTile(p,'sm')}<span>${esc(p.name)}</span></a>${canRootTask() ? `<button type="button" class="lk-add" data-action="new-task" data-project="${p.id}" title="派发任务" aria-label="在 ${esc(p.name)} 派发任务">${icon('plus')}</button>` : ''}</div>`;
+  return `<nav class="lk-nav lk-projects${shown ? '' : ' is-folded'}" aria-label="项目"><div class="lk-sec"><a class="lk-link" href="#projects" title="项目"${onList ? ' aria-current="page"' : ''}>${icon('folder')}<span>项目</span><b class="lk-count">${open.length}</b></a>${canProject() ? `<button type="button" class="lk-secbtn" data-action="new-project" aria-label="新建项目" title="新建项目">${icon('plus')}</button>` : ''}</div>${list.map(row).join('')}${shown && open.length > list.length ? `<a class="lk-link lk-all" href="#projects"><span>全部 ${open.length} 个项目</span></a>` : ''}${shown && !open.length ? '<p class="lk-none">暂无项目</p>' : ''}</nav>`;
 }
 
 /* ---------- 项目弹窗：点项目先看概况，要细看再点右上角的展开按钮进项目页 ----------
@@ -848,6 +944,9 @@ function pageAction(button,action,id){
       document.querySelector('[data-quick-find]')?.focus();
       return true;
     }
+    case 'side-custom': sideCustomize();return true;
+    case 'side-move': {const {order} = sideOrder();sideMove(id,order.indexOf(id)+Number(button.dataset.dir));dialog.querySelector(`.sn-row[data-key="${id}"] [data-dir="${button.dataset.dir}"]:not(:disabled), .sn-row[data-key="${id}"] [data-dir]:not(:disabled)`)?.focus({preventScroll:true});return true;}
+    case 'side-reset': sidePrefsSave({});try{localStorage.removeItem('desk.sideProjects');}catch{/* 同上 */}render();{const box = dialog.querySelector('.sn');if(box) box.outerHTML = sideCustomizeHtml();}return true;
     case 'side-toggle': {
       // 收起后只留一列图标；记在本机，下次打开还是这个状态。
       const shell = document.querySelector('.shell.lk'), rail = !shell?.classList.contains('is-rail');
@@ -1000,9 +1099,9 @@ window.addEventListener('scroll',()=>{document.querySelector('.lk-top')?.classLi
    顶栏的问号里有：快捷键、任务怎么流转（谁做哪一步）、图纸怎么审签，以及「再看一遍引导」。 */
 const TOUR = [
   ['.lk-mid','搜索与新建','按 / 搜索项目、任务、图纸；派发任务和上传图纸都在「新建」里。'],
-  ['.lk-side','导航','首页、任务、图纸库在上面，进行中的项目列在下面，点一下就进项目页。'],
+  ['.lk-side','导航','页面和进行中的项目都在这里。顺序和显示哪些，点最下面的「自定义侧栏」来定。'],
   ['.home-projects','项目','一张卡片一个项目：任务完成多少、图纸盖了几张、现在卡在谁手里。点开看概况。'],
-  ['.home-work','待我处理','下一步在你这里的事：等你审批的跨组派发、等你审签的图纸、派给你的任务。多数可以直接点右边的按钮办完。'],
+  ['.home-work','待我处理','下一步在你这里的事。多数可以直接点右边的按钮办完。'],
   ['.lk-help','随时再看','快捷键、任务流转和这段引导都在问号里。']
 ];
 const tour = {at:-1, pending:false};
@@ -1053,11 +1152,11 @@ function showHelp(){
   const scenes = session.demo ? [[27,'还没有任何工作的新成员'],[28,'只参与一个项目的成员'],[13,'参与两个项目的成员'],[24,'参与三个项目的成员'],[18,'参与六个项目的设计人'],[2,'带十二个项目的组长'],[1,'看得到全部项目的超级管理员']].filter(([id])=>session.demoUsers?.some(m=>m.id===id)) : [];
   const scene = ([id,label]) => `<li><span>${label}</span><button type="button" class="button compact" data-action="demo-login" data-id="${id}"${id===state.user.id ? ' disabled' : ''}>${esc(session.demoUsers.find(m=>m.id===id).name)}</button></li>`;
   openDialog('使用帮助',`<div class="hp">${scenes.length ? `<section><h3>样例场景</h3><p class="hp-note">演示环境里可以直接换成下面的人，看内容多和内容少时页面各是什么样子。</p><ul class="hp-list hp-scenes">${scenes.map(scene).join('')}</ul></section>` : ''}
-    <section><h3>任务怎么流转</h3>${flow([['派发','组长或管理员'],['签收','负责人'],['进行中','负责人'],['完成','负责人']])}<p class="hp-note">派发人可以把已完成的任务退回重做；有子任务没完成时，上级任务不能完成。</p><p class="hp-note">跨组派发：把任务派给别的小组的人（包括你下面、但不直接向你汇报的人），要先经对方的直属上级同意。申请发出后，对方上级的「待我处理」里会多一条「待审批」；同意后任务才派给负责人，你和负责人都会收到通知；退回会写明原因。超级管理员派发不用审批。</p><p class="hp-note">改和删：派发人和管理员可以改任务的名称、说明、截止日期，可以改派给能直接派发的人，也可以删除还没完成、下面没有子任务和图纸的任务。在子任务清单里，鼠标移到一行上就有「改」和「删」。</p><p class="hp-note">怎么加子任务：打开一条任务，在「子任务」那一块点「添加子任务」，或者直接在清单最下面一行填名称、负责人和截止日期，按回车。任务表格里，鼠标移到一行上也有一个加号。</p><p class="hp-note">谁可以加子任务：这条任务的负责人和管理员。组长及以上可以派给别人；普通成员只能把自己的任务拆成几步留给自己。子任务的截止日期不能晚于父任务；子任务全部完成后，父任务才能完成。</p></section>
+    <section><h3>任务怎么流转</h3>${flow([['派发','组长或管理员'],['签收','负责人'],['进行中','负责人'],['完成','负责人']])}<p class="hp-note">派发人可以把已完成的任务退回重做；有子任务没完成时，上级任务不能完成。</p></section><section><h3>系统自动做的事</h3><ol class="hp-tips"><li>图纸挂到一条还没开始的任务上，任务变成进行中。</li><li>图纸提交后，依次出现在每位审签人的「待我处理」里，不另建任务。</li><li>图纸被退回，回到设计人手里，任务显示「图纸被退回」。</li><li>任务名下的图纸全部盖章，任务自动完成。</li><li>子任务开始，上级任务跟着开始。</li><li>跨组派发经对方直属上级同意后，任务才建出来。</li></ol></section><section><h3>图纸放在哪里</h3><ul class="hp-tips"><li>每张图纸、每个图纸包都属于一个项目，上传时选定。项目决定由谁审核、批准和盖章。</li><li>还可以挂到这个项目的一条任务上（可选），之后在图纸页顶上可以改。</li><li>从项目页或任务页点上传，项目和任务会自动填好。</li><li>新建单张图纸时可以直接选文件，建好就提交审签。</li></ul></section><section><h3>派发、子任务和修改</h3><ul class="hp-tips"><li>加子任务：打开任务，在清单最下面一行填名称、负责人和截止日期，按回车。</li><li>谁可以加：负责人和管理员。普通成员只能拆给自己。</li><li>改：在子任务清单里直接点名称、负责人、截止日期或状态。派发人和管理员可以改。</li><li>删：派发人和管理员可以删除没完成、下面没有子任务和图纸的任务。</li><li>跨组派发：派给别的小组的人，要先经对方直属上级同意，结果会通知你。</li><li>子任务的截止日期不能晚于父任务；子任务全部完成后，父任务才能完成。</li></ul></section>
     <section><h3>图纸怎么审签</h3>${flow([['设计','设计人上传'],['标准化','标准化人'],['审核','审核人与会签人'],['批准','批准人与会签人'],['盖章','盖章人']])}</section>
     <section><h3>谁可以改什么</h3><ul class="hp-list hp-who"><li><span>任务的名称、说明、截止日期</span><b>派发人、管理员</b></li><li><span>任务的状态（签收、开始、完成）</span><b>负责人、管理员</b></li><li><span>把已完成的任务退回重做</span><b>派发人、管理员</b></li><li><span>把图纸关联到任务，或取消关联</span><b>设计人、任务负责人或派发人</b></li><li><span>在图纸上批注，通过或退回</span><b>当前环节的审签人</b></li><li><span>提醒对方</span><b>任务派发人、图纸的设计人和审签人</b></li></ul><p class="hp-note">能改的地方，鼠标移上去会出现一支笔；不能改的地方，鼠标停一下会写明谁能改。</p></section>
-    <section><h3>任务和图纸怎么配合</h3><ul class="hp-tips"><li>任务是要做的事，图纸是做出来的东西。图纸属于项目，可以挂在一个任务名下。</li><li>要动手的事都在「任务」页的「待我处理」：派给你的任务，和等你提交、审签、盖章的图纸。</li><li>「图纸库」用来查找和翻看全部图纸，不用到这里找待办。</li><li>挂图纸有三种办法：在任务里上传；在任务里点「关联已有图纸」；在图纸详情最上面选任务。</li><li>审签在图纸详情里做：在图上批注，然后点「审签通过」或「退回修改」。从任务、待办、通知点进去是同一个界面。</li></ul></section>
-    <section><h3>几个省事的用法</h3><ul class="hp-tips"><li>点任何一个人名，看这个人手上的任务、参与的项目和在手图纸。</li><li>鼠标停在人名、项目或图纸上，旁边会出一张小卡片：人的任务数、项目的进度、图纸的第一页，不用点进去。</li><li>侧栏收起后，鼠标移到图标上可以看到我的任务、等我处理的图纸和项目列表。</li><li>项目封面可以换：打开项目页，鼠标移到顶上的图片，点「更换封面」，从图库里选或者上传自己的照片。</li><li>在一个弹窗里又打开了别的，关掉后会回到上一个，不会全部关掉。</li><li>拖动页签可以调整顺序，例如把「看板」放到最前面。</li><li>任务表格：点列名排序；有子任务的行点箭头收起或展开；甘特图里拖条形的右端改截止日期。</li><li>对方还没签收任务，或者图纸在某个环节停住了，点「提醒」给对方发一条通知，一天一次。</li><li>图纸传到任务名下，审签进度就记在任务里；最后一张盖章后，任务自动完成。</li></ul></section>
+    <section><h3>任务和图纸怎么配合</h3><ul class="hp-tips"><li>任务是要做的事，图纸是做出来的东西。图纸属于项目，可以挂在一个任务名下。</li><li>要你动手的事都在「待我处理」：派给你的任务和等你审签的图纸。</li><li>「图纸库」用来查找和翻看全部图纸，不用到这里找待办。</li><li>挂图纸：在任务里上传，在任务里点「关联已有图纸」，或在图纸页顶上选任务。</li><li>审签在图纸页里做：在图上批注，再点「审签通过」或「退回修改」。</li></ul></section>
+    <section><h3>几个省事的用法</h3><ul class="hp-tips"><li>点任何一个人名，看这个人手上的任务、参与的项目和在手图纸。</li><li>鼠标停在人名、项目或图纸上，会出一张小卡片，不用点进去。</li><li>侧栏收起后，鼠标移到图标上可以看到任务、图纸和项目。</li><li>换项目封面：在项目页把鼠标移到顶上的图片，点「更换封面」。</li><li>在一个弹窗里又打开了别的，关掉后会回到上一个，不会全部关掉。</li><li>拖动页签可以调整顺序，例如把「看板」放到最前面。</li><li>任务表格：点列名排序，点箭头收起子任务；甘特图里拖条形右端改截止日期。</li><li>对方还没签收任务，或者图纸在某个环节停住了，点「提醒」给对方发一条通知，一天一次。</li><li>图纸传到任务名下，审签进度就记在任务里；最后一张盖章后，任务自动完成。</li></ul></section>
     <section><h3>快捷键</h3><ul class="hp-list">${key(['/'],'搜索')}${key(['J','K'],'任务详情里下一个、上一个')}${key(['Esc'],'关闭弹窗')}${key(['P','R','O','A','T'],'批注：画笔、矩形、椭圆、箭头、文字')}${key(['H','V','E'],'批注：平移、移动标记、删除标记')}${key(['Enter'],'打开选中的卡片或行')}</ul></section></div>`,
     {footer:`<button type="button" class="button" data-action="view-tour">${icon('arrow')}再看一遍引导</button>${btn('关闭','close')}`});
 }

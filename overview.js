@@ -98,8 +98,8 @@ function homeWork(){
   const body = groups.length ? groups.map(([key,label,rows])=>{
     const all = board.more.has(key) || rows.length <= WORK_CAP+1, shown = all ? rows : rows.slice(0,WORK_CAP);
     return `<section class="wk-group${key==='late' ? ' is-late' : ''}" aria-label="${label}"><h3><span>${label}</span><b>${rows.length}</b></h3><ul class="wk-list">${shown.join('')}</ul>${rows.length > shown.length ? `<button type="button" class="wk-more" data-action="board-more" data-id="${key}" aria-expanded="false">${icon('down')}<span>其余 ${rows.length-shown.length} 条</span></button>` : ''}</section>`;
-  }).join('') : quiet('check','没有等你处理的事项','派给你的任务、等你审签的图纸和等你审批的跨组派发会排在这里。');
-  return `<section class="home-panel home-work" id="overview-tasks" aria-label="待我处理"><header class="home-head"><h2>待我处理</h2><b class="home-n">${total}</b><span class="home-cap">下一步在我</span>${add}</header><div class="home-body">${body}</div></section>`;
+  }).join('') : quiet('check','没有等你处理的事项','派给你的任务和等你审签、审批的事项会排在这里。');
+  return `<section class="home-panel home-work" id="overview-tasks" aria-label="待我处理"><header class="home-head"><h2 title="下一步在我这里的事">待我处理</h2><b class="home-n">${total}</b><a class="text-button home-all" href="#tasks">全部任务</a>${add}</header><div class="home-body">${body}</div></section>`;
 }
 function homeWaiting(){
   const uid = state.user.id;
@@ -127,7 +127,7 @@ function homeWaiting(){
     rows = flow.slice(0,8).map(unit);
     if(flow.length > 8) more = `<a class="mw-more" href="#drawings" data-action="board-open-flow">全部 ${flow.length} 件</a>`;
   }
-  return `<section class="home-panel home-tasks" aria-label="等别人处理"><header class="home-head"><h2>等别人处理</h2><span class="home-cap">下一步在别人</span></header>${tabs}<div class="home-body"><ul class="wk-list">${rows.join('')}</ul>${more}</div></section>`;
+  return `<section class="home-panel home-tasks" aria-label="等别人处理"><header class="home-head"><h2 title="我发起、下一步在别人那里的事">等别人处理</h2><b class="home-n is-quiet">${counts.tasks+counts.flow}</b></header>${tabs}<div class="home-body"><ul class="wk-list">${rows.join('')}</ul>${more}</div></section>`;
 }
 async function dispatchApprove(id,button){
   const r = fromId(state.dispatch_requests || [],String(id));
@@ -261,13 +261,6 @@ function homeFresh(){
     <div class="hf-acts">${canProject() ? `<button type="button" class="button primary" data-action="new-project">${icon('plus')}新建项目</button>` : ''}${Array.isArray(state.personal_tasks) ? `<button type="button" class="button" data-action="new-personal">${icon('plus')}新建个人任务</button>` : ''}<button type="button" class="button" data-action="view-tour">${icon('arrow')}看一遍引导</button><button type="button" class="button" data-action="view-help">${icon('help')}使用帮助</button></div></section>`;
 }
 /* ---------- 快捷入口：最常用的几个动作和页面，一排圆形图标 ---------- */
-function homeShortcuts(){
-  const active = state.projects.some(p=>p.status!=='closed');
-  const items = [canRootTask() && active ? ['派发任务','new-task','task'] : null, canDraw() && active ? ['上传图纸包','drawing-batch','upload'] : null, canDraw() && active ? ['新建单张图纸','new-drawing','file'] : null, Array.isArray(state.personal_tasks) ? ['新建个人任务','new-personal','clock'] : null,
-    ['连续翻图','viewer-list','layers'], ['标准图库','#general','book'], ['技术协议','#contracts','contract']].filter(Boolean);
-  const inner = (label,symbol) => `<span class="sc-ico">${icon(symbol)}</span><span class="sc-label">${label}</span>`;
-  return `<section class="home-short" aria-label="快捷入口"><h2>快捷入口</h2><div class="sc-row">${items.map(([label,action,symbol]) => action[0]==='#' ? `<a class="sc" href="${action}">${inner(label,symbol)}</a>` : `<button type="button" class="sc" data-action="${action}">${inner(label,symbol)}</button>`).join('')}</div></section>`;
-}
 /* ---------- 任务概览：看得到的全部任务。上面一排筛选（带数量），下面是任务，一行一条：状态圆点、名称、项目、负责人、截止 ---------- */
 /* ---------- 截止日历：横向铺满一整行的两周（本周和下周），每天一格，格子里是当天到期的任务、项目和个人任务 ---------- */
 function homeWeeksContents(){
@@ -436,10 +429,10 @@ function overview(){
   const hello = hour < 5 ? '晚上好' : hour < 11 ? '上午好' : hour < 13 ? '中午好' : hour < 18 ? '下午好' : '晚上好';
   // 版式照手绘稿：项目卡片一行；快捷入口一行；任务概览（宽）和待办（窄）并排；日历铺满一行。
   const nothing = !state.projects.length && !state.tasks.length && !actionItems().all.length;
-  const body = nothing ? `${homeFresh()}${homeShortcuts()}${homeCalendar()}` : (()=>{
+  const body = nothing ? `${homeFresh()}${homeCalendar()}` : (()=>{
     const side = homeWaiting(), work = `<div class="home-grid${side ? '' : ' is-solo'}"><div class="home-main">${homeWork()}</div>${side ? `<aside class="home-side">${side}</aside>` : ''}</div>`;
     // 顺序跟着角色走：组长和管理员先看项目（哪里要管），成员先看自己手上的事（要做什么），项目排在后面当背景。
-    return (canRootTask() ? `${homeProjects()}${homeShortcuts()}${work}` : `${work}${homeProjects()}${homeShortcuts()}`)+homeCalendar();
+    return (canRootTask() ? `${homeProjects()}${work}` : `${work}${homeProjects()}`)+homeCalendar();
   })();
   // 问候语和日期写在首页封面上（cover.js）；封面隐藏了就是原来那一行字，鼠标移上去有「添加封面」。
   const helloText = `<h1>${hello}，${esc(state.user.name)}</h1><p><span>${todayDate()}</span><span class="home-wk">周${'日一二三四五六'[now.getDay()]}</span></p>`;

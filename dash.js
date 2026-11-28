@@ -154,13 +154,9 @@ function dataTable(head,rows){
   return `<div class="dc-table" hidden><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>i ? `<td>${c}</td>` : `<th scope="row">${c}</th>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 /* 概览页的排法（第三十版改过）：项目负责人打开这一页，先要知道「哪里要我管」，再看流程、期限、人，最后才是趋势。
-   · 需要关注：逾期的任务、在一个环节停了 3 天以上的图纸、被退回的图纸、还没签收的任务。每条可以直接点开或提醒。
-   · 接下来到期。
-   · 图纸审签（各环节的张数和最久等待）。
-   · 人员负荷、最近动态。
-   · 趋势（任务进度和每周盖章合成一张卡片，点着切换）。
-   以前第一行是任务环形图，和页面顶上那一行数字说的是同一件事，去掉了。 */
-const dashView = {trend:'tasks'};
+   第三十二版按使用的人的意见又调过：图放在最上面（任务环形图和任务进度；每周盖章和人员负荷），
+   下面是「需要关注」「接下来到期」和最近动态。原来的「图纸审签」各环节柱形图去掉了：卡在哪一步写在页面顶上那一行里，
+   停住的图纸一张张列在「需要关注」里。 */
 function dashAttention(p){
   const st = p.stats || {};
   const tasks = state.tasks.filter(t=>t.project_id===p.id && t.status!=='done');
@@ -181,13 +177,13 @@ function dashAttention(p){
   ].join('');
   return dashCard('dc-attn','需要关注','',body || quiet('check','没有需要关注的问题','没有逾期的任务，也没有停了 3 天以上或被退回的图纸。'));
 }
-function dashTrend(p){
-  const sealed = dashView.trend==='sealed' ? dashWeekly(p) : '';
-  const html = sealed || dashBurn(p);
-  if(!html) return '';
-  const on = sealed ? 'sealed' : 'tasks';
-  const pick = `<span class="chips dc-switch" role="group" aria-label="趋势">${[['tasks','任务进度'],['sealed','每周盖章']].map(([key,label])=>`<button type="button" data-action="view-dash-trend" data-id="${key}" aria-pressed="${on===key}"><span>${label}</span></button>`).join('')}</span>`;
-  return html.replace(/<section class="dc dc-(week|burn)">/,'<section class="dc dc-trend">').replace(/<h3>[^<]*<\/h3>/,`<h3>趋势</h3>${pick}`);
+function dashTasks(p){
+  const st = p.stats, by = st.by_status || {pending:st.tasks-st.tasks_done,progress:0,done:st.tasks_done};
+  if(!st.tasks) return dashCard('dc-tasks','任务','',quiet('task','还没有任务',canRootTask() && p.status!=='closed' ? '' : '任务派发后，这里显示完成情况。',canRootTask() && p.status!=='closed' ? `<button type="button" class="button primary" data-action="new-task" data-project="${p.id}">${icon('plus')}派发任务</button>` : ''));
+  const row = (key,label,tone) => `<li><button type="button" data-action="view-dash-status" data-id="${key}" title="在任务页签里看"${by[key] ? '' : ' disabled'}><i class="sw ${tone}"></i><span>${label}</span><b>${by[key]}</b></button></li>`;
+  const bar = `<span class="stbar" aria-hidden="true">${[['pending','plan'],['progress','run'],['done','done']].filter(([key])=>by[key]).map(([key,tone])=>`<i class="${tone}" style="flex:${by[key]}"></i>`).join('')}</span>`;
+  const flags = `<div class="dt-flags"><span class="dt-flag${st.tasks_late ? ' late' : ''}">${icon('alert')}<span>逾期</span><b>${st.tasks_late || 0}</b></span><span class="dt-flag">${icon('clock')}<span>7 天内截止</span><b>${st.due_week || 0}</b></span></div>`;
+  return dashCard('dc-tasks','任务','',`<div class="dt">${ringMeter(st.tasks_done || 0,st.tasks,'已完成')}<div class="dt-side">${bar}<ul class="dt-legend">${row('pending','待开始','plan')}${row('progress','进行中','run')}${row('done','已完成','done')}</ul></div></div>${flags}`);
 }
 function dashBurn(p){
   const st = p.stats, points = burnPoints(st);
@@ -278,13 +274,13 @@ function dashStart(p){
   return `<section class="dash" aria-label="概览"><div class="dc ds"><header class="dc-head"><h3>这个项目还没有内容</h3></header><ol class="ds-steps">
     ${step(1,'派发任务','把工作分给各组负责人，负责人可以再往下分。',active && canRootTask() ? `<button type="button" class="button primary" data-action="new-task" data-project="${p.id}">${icon('plus')}派发任务</button>` : '')}
     ${step(2,'上传图纸','一次拖入一个文件夹就是一个图纸包，也可以新建单张图纸。',active && canDraw() ? `<button type="button" class="button" data-action="drawing-batch" data-project="${p.id}">${icon('upload')}上传图纸包</button>` : '')}
-    ${step(3,'审签和盖章','图纸送审后，这一页显示每个环节的张数、最久等待的天数和每周盖章的张数。')}
+    ${step(3,'审签和盖章','任务派发、图纸送审后，这一页显示进度和每周盖章的张数。')}
   </ol></div></section>`;
 }
 function projectDash(p){
   const st = p.stats || {}, counts = sheetCounts(p), sheets = SHEET_ORDER.reduce((sum,key)=>sum+counts[key],0);
   if(!st.tasks && !sheets) return dashStart(p);
-  return `<section class="dash" aria-label="概览"><div class="dash-grid">${dashAttention(p)}${dashNext(p)}${dashPipeline(p)}${dashLoad(p)}${dashFeed(p)}${dashTrend(p)}</div></section>`;
+  return `<section class="dash" aria-label="概览"><div class="dash-grid">${dashTasks(p)}${dashBurn(p)}${dashWeekly(p)}${dashLoad(p)}${dashAttention(p)}${dashNext(p)}${dashFeed(p)}</div></section>`;
 }
 
 /* ---------- 通知中心 ---------- */
@@ -337,6 +333,11 @@ function notifItems(){
     if(r.requester_id===uid && r.decided_at && ['approved','rejected'].includes(r.status)) list.push({id:`r-${r.status}-${r.id}`, at:r.decided_at, actor:r.approver_id, phrase:r.status==='approved' ? '同意了你的跨组派发' : '退回了你的跨组派发', note:r.status==='rejected' ? r.note : '', title:r.title, pid:r.project_id, open:['dispatch',r.id], symbol:'users', tone:r.status==='approved' ? 'good' : 'bad', need:Boolean(r.needs_ack)});
   }
   // 5 提醒：别人点了「提醒」。记录还在等我处理时算待处理。
+  // 6 评论：有人在评论里 @ 了我，或者在我负责、我派发的任务上写了评论。
+  for(const c of state.comment_notices || []){
+    const t = state.tasks.find(x=>x.id===c.task_id);
+    if(t) list.push({id:`c-${c.id}`, at:c.created_at, actor:c.author_id, phrase:c.mentioned ? '在评论里提到了你' : '评论了任务', note:c.excerpt, title:t.title, pid:t.project_id, open:['task',t.id], symbol:'comment', talk:true});
+  }
   for(const n of state.nudges || []){
     if(n.to_id!==uid) continue;
     if(n.kind==='task'){
@@ -426,7 +427,7 @@ function notifAction(action,id){
     notifMark([n.id]);
     const [kind,ref] = n.open;
     try{
-      if(kind==='task') showTask(existing(state.tasks,String(ref)));
+      if(kind==='task'){if(n.talk && typeof threadUi!=='undefined') threadUi.jump = 'talk';showTask(existing(state.tasks,String(ref)));}
       else if(kind==='dispatch') showDispatch(String(ref));
       else if(kind==='package') showPackage(existing(packages(),String(ref)));
       else showDrawing(existing(state.drawings,String(ref)));
@@ -538,7 +539,7 @@ function libView(){
     queueMicrotask(libLoad);
     return `<div class="gl-wait" role="status"><span class="spinner" aria-hidden="true"></span><span>正在读取标准资料</span></div>`;
   }
-  if(!lib.files.length) return quiet('book',lib.error ? '读取标准资料失败' : '这台主机上没有标准资料包',lib.error ? esc(lib.error) : '标准资料随安装包一起发放（desktop/assets/project-template.zip）。把它放回主机的这个位置后刷新页面。');
+  if(!lib.files.length) return quiet('book',lib.error ? '读取标准资料失败' : '这台主机上没有标准资料包',lib.error ? esc(lib.error) : '主机上缺少标准资料文件（desktop/assets/project-template.zip）。放回原处后刷新页面。');
   const dirs = new Map();
   for(const f of lib.files){const top = f.path.includes('/') ? f.path.slice(0,f.path.indexOf('/')) : '';if(top) dirs.set(top,(dirs.get(top) || 0)+1);}
   if(lib.dir && !dirs.has(lib.dir)) lib.dir = '';
@@ -561,13 +562,13 @@ function generalView(){
   const tabs = [['lib','部门标准资料'],...(canSearchGeneral() ? [['search','通用图检索']] : [])];
   if(!tabs.some(([id])=>id===gl.tab)) gl.tab = 'lib';
   const tabsHtml = tabs.length > 1 ? `<div class="pp-tabs gl-tabs" role="tablist" aria-label="标准图库">${tabs.map(([id,label])=>`<button type="button" role="tab" data-action="view-gl-tab" data-id="${id}" aria-selected="${gl.tab===id}"><span>${label}</span></button>`).join('')}</div>` : '';
-  if(gl.tab==='lib') return `${pageHead('标准图库')}${tabsHtml}<p class="gl-lead">部门的项目资料模板：制图规范、评审表格、BOM 和装箱单模板、环控和设备图纸。PDF 可以直接预览，其余文件下载后打开。</p>${libView()}`;
+  if(gl.tab==='lib') return `${pageHead('标准图库')}${tabsHtml}<p class="gl-lead">部门标准、表格和模板。PDF 可以预览，其余下载后打开。</p>${libView()}`;
   queueMicrotask(generalProbe);
   return `${pageHead('标准图库','',btn('重新加载','general-reload',{icon:'refresh'}))}${tabsHtml}
   <section class="panel general-panel" aria-label="通用图检索" data-state="checking">
     <div class="gl-wait" role="status"><span class="spinner" aria-hidden="true"></span><span>正在连接通用图检索</span></div>
     <iframe id="generalFrame" title="通用图检索" referrerpolicy="no-referrer" hidden></iframe>
-    <div class="gl-down" hidden>${quiet('alert','连不上通用图检索','通用图检索由办公室内网的图纸服务提供，不在工程协同台里。这台电脑现在连不上那台电脑，所以这里没有内容。部门的标准资料在左边的页签里，不受影响。')}
+    <div class="gl-down" hidden>${quiet('alert','连不上通用图检索','通用图检索在办公室内网，这台电脑现在连不上。部门标准资料在另一个页签，照常可用。')}
       <ol class="gl-steps"><li>在办公室网络里打开工程协同台，再点「重新加载」。</li><li>图纸服务换了电脑或地址时，请管理员在主机上设置 <code>GENERAL_DRAWINGS_URL</code>，然后重启后台。</li></ol>
       <p class="gl-why"><code data-gl-why></code></p>
       <button type="button" class="button primary" data-action="general-reload">${icon('refresh')}重新加载</button></div>
@@ -602,6 +603,7 @@ function dashAction(button,action,id){
   if(action.startsWith('notif')) return notifAction(action,id);
   if(typeof coverAction==='function' && coverAction(button,action,id)) return true;
   if(typeof hoverAction==='function' && hoverAction(button,action,id)) return true;
+  if(typeof threadAction==='function' && threadAction(button,action,id)) return true;
   switch(action){
     case 'dash-status': viewState.ptab = 'tasks';viewState.ptasks = 'list';Object.assign(filters.ptasks,{q:'',status:id,who:''});render();return true;
     case 'dash-stage': viewState.ptab = 'drawings';viewState.pdrawings = id==='stamped' ? 'list' : 'board';Object.assign(filters.pdrawings,{q:'',status:id==='stamped' ? 'stamped' : ''});render();return true;
@@ -632,7 +634,6 @@ function dashAction(button,action,id){
     case 'status-menu': statusMenu(button,id);return true;
     case 'nudge': nudgeSend(button,button.dataset.kind,id);return true;
     case 'dispatch-ok': dispatchApprove(id,button);return true;
-    case 'dash-trend': dashView.trend = id==='sealed' ? 'sealed' : 'tasks';render();return true;
     case 'sub-add': subAdd(id);return true;
     case 'sub-mode': subSetMode(id,button.dataset.mode || '');return true;
     case 'sub-del-yes': taskDelete(id,button);return true;
@@ -703,6 +704,7 @@ function dialogReopen(view){
   if(kind==='dispatch') return showDispatch(id);
   if(kind==='person') return showPerson(id);
   if(kind==='cover') return coverPicker(id);
+  if(kind==='sidenav') return sideCustomize();
   if(kind==='member'){const m = existing(state.members,id);return asyncDetail(m.name,()=>api(`members/${encodeURIComponent(m.id)}`),renderMember,'member',m.id);}
   throw new Error('这条记录已不可见，请刷新后重试。');
 }
@@ -717,7 +719,8 @@ function dismissDialog(){
 document.addEventListener('DOMContentLoaded',()=>{
   // 放在 app.js 自己的 cancel 处理之后：它拦下了（表单正在提交等），这里就不动。
   dialog.addEventListener('cancel',event=>{
-    if(event.defaultPrevented || !dstack.list.length) return;
+    if(event.defaultPrevented) return;
+    // 按 Esc 和点关闭按钮走同一条路：有上一层就回上一层，没有就带着关闭的动作关掉。
     event.preventDefault();
     dismissDialog();
   });
@@ -981,7 +984,7 @@ function taskTableX(items,compact=false){
   const cols = compact ? [['任务','title'],['负责人','assignee'],['截止日期','due'],['状态','status']] : [['任务','title'],['项目','project'],['负责人','assignee'],['派发人','creator'],['截止日期','due'],['状态','status']];
   const head = cols.map(([label,key])=>`<th scope="col" class="th-sort" aria-sort="${tt.sort===key ? (tt.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-action="view-sort" data-id="${key}" title="按这一列排序">${headIcon(label)}<span>${label}</span><i class="th-arrow" aria-hidden="true"></i></button></th>`).join('');
   // 列宽固定、名称一列吃掉剩下的宽度：窗口窄的时候名称被截断，截止日期和状态始终看得到。
-  const widths = compact ? ['',160,150,176] : ['',160,128,136,150,176];
+  const widths = compact ? ['',160,150,190] : ['',160,128,136,150,190];
   const colgroup = `<colgroup>${widths.map(w=>w ? `<col style="width:${w}px">` : '<col>').join('')}</colgroup>`;
   return `<div class="table-scroll" tabindex="0" role="region" aria-label="任务列表"><table class="table tt${compact ? ' is-compact' : ''}" aria-label="任务列表">${colgroup}<thead><tr>${head}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 }
@@ -1008,9 +1011,13 @@ document.addEventListener('click',event=>{if(event.target.closest?.('#tt-float .
 
 /* 在原地改：名称、截止日期、说明。保存后左下角提示，可以撤销。 */
 function refreshViews(){
-  const shown = dialog.open && dialog.dataset.view;
+  const shown = dialog.open && dialog.dataset.view, top = dialog.querySelector('.dialog-body')?.scrollTop || 0;
   render();
-  if(shown) dialogReopen(shown);
+  if(!shown) return;
+  dialogReopen(shown);
+  // 在弹窗里改完一格，弹窗重画以后滚动位置留在原处。
+  const body = dialog.querySelector('.dialog-body');
+  if(body) body.scrollTop = top;
 }
 async function taskEdit(t,field,value,old,undo=false){
   const key = {due:'due_at',title:'title',description:'description',assignee:'assignee_id'}[field], what = {due:'截止日期',title:'任务名称',description:'任务说明',assignee:'负责人'}[field];
@@ -1051,7 +1058,8 @@ function cellEdit(button,id,field){
     return;
   }
   const old = field==='due' ? String(t.due_at).slice(0,10) : field==='description' ? t.description : t.title;
-  const control = field==='due' ? `<input class="ie" type="date" value="${esc(old)}" aria-label="截止日期">` : field==='description' ? `<textarea class="ie" rows="4" maxlength="4000" aria-label="任务说明">${esc(old)}</textarea>` : `<input class="ie" type="text" maxlength="160" value="${esc(old)}" aria-label="任务名称">`;
+  const limit = field==='due' && t.parent_id != null ? String(fromId(state.tasks,String(t.parent_id))?.due_at || '').slice(0,10) : '';
+  const control = field==='due' ? `<input class="ie" type="date" value="${esc(old)}"${limit ? ` max="${esc(limit)}"` : ''} aria-label="截止日期">` : field==='description' ? `<textarea class="ie" rows="4" maxlength="4000" aria-label="任务说明">${esc(old)}</textarea>` : `<input class="ie" type="text" maxlength="160" value="${esc(old)}" aria-label="任务名称">`;
   host.classList.add('is-editing');
   host.innerHTML = `<span class="ie-wrap">${control}${field==='description' ? `<span class="ie-acts"><button type="button" class="button compact primary" data-ie="save">保存</button><button type="button" class="button compact" data-ie="cancel">取消</button></span>` : ''}</span>`;
   const input = host.querySelector('.ie');

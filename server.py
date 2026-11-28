@@ -84,6 +84,7 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'),
           '/dash.js': ('dash.js', 'text/javascript; charset=utf-8'),
           '/cover.js': ('cover.js', 'text/javascript; charset=utf-8'),
           '/hover.js': ('hover.js', 'text/javascript; charset=utf-8'),
+          '/thread.js': ('thread.js', 'text/javascript; charset=utf-8'),
           '/covers.css': ('covers.css', 'text/css; charset=utf-8'),
           '/overview.css': ('overview.css', 'text/css; charset=utf-8'),
           # 界面细化：对比度、字号、表格、概览布局等，在原有样式之上生效。
@@ -649,6 +650,18 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 pet_skins.DOWNLOADS.release()
             return self.respond(result)
+        thread = re.fullmatch(r'/api/tasks/([1-9][0-9]{0,14})/(comments|files)(?:/([1-9][0-9]{0,14}))?', path)
+        if thread and method == 'POST' and thread[2] == 'files' and not thread[3]:
+            with wf.database(location) as db:
+                wf.view_task(db, user, int(thread[1]))
+            with self.uploaded() as (filename, contents, _note, _path):
+                with wf.database(location, write=True) as db:
+                    result = wf.add_task_file(db, user, int(thread[1]), filename, contents)
+            return self.respond(result)
+        if thread and method == 'DELETE' and thread[3]:
+            with wf.database(location, write=True) as db:
+                result = (wf.delete_task_comment if thread[2] == 'comments' else wf.delete_task_file)(db, user, int(thread[1]), int(thread[3]))
+            return self.respond(result)
         match = MATCH.fullmatch(path)
         if method == 'POST' and match and match[1] == 'drawings' and match[3] in ('submit', 'revise'):
             drawing_id = int(match[2])
@@ -706,6 +719,10 @@ class Handler(BaseHTTPRequestHandler):
                 result = approve_with_pdf(location,user,match[1],int(match[2]),data)
             finally:
                 STAMP_SLOTS.release()
+            return self.respond(result)
+        if thread and method == 'POST' and thread[2] == 'comments' and not thread[3]:
+            with wf.database(location, write=True) as db:
+                result = wf.add_task_comment(db, user, int(thread[1]), data)
             return self.respond(result)
         cover_match=re.fullmatch(r'/api/projects/([1-9][0-9]{0,14})/cover',path)
         if method=='POST' and cover_match:
@@ -1103,6 +1120,13 @@ class Handler(BaseHTTPRequestHandler):
             kind, blob = wf.project_cover(db, user, int(cover[1]))
             # 地址里带着封面的版本号，换了封面地址就变，所以可以让浏览器一直缓存。
             return blob, [('Cache-Control', 'private, max-age=31536000, immutable')], kind
+        thread = re.fullmatch(r'/api/tasks/([1-9][0-9]{0,14})/(thread|files/([1-9][0-9]{0,14}))', path)
+        if thread and thread[2] == 'thread':
+            return wf.task_thread(db, user, int(thread[1])), ()
+        if thread:
+            name, blob = wf.task_file(db, user, int(thread[1]), int(thread[3]))
+            # 附件一律按下载处理，不在本站页面里直接打开，免得别人传来的网页文件在这里运行。
+            return blob, [('Content-Disposition', Handler.disposition('attachment', name))], 'application/octet-stream'
         if path == '/api/library':
             return library.listing(), ()
         if path == '/api/library/file':
