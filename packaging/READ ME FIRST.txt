@@ -15,6 +15,14 @@ The warning appears because the file is not code-signed.
 To stop the background service: double-click "Stop Engineering Desk.cmd".
 停止后台服务：双击 Stop Engineering Desk.cmd。
 
+To try things out with sample data: double-click "Open Engineering Desk Playground.cmd".
+It opens a separate copy in your browser (address http://127.0.0.1:49184, marked "Demo") with sample people,
+projects, tasks and drawings. The real data is not touched. To switch person, click the name at the top right.
+Close the black window to stop it. "Reset Engineering Desk Playground.cmd" restores the fresh sample data.
+想用样例数据试用：双击 Open Engineering Desk Playground.cmd，会在浏览器里打开一份独立的样例库
+（地址 http://127.0.0.1:49184，带"演示"标记），不影响正式数据；点右上角的姓名可以切换身份。
+关闭黑色窗口即停止；Reset Engineering Desk Playground.cmd 可恢复全新样例。
+
 To let colleagues on the same network connect, close the app, run "Stop Engineering Desk.cmd",
 and start the host with 02-启动局域网后台.cmd instead. See 00-部署与交接.md.
 需要让同一网络的同事连接时，请先停止后台，再改用 02-启动局域网后台.cmd，详见 00-部署与交接.md。

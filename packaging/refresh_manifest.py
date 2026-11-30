@@ -5,7 +5,7 @@ import sys
 
 root = Path(sys.argv[1]).resolve()
 manifest = root / '文件清单.sha256'
-skip_dirs = {'业务数据', 'client-data', 'logs', '__pycache__'}
+skip_dirs = {'业务数据', 'client-data', 'playground-data', 'logs', '__pycache__'}
 skip_files = {manifest.name, '.service.lock', '.host.pid'}
 
 

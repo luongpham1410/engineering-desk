@@ -55,6 +55,9 @@ jobs:
           Copy-Item "out\Engineering Desk.exe" $root
           Copy-Item "packaging\Stop Engineering Desk.cmd" $root
           Copy-Item "packaging\READ ME FIRST.txt" $root
+          Copy-Item "packaging\launch_playground.py" $root
+          Copy-Item "packaging\Open Engineering Desk Playground.cmd" $root
+          Copy-Item "packaging\Reset Engineering Desk Playground.cmd" $root
           "ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "SRC=$src" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           Get-ChildItem $root | Select-Object Name
@@ -163,20 +166,83 @@ jobs:
           Get-Content (Join-Path $env:ROOT 'client-data\EngineeringDesk\settings.json') -ErrorAction SilentlyContinue
           "- Desktop client running after 25 s: $alive" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 
+      - name: Open the playground with one click and check the sample data
+        timeout-minutes: 10
+        env:
+          DESK_PLAYGROUND_NO_BROWSER: '1'
+        run: |
+          # The playground is a second copy with sample data on port 49184. It must start from its own
+          # command file while the real host is still running, and must not change the real host.
+          $base = 'http://127.0.0.1:49184'
+          $python = Join-Path $env:ROOT 'runtime\python.exe'
+          $script = Join-Path $env:ROOT 'launch_playground.py'
+          function Start-Command($file, $extra, $log) {
+            # "< NUL" lets the "pause" at the end of the command file return when the start fails.
+            $line = '/d /s /c ""' + (Join-Path $env:ROOT $file) + '" ' + $extra + ' < NUL > "' + $log + '" 2>&1"'
+            Start-Process -FilePath $env:ComSpec -ArgumentList $line -WindowStyle Hidden -PassThru
+          }
+          function Wait-Playground($log) {
+            $deadline = (Get-Date).AddSeconds(240)
+            while ((Get-Date) -lt $deadline) {
+              try { return (Invoke-WebRequest "$base/api/session" -UseBasicParsing -TimeoutSec 3).Content | ConvertFrom-Json }
+              catch { Start-Sleep -Seconds 2 }
+            }
+            Get-Content $log -Encoding utf8 -ErrorAction SilentlyContinue
+            throw 'The playground did not answer within 4 minutes.'
+          }
+          $before = (Get-ChildItem -LiteralPath $env:SRC -Recurse -File | Measure-Object).Count
+          $log = Join-Path $env:RUNNER_TEMP 'playground-open.log'
+          $open = Start-Command 'Open Engineering Desk Playground.cmd' '' $log
+          $session = Wait-Playground $log
+          Get-Content $log -Encoding utf8 -ErrorAction SilentlyContinue
+          $state = (Invoke-WebRequest "$base/api/state" -UseBasicParsing).Content | ConvertFrom-Json
+          $people = @($session.demoUsers).Count
+          $projects = @($state.projects).Count
+          $tasks = @($state.tasks).Count
+          $drawings = @($state.drawings).Count
+          "Playground: demo mode $($session.demo); $people people, $projects projects, $tasks tasks, $drawings drawings"
+          if (-not $session.demo) { throw 'The playground is not in demo mode.' }
+          if ($people -lt 28 -or $projects -lt 17 -or $tasks -lt 80 -or $drawings -lt 60) { throw 'The playground does not hold the full sample data.' }
+          if (-not (Test-Path -LiteralPath (Join-Path $env:ROOT 'playground-data\playground.sqlite3'))) { throw 'The sample data is not in the playground-data folder.' }
+          # The real host keeps running beside it and stays out of demo mode.
+          $real = (Invoke-WebRequest "$env:BASE/api/session" -UseBasicParsing).Content | ConvertFrom-Json
+          if ($real.demo) { throw 'The real host switched to demo mode.' }
+          # A second click only opens the running playground.
+          & $python -E -s -B -X utf8 $script --no-browser 2>&1 | ForEach-Object { "$_" }
+          if ($LASTEXITCODE -ne 0) { throw 'A second start of the playground failed.' }
+          # Reset: the running playground ends by itself, the sample data is rebuilt and served again.
+          $log2 = Join-Path $env:RUNNER_TEMP 'playground-reset.log'
+          $reset = Start-Command 'Reset Engineering Desk Playground.cmd' '--yes' $log2
+          if (-not $open.WaitForExit(90000)) { Get-Content $log2 -Encoding utf8 -ErrorAction SilentlyContinue; throw 'The reset did not stop the running playground.' }
+          $again = Wait-Playground $log2
+          Get-Content $log2 -Encoding utf8 -ErrorAction SilentlyContinue
+          if (-not $again.demo -or @($again.demoUsers).Count -lt 28) { throw 'The playground did not come back after the reset.' }
+          & $python -E -s -B -X utf8 $script --stop 2>&1 | ForEach-Object { "$_" }
+          if ($LASTEXITCODE -ne 0) { throw 'The playground could not be stopped.' }
+          if (-not $reset.WaitForExit(60000)) { throw 'The playground window stayed open after the stop.' }
+          $after = (Get-ChildItem -LiteralPath $env:SRC -Recurse -File | Where-Object { $_.FullName -notmatch '__pycache__' } | Measure-Object).Count
+          "Files added to the source folder while the playground ran: $($after - $before)"
+          "## Playground on Windows`n- Started from its command file in demo mode: $($session.demo)`n- Sample data: $people people, $projects projects, $tasks tasks, $drawings drawings`n- Reset rebuilt the sample data and the stop ended it`n- Files added to the source folder: $($after - $before)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          $global:LASTEXITCODE = 0
+
       - name: Stop everything and remove the test data
         if: always()
         run: |
           Get-Process EngineeringDesk, msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           if ($env:ROOT) {
+            if (Test-Path -LiteralPath (Join-Path $env:ROOT 'playground-data')) {
+              & (Join-Path $env:ROOT 'runtime\python.exe') -E -s -B -X utf8 (Join-Path $env:ROOT 'launch_playground.py') --stop 2>&1 | ForEach-Object { "$_" }
+              $global:LASTEXITCODE = 0
+            }
             $stop = [System.Diagnostics.Process]::Start((Join-Path $env:ROOT 'Engineering Desk.exe'), '--stop')
             $null = $stop.WaitForExit(60000)
             Start-Sleep -Seconds 3
-            foreach ($name in '业务数据', 'client-data', 'logs', '.service.lock', '.host.pid') {
+            foreach ($name in '业务数据', 'client-data', 'playground-data', 'logs', '.service.lock', '.host.pid') {
               $path = Join-Path $env:ROOT $name
               if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
             }
             Get-ChildItem $env:ROOT -Recurse -Directory -Filter '__pycache__' | Remove-Item -Recurse -Force
-            foreach ($name in '业务数据', 'client-data', 'logs') {
+            foreach ($name in '业务数据', 'client-data', 'playground-data', 'logs') {
               if (Test-Path -LiteralPath (Join-Path $env:ROOT $name)) { throw "$name was not removed." }
             }
           }
