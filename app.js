@@ -1520,7 +1520,7 @@ function taskForm(parent,selectedProject,preset={}){
   const star = ' <span class="muted" aria-hidden="true">*</span>';
   const head = parent ? `<p class="tf-parent">${icon('task')}<span>父任务</span><b>${esc(parent.title)}</b>${limit ? `<span class="due">截止 ${esc(limit)}</span>` : ''}</p>` : '';
   const main = `${head}<div class="field tf-title"><label for="field-title">任务名称${star}</label><input id="field-title" name="title" type="text" maxlength="160" required autocomplete="off"></div>
-    <div class="form-grid">${parent ? '' : selectField('project_id','所属项目',option('','请选择项目',selectedProject)+projects.map(p => option(p.id,`${p.code} · ${p.name}`,selectedProject)).join(''),true)}<div class="field tf-due"><label for="field-due_at">截止日期${star}</label><input id="field-due_at" name="due_at" type="date" value="${esc(preset.due || '')}" required${limit ? ` max="${esc(limit)}"` : ''}>${typeof dueQuick==='function' ? dueQuick(limit) : ''}</div>${selectField('task_type','类型',taskTypeOptions(parent?.task_type || preset.type || ''))}<fieldset class="field pick2"><legend>派发后</legend><div class="pick2-row"><label><input type="radio" name="status" value="progress"${firstStatus==='progress' ? ' checked' : ''}><span>立即开始</span></label><label><input type="radio" name="status" value="pending"${firstStatus==='pending' ? ' checked' : ''}><span>稍后开始</span></label></div></fieldset></div>
+    <div class="form-grid">${parent ? '' : selectField('project_id','所属项目',option('','请选择项目',selectedProject)+projects.map(p => option(p.id,`${p.code} · ${p.name}`,selectedProject)).join(''),true)}<div class="field tf-due"><label for="field-due_at">截止日期${star}</label><input id="field-due_at" name="due_at" type="date" value="${esc(preset.due || '')}" required${limit ? ` max="${esc(limit)}"` : ''}>${typeof dueQuick==='function' ? dueQuick(limit) : ''}</div>${taskTypeField(parent?.task_type || preset.type || '')}<fieldset class="field pick2"><legend>派发后</legend><div class="pick2-row"><label><input type="radio" name="status" value="progress"${firstStatus==='progress' ? ' checked' : ''}><span>立即开始</span></label><label><input type="radio" name="status" value="pending"${firstStatus==='pending' ? ' checked' : ''}><span>稍后开始</span></label></div></fieldset></div>
     ${area('description','任务说明')}
     <div data-cc hidden>${ccField}</div>
     <label class="tf-split"><input type="checkbox" data-split><span>为每位负责人单独填写名称和截止日期</span></label><input type="hidden" name="dispatch_mode" value="shared">
@@ -1561,6 +1561,7 @@ function taskForm(parent,selectedProject,preset={}){
   // 单独填写时，说明仍是同一份：提交前抄到每个人名下。
   form.addEventListener('submit',()=>{for(const copy of form.querySelectorAll('input[type=hidden][name^="description_"]')) copy.value=form.elements.description.value;},true);
   update();
+  if(typeof taskFormEnhance==='function') taskFormEnhance(form);
   form.elements.title.focus({preventScroll:true});
 }
 function taskStatusForm(t){

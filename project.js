@@ -322,7 +322,9 @@ function taskHeader(t,kids){
     t.can_update && t.status==='progress' ? ['back','改回待开始','pending'] : null,
     (t.can_reopen ?? (t.can_update && done)) ? ['reopen',mine || !('can_reopen' in t) ? '重新打开' : '退回重做','progress'] : null
   ].filter(Boolean);
-  const [stText,stTone] = taskStageMap()[stage];
+  let [stText,stTone] = taskStageMap()[stage];
+  // 还没签收的任务，状态写「待签收」：旁边的按钮就是「签收任务」，两处说的是同一件事，不再一个写进行中、一个让签收。
+  if(!t.received_at && !done) stText = '待签收';
   const status = moves.length
     ? `<details class="menu st-menu"><summary class="st-btn ${stTone}" title="更改状态"><span>${stText}</span>${icon('down')}</summary><div class="menu-list" role="menu">${moves.map(([key,label,to,off])=>`<button type="button" class="menu-item" role="menuitem" data-action="view-task-step" data-id="${t.id}" data-step="${key}"${off ? ' disabled' : ''}><span>${label}</span>${to ? `<span class="st-to">${icon('arrow')}${tag(taskStatus,to)}</span>` : ''}</button>`).join('')}</div></details>`
     : `<span class="st-btn ${stTone} is-fixed" title="只有负责人 ${esc(memberName(t.assignee_id))} 或管理员可以更改"><span>${stText}</span></span>`;

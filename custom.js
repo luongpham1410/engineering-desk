@@ -400,6 +400,8 @@ function taskDialogArrange(){
   const main = dialog.querySelector('.dl-main'), side = dialog.querySelector('.dl-side');
   if(!main || !side) return;
   dialog.classList.add('tk-dialog');
+  // 还没签收的任务：下一步是签收，「上传图纸包」先不抢眼（一页只有一个主按钮）。
+  dialog.classList.toggle('tk-wait',Boolean(main.querySelector('.tk-head [data-step="receive"]')));
   const steps = main.querySelector('.tk-steps');
   if(steps){steps.classList.add('is-side');side.prepend(steps);}
   side.querySelector('.dl-status')?.remove();
@@ -437,4 +439,76 @@ function projectListTable(items){
   const chips = items.length >= 4 && usable.length > 1 ? `<div class="chips pc-filter pj-chips" role="group" aria-label="筛选项目">${usable.map(([id,label])=>`<button type="button" class="${id==='late' ? 'is-late' : ''}" data-action="view-home-pfilter" data-id="${id}" aria-pressed="${board.pfilter===id}"><span>${label}</span><b>${counts[id]}</b></button>`).join('')}</div>` : '';
   const shown = board.pfilter==='all' ? items : open.filter(p=>flags.get(p.id)[board.pfilter]);
   return `${chips}${projectListBody(shown)}`;
+}
+
+/* ---------- 第四十三版：派发任务的表单按「什么事、给谁、什么时候」来排 ----------
+   派发的人脑子里是这三件事，表单就只把这三件摆在明面上：
+   · 什么事：名称；类型是一排看得见的选项（输入、采购申请、图纸、物料清单、输出），点一下选中，再点一下取消，不用打开下拉。
+   · 给谁：名单上面多一行「常用」——最近派得最多的人和直属下级，点一下就选中；要找别人再往下搜、往下勾。
+   · 什么时候：截止日期和几个常用的日子。
+   不常改的收进「更多选项」：派发后立即开始还是稍后开始、给每位负责人单独填名称和日期。
+   最下面的按钮写明派给谁（「派给 袁组长」「派发给 3 人」），按下去之前再看一眼。 */
+function taskTypeField(selected=''){
+  return `<fieldset class="field tf-type"><legend>类型</legend><div class="tf-types">${TASK_TYPES.map(([id,label])=>`<label class="tf-typ"><input type="radio" name="task_type" value="${id}"${selected===id ? ' checked' : ''}><span>${label}</span></label>`).join('')}</div><p class="tf-typehint">可以不选，之后在任务里再改。</p></fieldset>`;
+}
+function taskFormEnhance(form){
+  const main = form.querySelector('.tf-main'), grid = form.querySelector('.form-grid');
+  if(!main || !grid) return;
+  form.elements.title.placeholder = '例如：一次系统图';
+  // 类型：放在名称下面单独一行；选中的再点一下就取消（回到未分类）。
+  const type = form.querySelector('.tf-type');
+  if(type){
+    form.querySelector('.tf-title')?.after(type);
+    const radios = [...type.querySelectorAll('input')], mark = () => radios.forEach(r=>{r.dataset.was = r.checked ? '1' : '';});
+    type.addEventListener('click',event=>{
+      const radio = event.target.closest('input');
+      if(!radio) return;
+      if(radio.dataset.was==='1') radio.checked = false;
+      mark();
+    });
+    mark();
+  }
+  // 不常改的两项收起来；从看板「待开始」一列进来的，已经选了「稍后开始」，就展开给人看到。
+  const start = form.querySelector('.pick2'), split = form.querySelector('.tf-split'), rows = form.querySelector('[data-personal]');
+  if((start || split) && rows){
+    const more = document.createElement('details');
+    more.className = 'tf-more';
+    more.innerHTML = `<summary>${icon('chevron')}<span>更多选项</span></summary><div class="tf-more-body"></div>`;
+    const body = more.querySelector('.tf-more-body');
+    if(start) body.append(start);
+    if(split) body.append(split);
+    rows.before(more);
+    if(form.querySelector('[name=status][value=pending]')?.checked) more.open = true;
+  }
+  // 常用的人：我派得最多的在前，再补上直属下级，最多五个。
+  const boxes = new Map([...form.querySelectorAll('[name=assignee_ids]')].filter(box=>!box.disabled).map(box=>[Number(box.value),box]));
+  const uid = state.user.id, count = new Map();
+  for(const t of state.tasks) if(t.created_by===uid && t.assignee_id!==uid && boxes.has(t.assignee_id)) count.set(t.assignee_id,(count.get(t.assignee_id) || 0)+1);
+  const often = [...count].sort((a,b)=>b[1]-a[1]).map(([id])=>id);
+  for(const m of state.members) if(m.manager_id===uid && boxes.has(m.id) && !often.includes(m.id)) often.push(m.id);
+  const roster = form.querySelector('.dispatch-roster');
+  if(often.length && roster) roster.insertAdjacentHTML('beforebegin',`<div class="tf-quick" role="group" aria-label="常用"><span class="tf-quick-k">常用</span>${often.slice(0,5).map(id=>`<button type="button" class="tf-q" data-quick-pick="${id}" aria-pressed="false">${avatar(member(id))}<span>${esc(memberName(id))}</span></button>`).join('')}</div>`);
+  form.addEventListener('click',event=>{
+    const quick = event.target.closest('[data-quick-pick]');
+    if(!quick) return;
+    const box = boxes.get(Number(quick.dataset.quickPick));
+    if(!box) return;
+    box.checked = !box.checked;
+    box.dispatchEvent(new Event('change',{bubbles:true}));
+  });
+  // 按钮上写明派给谁。
+  const submit = form.querySelector('.dialog-actions button[type=submit]');
+  submit?.closest('.dialog-actions')?.insertAdjacentHTML('afterbegin','<p class="tf-cross" hidden></p>');
+  const note = form.querySelector('.tf-cross');
+  const sync = () => {
+    const picked = [...form.querySelectorAll('[name=assignee_ids]:checked')].map(box=>Number(box.value));
+    form.querySelectorAll('[data-quick-pick]').forEach(button=>button.setAttribute('aria-pressed',String(picked.includes(Number(button.dataset.quickPick)))));
+    // 跨组的人不是马上派到，要等对方直属上级同意：按钮和旁边的一行字都照实写。
+    const cross = picked.filter(id=>state.dispatch_routes?.[id]?.cross).length, direct = picked.length-cross;
+    if(submit) submit.textContent = !picked.length ? '派发任务' : !direct ? '提交跨组申请' : cross ? `派发 ${direct} 人，申请 ${cross} 人` : picked.length===1 ? `派给 ${memberName(picked[0])}` : `派发给 ${picked.length} 人`;
+    if(note){note.hidden = !cross;note.textContent = cross ? `${cross} 人跨组：对方直属上级同意后，任务才派到。` : '';}
+  };
+  form.addEventListener('change',sync);
+  form.addEventListener('click',event=>{if(event.target.closest('[data-unpick]')) sync();});
+  sync();
 }

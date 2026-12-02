@@ -4200,3 +4200,31 @@ dialog.tk-dialog .dl-main>.th-files-sec>h3{font-size:14px}
 .wb-col.is-empty{background:none;border:1px dashed var(--hair)}
 .wb-col.is-empty>header .kb-name{color:var(--muted)}
 .tt-line>.chip.ty-chip{flex:none;margin-left:6px;font-size:12px}
+
+/* ============ 54. 第四十三版：派发任务的表单 ============ */
+.tf-type{margin:0;padding:0;border:0;min-width:0}
+.tf-type>legend{padding:0;margin-bottom:6px}
+.tf-types{display:flex;flex-wrap:wrap;gap:6px}
+.tf-typ{position:relative;display:inline-flex}
+.tf-typ input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.tf-typ span{display:inline-flex;align-items:center;min-height:32px;padding:4px 14px;border:1px solid var(--line);border-radius:16px;background:var(--panel);font-size:13px;color:var(--text);transition:background .12s var(--ease),border-color .12s var(--ease)}
+.tf-typ:hover span{border-color:var(--field-line)}
+.tf-typ input:checked+span{border-color:var(--blue);background:var(--blue-light);color:var(--blue);font-weight:500}
+.tf-typ input:focus-visible+span{outline:2px solid var(--focus);outline-offset:2px}
+.tf-typehint{margin:6px 0 0;font-size:12.5px;line-height:1.5;color:var(--muted)}
+.tf-more{margin-top:4px;padding-top:8px;border-top:1px solid var(--hair)}
+.tf-more>summary{display:inline-flex;align-items:center;gap:4px;min-height:28px;list-style:none;font-size:13px;color:var(--muted);cursor:pointer}
+.tf-more>summary::-webkit-details-marker{display:none}
+.tf-more>summary:hover{color:var(--text)}
+.tf-more>summary svg{width:14px;height:14px;transition:transform .15s var(--ease)}
+.tf-more[open]>summary svg{transform:rotate(90deg)}
+.tf-more-body{display:grid;gap:12px;padding:8px 0 4px}
+.tf-quick{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px}
+.tf-quick-k{margin-right:2px;font-size:12px;font-weight:600;color:var(--muted)}
+.tf-q{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:2px 12px 2px 3px;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--text);font:inherit;font-size:13px;cursor:pointer}
+.tf-q:hover{border-color:var(--field-line)}
+.tf-q .avatar{width:22px;height:22px;font-size:10px}
+.tf-q[aria-pressed=true]{border-color:var(--blue);background:var(--blue-light);color:var(--blue);font-weight:500}
+.tf-side>.tf-quick{padding:0 10px}
+dialog.tk-dialog.tk-wait .dl-main>.dx-section:not(:has(.dx)) .doc-add>.button:first-child,dialog.tk-dialog.tk-wait .dl-main>.dx-section:not(:has(.dx)) .doc-add>.button:first-child:hover{border-color:var(--line);background:var(--panel);color:var(--text)}
+.tf-cross{margin:0 auto 0 0;font-size:12.5px;line-height:1.5;color:var(--amber)}

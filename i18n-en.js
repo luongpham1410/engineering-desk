@@ -2564,4 +2564,13 @@ window.I18N_EN = {
   "全部小组": "All teams",
   "采购": "Purchase",
   /* 第四十版 */
+  /* 第四十三版：派发任务的表单 */
+  "例如：一次系统图": "For example: single-line diagram",
+  "可以不选，之后在任务里再改。": "Optional. You can set it later in the task.",
+  "常用": "Frequent",
+  "派给 {}": "Assign to {}",
+  "派发给 {} 人": "Assign to {} people",
+  "提交跨组申请": "Submit cross-team request",
+  "派发 {} 人，申请 {} 人": "Assign {}, request {}",
+  "{} 人跨组：对方直属上级同意后，任务才派到。": "{} cross-team: the task is assigned once their line manager approves.",
 };
