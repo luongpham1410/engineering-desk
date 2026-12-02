@@ -4228,3 +4228,448 @@ dialog.tk-dialog .dl-main>.th-files-sec>h3{font-size:14px}
 .tf-side>.tf-quick{padding:0 10px}
 dialog.tk-dialog.tk-wait .dl-main>.dx-section:not(:has(.dx)) .doc-add>.button:first-child,dialog.tk-dialog.tk-wait .dl-main>.dx-section:not(:has(.dx)) .doc-add>.button:first-child:hover{border-color:var(--line);background:var(--panel);color:var(--text)}
 .tf-cross{margin:0 auto 0 0;font-size:12.5px;line-height:1.5;color:var(--amber)}
+
+/* ============ 55. 第四十四版：细节 ============ */
+/* 按状态分列的看板只有三列：让三列把这一行占满（每列最宽 380），右边不再空着一大块 */
+:root[data-theme] .kb[data-board=tasks]:not(.wb-kb):not(.kb-by-type){grid-auto-flow:row;grid-template-columns:repeat(3,minmax(264px,380px));grid-auto-columns:auto}
+@container (max-width:860px){:root[data-theme] .kb[data-board=tasks]:not(.wb-kb):not(.kb-by-type){grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(264px,304px)}}
+
+/* ============ 56. 第四十八版：配色方案、任务页的更多筛选和选项、首页和项目概览的编辑 ============ */
+.sc-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.sc-dot{flex:none;width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1px #0000001f}
+.sc-opt>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-opt{display:flex;align-items:center;gap:8px;min-height:36px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font:inherit;font-size:13px;cursor:pointer}
+.sc-opt:hover{background:var(--hover)}
+.sc-opt[aria-pressed=true]{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue);font-weight:600}
+.sc-dots{display:inline-flex;flex:none}
+.sc-dots i{width:14px;height:14px;margin-left:-4px;border:2px solid var(--panel);border-radius:50%}
+.sc-dots i:first-child{width:18px;height:18px;margin-left:0}
+.sc-custom{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:10px;padding:8px 10px;border:1px dashed var(--line);border-radius:8px}
+.sc-custom.is-on{border-style:solid;border-color:var(--blue)}
+.sc-k{font-size:12px;font-weight:600;color:var(--muted)}
+.sc-pick{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
+.sc-pick input[type=color]{width:28px;height:28px;padding:0;border:1px solid var(--line);border-radius:50%;background:none;cursor:pointer;overflow:hidden}
+.sc-pick input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+.sc-pick input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}
+/* 筛选和显示面板 */
+.dp-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dp-gap{margin-top:8px}
+.dp .seg{display:inline-flex;flex-wrap:wrap}
+/* 项目颜色 */
+.pj-color{position:relative;display:inline-flex}
+.pj-color>summary{display:grid;place-items:center;width:24px;height:24px;border-radius:6px;list-style:none;cursor:pointer}
+.pj-color>summary::-webkit-details-marker{display:none}
+.pj-color>summary:hover{background:var(--hover)}
+.pj-color>summary i{width:12px;height:12px;border-radius:50%}
+:root[data-theme] .menu-list.pj-swatches{display:flex;gap:6px;width:auto;padding:8px}
+.pj-sw{width:22px;height:22px;padding:0;border:2px solid var(--panel);border-radius:50%;box-shadow:0 0 0 1px var(--line);cursor:pointer}
+.pj-sw[aria-pressed=true]{box-shadow:0 0 0 2px var(--text)}
+/* 卡片按项目上色、按项目分段 */
+:root[data-theme] .kb .kb-card.is-tint{background:color-mix(in srgb,var(--pj) 8%,var(--panel));box-shadow:inset 3px 0 0 var(--pj)}
+.kb-secs{display:grid;gap:20px}
+.kb-sec>h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:13px;font-weight:600}
+.kb-sec>h3 b{font-weight:500;color:var(--muted)}
+/* 日历上多显示的一行 */
+:root[data-theme] .cal-item.has-more{display:flex;flex-wrap:wrap;align-items:center;height:auto !important;min-height:36px;max-height:none;row-gap:0;padding-top:2px;padding-bottom:3px;white-space:normal}
+:root[data-theme] .cal-item.has-more>span:not(.ci-more){flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ci-more{display:flex;flex:0 0 100%;gap:6px;min-width:0;overflow:hidden;font-size:11px;line-height:14px;opacity:.86;white-space:nowrap}
+.ci-more>span{overflow:hidden;text-overflow:ellipsis}
+/* 首页的新栏目和并排 */
+.home-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px;align-items:start}
+@media (max-width:1100px){.home-pair{grid-template-columns:minmax(0,1fr)}}
+.home-panel.hm{margin-bottom:16px}
+.home-pair .home-panel.hm{margin-bottom:0}
+.hm-list{margin:0;padding:4px 0;border:0;list-style:none}
+.hm-links{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px 16px}
+/* 「编辑首页」「编辑项目概览」两个弹窗 */
+.hs-set .sn-row.hs-row{grid-template-columns:minmax(0,1fr) auto auto auto;cursor:default}
+.pl-set .sn-row.hs-row{grid-template-columns:minmax(0,1fr) auto auto}
+.hs-opts{display:grid;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid var(--hair)}
+.hs-opt{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px}
+.pl-set>.hs-opt{margin-bottom:10px}
+
+
+/* ===== 57 第四十九版：项目页顶部、可自定义的概览、一行的任务工具栏、状态颜色、配色下拉、对齐 ===== */
+
+/* 项目页顶部：基本信息一行（不加框），一条进度，几项要紧的数 */
+.pp-sum{display:grid;gap:12px;margin:0 0 20px}
+.pp-info{display:flex;flex-wrap:wrap;gap:12px 36px;margin:0;padding:0}
+.pi{display:grid;gap:2px;min-width:0}
+.pi dt{font-size:12px;line-height:16px;color:var(--muted)}
+.pi dd{display:flex;align-items:center;gap:8px;min-height:24px;margin:0;font-size:13px;line-height:20px;color:var(--text)}
+.pi dd .who{gap:6px;font-size:13px}
+.pi dd .who .avatar{width:20px;height:20px;font-size:10px}
+.pi dd .pc-face .avatar{width:24px;height:24px;font-size:11px}
+.pi .pp-due{display:inline-flex;align-items:center;gap:8px}
+.pp-prog{display:flex;align-items:center;gap:14px;margin-top:4px}
+.pp-pct{flex:none;display:inline-flex;align-items:baseline;gap:2px;min-width:56px;font-variant-numeric:tabular-nums}
+.pp-pct b{font-size:26px;line-height:32px;font-weight:600;color:var(--text)}
+.pp-pct i{font-style:normal;font-size:13px;color:var(--muted)}
+.pg.pp-bar{flex:1 1 auto;height:8px;border-radius:4px}
+.pg.pp-bar>i{border-radius:4px}
+.pg.is-full>i{background:var(--ok,#22A06B)}
+.pp-nums{display:flex;flex-wrap:wrap;align-items:center;gap:4px 24px;margin:0;font-size:13px;line-height:20px;color:var(--muted)}
+.pn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.pn b{font-weight:600;font-variant-numeric:tabular-nums;color:var(--text)}
+.pp-sum.is-lean{margin-bottom:16px}
+dialog.peek .pp-sum{margin-bottom:20px}
+
+/* 项目页签一行：右边是「自定义概览」 */
+.pp-tabrow{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--ln-0B120E24)}
+:root[data-theme] .pp-tabrow>.pp-tabs{flex:1 1 auto;min-width:0;margin:0;border-bottom:0}
+.pp-custom{flex:none;margin-bottom:4px}
+.pp-custom svg{width:14px;height:14px}
+
+/* 概览里的两张条形图：各类任务进度、各小组进度 */
+.dc-bytype,.dc-byteam{grid-column:span 6}
+.mb{display:grid;gap:12px;margin:0;padding:0;list-style:none}
+.mb-row{display:grid;grid-template-columns:minmax(64px,112px) minmax(0,1fr) 48px minmax(64px,auto);align-items:center;gap:12px;font-size:13px;line-height:20px}
+.mb-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+.mb-num{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+.mb-num b{font-weight:600;color:var(--text)}
+.mb-flag{display:flex;justify-content:flex-end}
+.mb-row .pg{height:8px;border-radius:4px}
+.mb-row.is-none .mb-name{color:var(--muted)}
+
+/* 自定义概览的面板：已有的和可以添加的各一段 */
+.pl-set h4{margin:16px 0 8px;font-size:12px;line-height:16px;font-weight:600;color:var(--muted)}
+:root[data-theme] .pl-set .pl-row{grid-template-columns:minmax(0,1fr) auto auto;gap:8px;min-height:52px;padding:6px 12px;cursor:default}
+:root[data-theme] .pl-set .pl-row.is-add{grid-template-columns:minmax(0,1fr) auto}
+.pl-set .sn-name{display:grid;gap:0;white-space:normal}
+.pl-set .sn-name b{font-size:14px;line-height:20px;font-weight:500}
+.pl-set .sn-name small{font-size:12px;line-height:16px;font-weight:400;color:var(--muted)}
+.pl-set .pl-row .button.compact{display:inline-flex;align-items:center;gap:4px}
+.pl-set .pl-row .button.compact svg{width:14px;height:14px}
+
+/* 任务工具栏：一行 */
+:root[data-theme] .view-tools.vt-one{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px}
+.vt-left,.vt-right{display:flex;align-items:center;gap:8px;min-width:0}
+.vt-left{flex:1 1 360px;flex-wrap:wrap}
+.vt-right{flex:none;margin-left:auto}
+:root[data-theme] .vt-one .vt-left>.search{flex:0 1 280px;min-width:180px}
+:root[data-theme] .vt-one .vt-left>.bar{flex:1 1 320px}
+.vt-one .bar-end{font-size:12px;line-height:16px;color:var(--muted);white-space:nowrap}
+.vt-one .vt-right>.bar-end{margin-right:4px}
+.seg.vw button{display:inline-flex;align-items:center;gap:6px}
+.seg.vw svg{flex:none;width:14px;height:14px}
+.tk-filter>summary{display:inline-flex;align-items:center;gap:6px}
+.tk-filter>summary svg,.tk-display>summary svg{width:14px;height:14px}
+.vt-one .chips.tq button{height:28px}
+
+/* 看板的状态列带上状态的颜色：列名前是状态图标，整列的底色带一点这个状态的颜色（第五十版去掉了列顶的色线） */
+.kb-col[data-drop=pending]{--st:var(--ln-8C8F97,#8C8F97)}
+.kb-col[data-drop=progress]{--st:var(--bg-1868DB,#1868DB)}
+.kb-col[data-drop=done]{--st:#22A06B}
+:root[data-theme] .kb-col[data-drop]>header .st-ico{display:inline-block}
+
+/* 按项目分段：每段开头是项目的封面和名称 */
+.kb-secs{gap:28px}
+:root[data-theme] .kb-sec>h3.kb-pj{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:0 0 10px;border-bottom:1px solid var(--hair);font-size:13px;font-weight:400}
+.kb-pjname{display:inline-flex;align-items:center;gap:10px;min-width:0;padding:0;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.kb-pj strong{overflow:hidden;font-size:16px;line-height:24px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+.kb-pjname:hover strong{color:var(--blue)}
+.kb-pj .mono{flex:none;font-size:12px;color:var(--muted)}
+.kb-pj>b{flex:none;min-width:20px;height:20px;padding:0 6px;border-radius:3px;background:var(--bg-F0F1F2,var(--hover));font-size:12px;line-height:20px;font-weight:500;text-align:center;color:var(--text)}
+.kb-pjpct{flex:none;display:inline-flex;align-items:center;gap:8px;width:200px;margin-left:auto;font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.kb-pjpct .pg{flex:1 1 auto}
+.ck-group summary h3 .pj-cv{width:24px;height:24px;border-radius:5px}
+
+/* 设置里的配色：一个下拉，选「自定义」才出现四个颜色块（方的，不再是椭圆） */
+.ac-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px}
+.sc-menu>summary{display:inline-flex;align-items:center;gap:8px;min-width:148px}
+.sc-menu>summary>svg{width:14px;height:14px;margin-left:auto}
+:root[data-theme] .sc-menu>.menu-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;width:272px;padding:6px}
+.sc-item{display:flex;align-items:center;gap:8px;min-width:0}
+.sc-item>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-item>svg{flex:none;width:14px;height:14px;margin-left:auto;color:var(--blue)}
+.sc-item.is-custom{grid-column:1/-1}
+.sc-dot{flex:none;display:inline-block;width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1px #0000001f}
+:root[data-theme] .sc-custom{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:0;padding:0;border:0}
+:root[data-theme] .sc-pick input[type=color]{-webkit-appearance:none;appearance:none;box-sizing:border-box;flex:none;width:28px !important;min-width:0;height:28px !important;min-height:0;padding:0 !important;border:1px solid var(--line);border-radius:6px;background:none;overflow:hidden;cursor:pointer}
+.sc-pick input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+:root[data-theme] .sc-pick input[type=color]::-webkit-color-swatch{border:0;border-radius:0}
+.sc-pick input[type=color]::-moz-color-swatch{border:0;border-radius:0}
+
+/* 对齐和间距 */
+.home-projects.hp{gap:12px}
+.home-projects.hp>.home-bar{margin-bottom:0}
+/* 筛选面板：从按钮左边对齐往下开，里面的下拉一样宽 */
+:root[data-theme] .tk-filter>.menu-list{left:0;right:auto}
+:root[data-theme] .tk-filter .dp :is(select.filter,.combo){display:block;width:100%;max-width:none}
+:root[data-theme] .tk-filter .dp .combo>.combo-btn{width:100%}
+/* 同一行里的控件一样高：32 */
+:root[data-theme] .vt-one .chips.tq button{height:32px;padding:0 10px}
+:root[data-theme] .ck-add .button{height:32px;padding:0 12px}
+:root[data-theme] .lk-tools>button.button:not(.icon):not(.identity){min-height:32px}
+/* 项目页的快捷筛选一排：和上面的搜索框、下面的卡片左边对齐，不贴着边框 */
+:root[data-theme] .pj-chips{margin:0;padding:12px 16px 0;gap:6px}
+:root[data-theme] .pj-chips button{height:28px;padding:0 10px}
+/* 配色下拉从按钮左边对齐往下开（靠右会伸到弹窗外面去） */
+:root[data-theme] .sc-menu>.menu-list{left:0;right:auto}
+/* 概览里的卡片一行两张；单出来的一张占满一行（任务环形图除外，它拉宽了不好看） */
+:root[data-theme] .dash-grid>.dc{grid-column:span 6}
+:root[data-theme] .dash-grid>.dc.dc-pipe,:root[data-theme] .dash-grid>.dc.is-wide{grid-column:span 12}
+@container (max-width:820px){:root[data-theme] .dash-grid>.dc{grid-column:span 12}}
+/* 深色：列头的「进行中」图标原来是照着蓝底标签配的颜色，放在深色的列头上看不见 */
+:root[data-theme=dark] .kb-col>header .st-ico.blue{border-color:var(--ln-1868DB);background:conic-gradient(var(--bg-1868DB) 0 50%,transparent 0)}
+/* 英文界面：工作流看板的列名不用全大写（全大写太宽，列头会折成两行，各列的进度条就对不齐了） */
+:root[data-theme] .wb-col>header .kb-name{text-transform:none;letter-spacing:0;font-size:13px}
+:root[data-theme] .wb-col>header{flex-wrap:nowrap}
+:root[data-theme] .wb-col>header .kb-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root[data-theme] .wb-col>header>:not(.kb-name){flex:none}
+/* 任务工具栏左边一组不折行：窗口窄的时候先缩搜索框，再把右边一组换到下一行 */
+.vt-left{flex-wrap:nowrap}
+:root[data-theme] .vt-one .vt-left>.search{flex:1 1 180px;min-width:140px;max-width:280px}
+.vt-one .vt-left>:not(.search){flex:none}
+@media (max-width:860px){.vt-left{flex-wrap:wrap}}
+/* 窄窗口（不到 900 像素）：侧栏原来设计成顶栏下面的一横条，后来的栅格规则又把它排回左边一列，
+   两条规则打架，结果是左边空着一大块、导航挤在中间。现在按原来的意思排好：一列，导航是一横条，只留各页的入口。 */
+@media (max-width:899px){
+  :root[data-theme] .shell.lk.jr{grid-template-columns:minmax(0,1fr);grid-template-rows:48px auto auto}
+  :root[data-theme] .jr .lk-side{position:static;top:auto;width:auto;height:auto;flex-direction:row;align-items:center;gap:4px;padding:6px 12px;border-right:0;border-bottom:1px solid var(--ln-0B120E24);overflow:auto hidden}
+  :root[data-theme] .jr .lk-side>.lk-nav{display:flex;flex:none;gap:4px;margin:0;padding:0;border:0}
+  :root[data-theme] .jr .lk-side :is(.lk-row,.lk-all,.lk-secbtn,.lk-div,.lk-custom){display:none}
+  :root[data-theme] .jr .lk-side .lk-sec{display:flex}
+  :root[data-theme] .jr .lk-side .lk-link{flex:none;width:auto;white-space:nowrap}
+  :root[data-theme] .jr .lk-link[aria-current=page]::before{display:none}
+}
+
+
+/* ===== 58 第五十版：不要「线条装饰」；任务工具栏分清两组、绝不互相压住；英文和窄一点的窗口逐项对过 ===== */
+
+/* 状态颜色：整列的底带一点状态的颜色，列名前是状态图标。不加色线 */
+:root[data-theme] .kb-col[data-drop=progress]{background:color-mix(in srgb,var(--bg-E9F2FE) 60%,var(--bg-F8F8F8))}
+:root[data-theme] .kb-col[data-drop=done]{background:color-mix(in srgb,var(--bg-DCFFF1) 50%,var(--bg-F8F8F8))}
+:root[data-theme] .kb-col[data-drop=progress]>header b{background:var(--bg-CFE1FD);color:var(--fg-144794)}
+:root[data-theme] .kb-col[data-drop=done]>header b{background:color-mix(in srgb,var(--bg-DCFFF1) 70%,#22A06B 30%);color:var(--fg-216E4E)}
+
+/* 去掉一侧加粗线的装饰（引用、提示、错误、卡片、环节） */
+:root[data-theme] .fd-note,:root[data-theme] .nt-note{margin-top:4px;padding:6px 10px;border:0;border-radius:6px;background:var(--bg-F0F1F2)}
+:root[data-theme] .toast:not(.error),:root[data-theme] .toast.error{border-left:0}
+:root[data-theme] .form-error{border:1px solid color-mix(in srgb,var(--danger) 28%,transparent)}
+:root[data-theme] .tk-card.is-late{box-shadow:0 0 0 1px #292A2E0f,0 1px 2px #292A2E12}
+:root[data-theme] .tk-card.is-late:hover{box-shadow:0 0 0 1px #292A2E1a,0 6px 16px #292A2E1f}
+:root[data-theme] .kb .kb-card.is-tint{box-shadow:0 0 0 1px color-mix(in srgb,var(--pj) 22%,transparent),0 1px 2px #292A2E12}
+:root[data-theme] .ps.is-stuck{box-shadow:none}
+
+/* 任务工具栏 */
+:root[data-theme] .view-tools.vt-one{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px}
+.vt-left{display:flex;flex:1 1 300px;flex-wrap:nowrap;align-items:center;gap:8px;min-width:0}
+.vt-right{display:flex;flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;min-width:0;margin-left:auto}
+:root[data-theme] .vt-one .vt-left>.search{flex:1 1 200px;min-width:140px;max-width:300px}
+.vt-one .vt-left>.seg,.vt-one .vt-left>.bar-end{flex:none}
+@media (max-width:720px){.vt-left{flex-wrap:wrap}}
+/* 分段选择在全站是同一种样子：一条浅灰的轨道，选中的一段是白色。任务工具栏以前是另一种（淡蓝底的字），现在统一 */
+:root[data-theme] .vt-one .seg{flex-wrap:nowrap;gap:0;padding:2px;border-radius:6px;background:var(--bg-F0F1F2)}
+:root[data-theme] .vt-one .seg button{height:28px;padding:0 12px;border-radius:4px;font-size:13px;font-weight:500;color:var(--fg-505258);box-shadow:none}
+:root[data-theme] .vt-one .seg button:hover{background:var(--bg-E4E5E7);color:var(--fg-292A2E)}
+:root[data-theme] .vt-one .seg button[aria-pressed=true],:root[data-theme] .vt-one .seg button[aria-pressed=true]:hover{background:var(--bg-FFF);color:var(--fg-292A2E);box-shadow:0 1px 2px #292A2E1f}
+/* 位置不够时，视图切换只给选中的一种写名字，其余的只留图标（悬停有名字） */
+@media (max-width:1380px){:root[lang=en] .seg.vw button[aria-pressed=false]>span{display:none}:root[lang=en][data-theme] .seg.vw button[aria-pressed=false]{padding:0 9px}}
+@media (max-width:1100px){.seg.vw button[aria-pressed=false]>span{display:none}:root[data-theme] .seg.vw button[aria-pressed=false]{padding:0 9px}}
+/* 总数写在页面标题旁边 */
+.page-head>div:has(>.ph-count){display:flex;align-items:baseline;gap:10px}
+.ph-count{font-size:13px;line-height:20px;color:var(--muted);white-space:nowrap}
+
+/* 首页「等别人处理」：这一栏窄，名称独占第一行；截止日期在第二行的右边 */
+.home-side .wt-row{grid-template-columns:20px minmax(0,1fr) auto auto;grid-template-rows:auto auto;column-gap:10px;row-gap:0}
+.home-side .wt-row>.ht-text{display:contents}
+.home-side .wt-row>.ty,.home-side .wt-row>.ck-box{grid-row:1/3}
+.home-side .wt-row .ht-title{grid-column:2/4;grid-row:1;min-width:0}
+.home-side .wt-row .ht-sub{grid-column:2;grid-row:2;min-width:0}
+.home-side .wt-row>.wk-when{grid-column:3;grid-row:2}
+.home-side .wt-row>.wk-act{grid-column:4;grid-row:1/3}
+
+/* 子任务一行：截止日期一列放得下「逾期 8 天」的英文和整个日期；状态一列放得下英文的状态标签 */
+:root[data-theme] .sub-row,:root[data-theme] .sub-new{grid-template-columns:20px minmax(0,1fr) 116px 126px 140px 52px}
+:root[data-theme] .sub-new input[type=date]{width:100%;min-width:0}
+@media (max-width:860px){:root[data-theme] .sub-row{grid-template-columns:20px minmax(0,1fr) auto 56px}:root[data-theme] .sub-new{grid-template-columns:20px minmax(0,1fr) minmax(0,1fr)}}
+
+/* 派发表单的名单：姓名不折行，后面的职务放不下就省略 */
+:root[data-theme] .report-person>span{display:flex;align-items:baseline;gap:6px;min-width:0}
+.report-person>span>strong{flex:none;white-space:nowrap}
+.report-person>span>small{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 首页没有封面时，「添加封面」一直看得见 */
+:root[data-theme] .home-addcover{opacity:1;visibility:visible}
+
+/* 拖动：拿起来的那一项浮在上面，带一层投影；别的项让位时有一小段动画 */
+body.is-lifting,body.is-lifting *{cursor:grabbing !important;-webkit-user-select:none !important;user-select:none !important}
+.is-lifted{position:relative;z-index:60;pointer-events:none;will-change:transform}
+:root[data-theme] .is-lifted,:root[data-theme] .kb-ghost{box-shadow:0 16px 36px #292A2E2e,0 3px 8px #292A2E1f}
+:root[data-theme] .kb-ghost{z-index:400;pointer-events:none;will-change:transform;transition:none;animation:none}
+:root[data-theme] .kb-card.is-source{opacity:.28}
+.kb-slot{list-style:none;border-radius:6px;background:color-mix(in srgb,var(--text) 8%,transparent)}
+.kb-card[data-drag],.sn-list>.sn-row[data-key]{-webkit-user-select:none;user-select:none}
+.sn-list>.sn-row[data-key]{cursor:grab}
+:root[data-theme] .sn-row.is-lifted{border-radius:6px;background:var(--bg-FFF)}
+:root[data-theme] [role=tab].is-lifted{border-radius:6px;background:var(--bg-FFF)}
+:root[data-theme] .kb-col.over{outline:0;background:color-mix(in srgb,var(--bg-E9F2FE) 85%,var(--bg-1868DB) 15%)}
+
+/* 编辑首页、自定义概览：每块收成一张不高的卡片，整页一屏看得完 */
+:root[data-theme] .home-flow.is-editing{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:20px 16px;align-items:start;padding-top:10px}
+:root[data-theme] .dash.is-editing{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:20px 16px;align-items:start;margin-top:0;padding-top:10px}
+:root[data-theme] .home-flow.is-editing>.hs,:root[data-theme] .dash.is-editing>.pm{position:relative;min-width:0;margin:0;padding:0;border:0;border-radius:10px;background:none;cursor:grab;-webkit-user-select:none;user-select:none;outline:0;animation:none;transition:box-shadow .14s var(--ease)}
+:root[data-theme] .home-flow.is-editing>.hs:is(:hover,:focus-visible),:root[data-theme] .dash.is-editing>.pm:is(:hover,:focus-visible){box-shadow:0 0 0 2px color-mix(in srgb,var(--bg-1868DB) 55%,transparent)}
+:root[data-theme] .is-editing>.is-lifted{box-shadow:0 0 0 2px var(--bg-1868DB),0 18px 40px #292A2E33}
+:root[data-theme] .is-editing .hs-body{position:relative;max-height:260px;overflow:hidden;border-radius:8px;pointer-events:none}
+:root[data-theme] .is-editing .hs-body::after{content:none}
+:root[data-theme] .is-editing .hs-body.is-clipped{-webkit-mask-image:linear-gradient(#000 calc(100% - 56px),transparent);mask-image:linear-gradient(#000 calc(100% - 56px),transparent)}
+.is-editing .hs-body>*{margin:0 !important}
+.is-editing .hs-body>.home-panel,.is-editing .hs-body>.dc{width:auto;height:auto;position:static}
+.hs-x,.hs-size{position:absolute;top:-10px;z-index:3;display:inline-grid;place-items:center;height:22px;border:0;background:var(--text);color:var(--bg-FFF);box-shadow:0 1px 3px #292A2E40;font:inherit;font-size:12px;line-height:22px;cursor:pointer}
+.hs-x{left:-9px;width:22px;padding:0;border-radius:50%}
+.hs-x svg{width:12px;height:12px;stroke-width:2.6}
+.hs-x:hover{background:var(--danger);color:#fff}
+.hs-size{right:12px;padding:0 10px;border-radius:11px}
+.hs-size:hover{background:var(--bg-1868DB);color:#fff}
+/* 上面的提示条和「可添加」一排：实线、白底，不用虚线 */
+:root[data-theme] .he-bar{position:sticky;top:56px;z-index:6;margin:0 0 12px;padding:8px 8px 8px 14px;border:1px solid var(--ln-0B120E24);border-radius:8px;background:var(--bg-FFF);box-shadow:0 4px 12px #292A2E14}
+:root[data-theme] .he-tip svg{color:var(--muted)}
+.he-acts{flex-wrap:wrap;align-items:center}
+.he-scope{display:inline-flex;align-items:center;gap:8px;margin-right:4px;font-size:13px;color:var(--muted)}
+:root[data-theme] .he-tray{margin:0 0 12px;padding:10px 12px;border:0;border-radius:8px;background:var(--bg-F0F1F2)}
+:root[data-theme] .he-add{min-height:28px;padding:2px 12px 2px 8px;border:1px solid var(--ln-0B120E24);border-radius:14px;background:var(--bg-FFF)}
+:root[data-theme] .he-add:hover{border-color:var(--ln-1868DB);color:var(--fg-1868DB)}
+.dash-edit{margin-top:16px}
+.dash-edit .he-bar{top:56px}
+
+/* 工作流看板的列头：第一行是类型名和「完成/总数」，第二行是进度条，逾期的条数写在进度条右边（原来挤在第一行，英文时会顶出去） */
+.wb-prog{display:flex;align-items:center;gap:8px;min-height:16px;margin:0 4px 8px}
+:root[data-theme] .wb-prog>.pg{flex:1 1 auto;margin:0}
+.wb-prog>.wait{flex:none;font-size:12px;line-height:16px}
+:root[data-theme] .wb-prog>.pg.wb-bar{height:3px;min-width:0}
+.wb-col.is-empty>.wb-prog{visibility:hidden}
+
+/* 「未签收」加提醒：在看板卡片上是一个小件，标签在左、铃铛在右，和别的标签一样高 */
+.rc{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+:root[data-theme] .jc .rc{gap:0;height:20px;border:1px solid var(--ln-B7B9BE);border-radius:3px;overflow:hidden}
+:root[data-theme] .jc .rc>.wait{height:18px;padding:0 6px;border:0;border-radius:0;line-height:18px}
+:root[data-theme] .jc .rc>.mini-act.nd{display:inline-grid;place-items:center;width:20px;height:18px;min-height:0;padding:0;border:0;border-left:1px solid var(--ln-B7B9BE);border-radius:0;background:none;color:var(--fg-505258)}
+:root[data-theme] .jc .rc>.mini-act.nd:hover:not(:disabled){background:var(--bg-F0F1F2);color:var(--fg-1868DB)}
+:root[data-theme] .jc .rc>.mini-act.nd>span{display:none}
+/* 首页的项目小卡片：最下面一行左边的提示放不下就省略，右边的日期不被挤出去 */
+.hp-foot{min-width:0}
+.hp-flag{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hp-flag>*{overflow:hidden;text-overflow:ellipsis}
+.hp-due{flex:none}
+/* 首页一行里的第二行小字：几段并排时各自省略，不互相压住 */
+:root[data-theme] .ht-sub{min-width:0}
+:root[data-theme] .ht-sub>*{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root[data-theme] .ht-sub>.wait{flex:none}
+/* 工作流看板的列名放不下就省略（悬停有全名） */
+:root[data-theme] .wb-col>header .kb-name{flex:0 1 auto}
+/* 筛选面板里的每一段不超出面板 */
+:root[data-theme] .tk-filter .dp section,:root[data-theme] .tk-filter .dp section>div{min-width:0}
+:root[data-theme] .tk-filter .dp .combo-btn{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* 弹窗：内容多的时候是内容区自己滚动，不压到底下的按钮 */
+:root[data-theme] dialog form>.dialog-body{min-height:0}
+
+
+/* ===== 59 第五十一版 ===== */
+/* 首页「等别人处理」的页签：选中的下划线压在分隔线上（原来浮在线上面 4 像素） */
+:root[data-theme] .home-tabs>button{height:40px}
+/* 任务工具栏：左边一组不能被压得比自己的内容还窄（否则会和右边一组叠在一起）；放不下时右边一组整组换行 */
+.vt-left{min-width:min-content}
+.vt-right{flex:none;flex-wrap:nowrap}
+:root[data-theme] .vt-one .vt-left>.search{min-width:120px}
+/* 窗口窄的时候，筛选和显示只留图标（悬停有名字），整条工具栏还是一行 */
+@media (max-width:1100px){.tk-filter>summary>span:not(.tk-n),.tk-display>summary>span{display:none}:root[data-theme] .tk-filter>summary,:root[data-theme] .tk-display>summary{padding:0 9px}}
+/* 项目页顶部的审签人：审核、批准、盖章各一位，写在一格里 */
+.pp-sign{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 18px}
+.pp-signer{display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}
+.pp-signer:hover>span:last-child{color:var(--fg-1868DB)}
+.pp-role{font-size:12px;color:var(--muted)}
+.pp-signer .avatar{width:20px;height:20px;font-size:10px}
+:root[data-theme] .pp-prog{margin-top:6px}
+/* 任务工具栏用栅格排：右边一组按内容定宽，左边一组占剩下的（搜索框跟着伸缩）。窗口很窄时才分成两行 */
+:root[data-theme] .view-tools.vt-one{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 12px}
+.vt-left{min-width:0}
+.vt-right{margin-left:0}
+:root[data-theme] .vt-one .vt-left>.search{flex:1 1 120px;min-width:0;max-width:300px}
+@media (max-width:980px){:root[data-theme] .view-tools.vt-one{grid-template-columns:minmax(0,1fr)}.vt-left{flex-wrap:wrap}.vt-right{justify-content:flex-start}}
+/* 只有一段字的第二行小字（图纸、成员的清单）：放不下就省略 */
+:root[data-theme] .pk-unit .ht-sub,:root[data-theme] .pk-list .ht-sub:not(:has(>*)){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 设置里的配色：下拉在左，四个颜色块在右，一直都在。下拉的列表不能被这一行裁掉 */
+.ac-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;overflow:visible}
+:root[data-theme] .sc-menu>.menu-list{z-index:40}
+:root[data-theme] .ht-sub{text-overflow:ellipsis;white-space:nowrap}
+/* 窗口不到 1140 像素：任务弹窗里的子任务一行，负责人只留头像，把位置让给名称 */
+@media (max-width:1140px) and (min-width:861px){
+  :root[data-theme] .sub-row{grid-template-columns:20px minmax(0,1fr) 32px 118px 128px 52px}
+  :root[data-theme] .sub-row .sub-who>:not(.avatar):not(.pc-face){display:none}
+  :root[data-theme] .sub-new{grid-template-columns:20px minmax(0,1fr) 108px 122px auto 32px}
+}
+/* 项目里的任务表格：窗口窄的时候表格保持可用的宽度，在自己的框里横向滚动，不把名称一列挤没 */
+:root[data-theme] .view-body.view-list{overflow-x:auto}
+:root[data-theme] .view-body.view-list>.table.tt,:root[data-theme] .view-body.view-list .table.tt{min-width:880px}
+/* 工作流看板：有「未分类」一列（共六列）时，在 1280 宽的窗口里也排得下，不用横向滚动 */
+:root[data-theme] .kb.wb-kb{grid-template-columns:repeat(var(--wb-cols,5),minmax(140px,1fr))}
+
+
+/* ===== 60 第五十二版 ===== */
+/* 图纸按专业看：几个专业就几列，平分宽度；列名用平常的大小写 */
+:root[data-theme] .kb.kb-func{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(240px,1fr);gap:12px}
+:root[data-theme] .fn-col>header .kb-name{font-size:14px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--fg-292A2E)}
+:root[data-theme] .fn-col .kb-chips .tag{margin-right:2px}
+/* 「常用」里的人名小件：头像离边 4 像素 */
+:root[data-theme] .tf-q{padding-left:4px}
+
+/* 动效：切换视图和页签时内容轻轻上移淡入；拿起卡片时略微放大、带一点倾斜；落下的空位有一个展开的过程；长按时轻轻缩一下 */
+@keyframes view-in{from{opacity:0;transform:translateY(8px)}}
+@keyframes slot-in{from{opacity:0;transform:scaleY(.4)}}
+@keyframes ghost-in{from{scale:1;rotate:0deg}}
+@media (prefers-reduced-motion:no-preference){
+  .is-switch{animation:view-in .28s cubic-bezier(.2,.8,.2,1) both}
+  :root[data-theme] .kb-ghost{scale:1.035;rotate:1.6deg;animation:ghost-in .18s cubic-bezier(.2,.8,.2,1) both}
+  .kb-slot{transform-origin:top;animation:slot-in .18s cubic-bezier(.2,.8,.2,1) both}
+  .is-pressing{scale:.985;transition:scale .34s cubic-bezier(.2,.8,.2,1) .14s}
+  :root[data-theme] .is-editing>.is-lifted{transition:box-shadow .16s}
+}
+.home-flow:not(.is-editing) .hs[data-home],.dash:not(.is-editing) [data-pm]{-webkit-touch-callout:none}
+
+/* 玻璃：浮在内容上面的那几层（顶栏、菜单、弹出的小面板、提示、编辑时的提示条）是半透明的磨砂玻璃，
+   下面的内容滚过去时隐约看得见。只用在标准和白板两种风格里；纸、手绘、终端是不透明的纸面。弹窗后面的页面虚化。 */
+@supports ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
+  :root[data-theme]:is(:not([data-skin]),[data-skin=board]) .jr .lk-top{background:color-mix(in srgb,var(--bg-FFF) 72%,transparent);-webkit-backdrop-filter:saturate(1.8) blur(18px);backdrop-filter:saturate(1.8) blur(18px)}
+  :root[data-theme]:is(:not([data-skin]),[data-skin=board]) :is(.menu-list,.combo-pop,.nt,.hc,.tt-float,.he-bar){background:color-mix(in srgb,var(--bg-FFF) 80%,transparent);-webkit-backdrop-filter:saturate(1.7) blur(20px);backdrop-filter:saturate(1.7) blur(20px)}
+  :root[data-theme]:is(:not([data-skin]),[data-skin=board]) .toast:not(.error),:root[data-theme]:is(:not([data-skin]),[data-skin=board]) .toast.error{background:color-mix(in srgb,var(--bg-FFF) 82%,transparent);-webkit-backdrop-filter:saturate(1.7) blur(20px);backdrop-filter:saturate(1.7) blur(20px)}
+  :root[data-theme] dialog::backdrop,:root[data-theme] dialog:has(.tk-head)::backdrop{background:#10162B47;-webkit-backdrop-filter:blur(7px) saturate(1.15);backdrop-filter:blur(7px) saturate(1.15)}
+  :root[data-theme]:is(:not([data-skin]),[data-skin=board]) .kb-ghost{background:color-mix(in srgb,var(--bg-FFF) 88%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+}
+/* 进度条的底在浅色的列里要看得见 */
+:root[data-theme] :is(.fn-col,.wb-col) .pg{background:var(--bg-E4E5E7)}
+
+/* 配色（第五十二版）：每套配色是五种颜色的一条；下拉里一行一条加名字；旁边是预览 */
+.sc-strip{flex:none;display:inline-flex;height:16px;border-radius:4px;overflow:hidden;box-shadow:inset 0 0 0 1px #0000001a}
+.sc-strip>i{width:14px;height:100%}
+.sc-strip>i:first-child{width:22px}
+:root[data-theme] .sc-menu>summary{min-width:176px}
+:root[data-theme] .sc-menu>.menu-list{display:block;width:380px;max-height:340px;padding:8px;overflow-y:auto}
+.sc-group{margin:6px 8px 4px;font-size:12px;line-height:16px;font-weight:600;color:var(--muted)}
+.sc-group:first-child{margin-top:2px}
+.sc-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px}
+:root[data-theme] .sc-item{display:flex;align-items:center;gap:10px;min-width:0;height:32px;padding:0 8px}
+.sc-prev{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;min-width:0;padding:6px 12px;border-radius:8px;background:var(--bg-F8F8F8)}
+.sc-prev .button{pointer-events:none}
+.sc-link{font-size:13px;color:var(--fg-1868DB)}
+.sc-k{font-size:12px;line-height:16px;color:var(--muted);white-space:nowrap}
+.ac-row+.ac-row{margin-top:10px}
+:root[data-theme] .ac-roles .sc-custom{gap:8px 18px}
+/* 项目颜色里的「自动」 */
+.pj-auto{height:24px;margin-left:4px;padding:0 8px;border:1px solid var(--ln-0B120E24);border-radius:4px;background:none;color:var(--fg-505258);font:inherit;font-size:12px;cursor:pointer}
+.pj-auto:hover{background:var(--bg-F0F1F2);color:var(--fg-292A2E)}
+/* 按项目分段的看板：每段开头有一个把手，可以拖动换顺序 */
+.kb-grip{flex:none;display:inline-grid;place-items:center;width:16px;color:var(--fg-8C8F97,#8C8F97);cursor:grab}
+.kb-grip svg{width:14px;height:14px}
+.kb-pj{cursor:grab}
+:root[data-theme] .kb-sec.is-lifted{border-radius:8px;background:var(--bg-FFF);padding:8px}
+/* 首页日历：不显示周末时是五列；显示选项的按钮 */
+:root[data-theme] .hw-week.no-rest,:root[data-theme] .hw-grid.no-rest{grid-template-columns:repeat(5,minmax(0,1fr))}
+.hw-display>summary{display:inline-flex;align-items:center;gap:6px}
+.hw-display>summary svg{width:14px;height:14px}
+:root[data-theme] .hw-display>.menu-list{right:0;left:auto;width:300px}
+/* 工作流看板的列窄：卡片最下面一行放不下时折成两行，不顶出卡片 */
+:root[data-theme] .wb-card>footer{flex-wrap:wrap;row-gap:6px}
+:root[data-theme] .wb-card .kb-facts{flex-wrap:wrap;justify-content:flex-end;row-gap:4px;min-width:0}

@@ -20,7 +20,8 @@ function hovClose(){
 function hovKind(target){
   const nav = target.closest('.lk-side a.lk-link');
   if(nav){
-    if(nav.classList.contains('lk-proj')) return {el:nav,kind:'project',id:nav.dataset.project,delay:hovRail() ? 180 : 520,side:'right'};
+    // 第五十二版：只留必要的悬停。侧栏展开时项目的名称就写着，不弹；收成图标时才弹。
+    if(nav.classList.contains('lk-proj')) return hovRail() ? {el:nav,kind:'project',id:nav.dataset.project,delay:180,side:'right'} : null;
     const name = (nav.getAttribute('href') || '').slice(1);
     if(nav.classList.contains('lk-all') || !name) return null;
     // 侧栏展开时，入口的名称就写在那里，点一下就到，不再弹卡片；收成一列图标时才用卡片补上名称和内容。
@@ -28,9 +29,10 @@ function hovKind(target){
   }
   // 人：要停稳了才出（0.6 秒）。成员名单、人员负荷表、成员页里这个人的数已经写在旁边，不再出卡片。
   const person = target.closest('.who.is-link[data-id], .pc-face.is-link[data-id]');
-  if(person && !person.closest('.hc, .org-row, .al-person, .person-dialog')) return {el:person,kind:'person',id:person.dataset.id,delay:600,side:'bottom'};
+  // 人和项目的卡片不再悬停弹出：点一下就是同样内容的弹窗，悬停时一路弹反而碍事。头像上有名字的提示。
+  if(person) return null;
   const project = target.closest('[data-hc-project]');
-  if(project && !project.closest('.hc')) return {el:project,kind:'project',id:project.dataset.hcProject,delay:600,side:'bottom'};
+  if(project) return null;
   // 图纸：只有鼠标停在名称或图标上才出缩略图，停在这一行的其他地方不出，免得扫一眼列表时一路弹。
   const sheet = target.closest('[data-action="drawing"][data-id]');
   if(sheet && target.closest('.pq-title, .ht-title, .type, .ty, h4, .text-button, .kb-id') && !sheet.closest('.hc, .dialog-actions, .menu-list, .wk-row') && fromId(state.drawings,sheet.dataset.id)) return {el:sheet,kind:'drawing',id:sheet.dataset.id,delay:650,side:'bottom'};

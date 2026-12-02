@@ -282,7 +282,7 @@ function projectDash(p){
   if(!st.tasks && !sheets) return dashStart(p);
   // 第三十八版：概览只回答「工作走到哪一步、谁负责、哪里要管」：各小组一行，工作流看板（按任务类型分列），需要关注和接下来到期。
   // 趋势图（任务环形图、任务进度、每周盖章、人员负荷、最近动态）挪到「统计」页签，要看的时候再去看。
-  return `<section class="dash" aria-label="概览">${workBoard(p)}<div class="dash-grid">${dashAttention(p)}${dashNext(p)}</div></section>`;
+  return projectLayoutHtml(p);
 }
 function projectCharts(p){
   const st = p.stats || {}, counts = sheetCounts(p), sheets = SHEET_ORDER.reduce((sum,key)=>sum+counts[key],0);
@@ -612,6 +612,7 @@ function dashAction(button,action,id){
   if(typeof hoverAction==='function' && hoverAction(button,action,id)) return true;
   if(typeof threadAction==='function' && threadAction(button,action,id)) return true;
   if(typeof customAction==='function' && customAction(button,action,id)) return true;
+  if(typeof funAction==='function' && funAction(button,action,id)) return true;
   switch(action){
     case 'dash-status': viewState.ptab = 'tasks';viewState.ptasks = 'list';Object.assign(filters.ptasks,{q:'',status:id,who:''});render();return true;
     case 'dash-stage': viewState.ptab = 'drawings';viewState.pdrawings = id==='stamped' ? 'list' : 'board';Object.assign(filters.pdrawings,{q:'',status:id==='stamped' ? 'stamped' : ''});render();return true;
@@ -764,7 +765,7 @@ function personHtml(id){
   const unit = e => `<li><button type="button" class="pk-unit" data-action="${e.pack ? 'package' : 'drawing'}" data-id="${e.id}"><i class="ty ${e.pack ? 'pack' : 'sheet'}" aria-hidden="true"></i><span class="ht-text"><span class="ht-title">${esc(e.title)}</span><span class="ht-sub">${FLOW_LABEL[e.status]} · ${esc(projectName(e.project_id))}</span></span>${waitChip(e)}</button></li>`;
   const block = (title,count,body) => `<section class="pk-block"><h3><span>${title}</span>${count ? `<b>${count}</b>` : ''}</h3>${body}</section>`;
   return `<dl class="pg-stats">${stat('未完成任务',d.open)}${stat('其中逾期',d.late,d.late ? 'late' : '')}${stat('已完成任务',d.done)}${stat('在手图纸',d.held.length)}</dl>
-    <div class="pk pg">${block('未完成任务',openTasks.length,`${chips}${taskList}${note}${doneTasks.length ? `<details class="pg-done"><summary>已完成 ${doneTasks.length} 条</summary><ul class="pk-list">${doneTasks.slice(0,20).map(taskRowHtml).join('')}</ul></details>` : ''}`)}
+    <div class="pk pg-body">${block('未完成任务',openTasks.length,`${chips}${taskList}${note}${doneTasks.length ? `<details class="pg-done"><summary>已完成 ${doneTasks.length} 条</summary><ul class="pk-list">${doneTasks.slice(0,20).map(taskRowHtml).join('')}</ul></details>` : ''}`)}
     <div class="pk-col">${block('参与的项目',d.projects.length,d.projects.length ? `<ul class="pk-list">${d.projects.map(projectRow).join('')}</ul>` : `<p class="pk-none">没有派给这个人的任务</p>`)}${block('在手图纸',d.held.length,d.held.length ? `<ul class="pk-list">${d.held.slice(0,6).map(unit).join('')}</ul>` : `<p class="pk-none">没有等这个人处理的图纸</p>`)}</div></div>`;
 }
 function showPerson(id,pid){
@@ -824,32 +825,6 @@ function tabDropAt(event){
   return {bar,target:hit ? hit.dataset.id : tabs.at(-1)?.dataset.id,after:!hit,el:hit || tabs.at(-1)};
 }
 function tabMarks(clear=true){for(const b of document.querySelectorAll('.tab-before,.tab-after,.tab-dragging')) b.classList.remove('tab-before','tab-after',...(clear ? ['tab-dragging'] : []));}
-document.addEventListener('dragstart',event=>{
-  const tab = event.target.closest?.('[data-tabs] [role=tab]');
-  if(!tab) return;
-  tabDrag.bar = tab.closest('[data-tabs]');tabDrag.id = tab.dataset.id;
-  tab.classList.add('tab-dragging');
-  event.dataTransfer.effectAllowed = 'move';
-  event.dataTransfer.setData('text/plain',tab.dataset.id);
-});
-document.addEventListener('dragover',event=>{
-  if(!tabDrag.bar) return;
-  const drop = tabDropAt(event);
-  if(!drop) return;
-  event.preventDefault();
-  event.dataTransfer.dropEffect = 'move';
-  tabMarks(false);
-  drop.el?.classList.add(drop.after ? 'tab-after' : 'tab-before');
-});
-document.addEventListener('drop',event=>{
-  if(!tabDrag.bar) return;
-  const drop = tabDropAt(event), id = tabDrag.id;
-  tabMarks();tabDrag.bar = null;
-  if(!drop) return;
-  event.preventDefault();
-  tabMove(drop.bar,id,drop.target,drop.after);
-});
-document.addEventListener('dragend',()=>{tabMarks();tabDrag.bar = null;});
 document.addEventListener('keydown',event=>{
   if(!event.altKey || !['ArrowLeft','ArrowRight'].includes(event.key)) return;
   const tab = event.target.closest?.('[data-tabs] [role=tab]');

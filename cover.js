@@ -38,8 +38,15 @@ function coverLabel(p){
 
 /* ---------- 首页封面（个人喜好，存在这台电脑的浏览器里） ---------- */
 function homeCoverPref(){
-  try{return localStorage.getItem('desk.homeCover') || '';}catch{return '';}
+  // 第五十版：以前封面上有一个「隐藏」按钮，一点就没了，而且很难找回来。那次留下的「隐藏」不再算数，封面回来。
+  try{
+    const saved = localStorage.getItem('desk.homeCover') || '';
+    if(saved==='off'){localStorage.removeItem('desk.homeCover');return '';}
+    return saved;
+  }catch{return '';}
 }
+// 要不要封面现在记在账号的首页设置里（编辑首页、设置、换封面的弹窗里都能改），是一个明确的开关。
+function homeCoverHidden(){return typeof homePrefs==='function' && homePrefs().cover===false;}
 function homeCoverKey(){
   const pref = homeCoverPref();
   if(COVER_KEYS.has(pref)) return pref;
@@ -47,22 +54,22 @@ function homeCoverKey(){
   return hour >= 5 && hour < 11 ? 'wind' : hour < 16 ? 'coast' : hour < 19 ? 'solar' : 'city';
 }
 function homeCover(inner=''){
-  if(homeCoverPref()==='off') return '';
-  return `<header class="home-hello home-cover cv cv-${homeCoverKey()}"><div class="home-cover-text">${inner}</div><span class="cv-tools"><button type="button" class="cv-btn" data-action="view-home-edit">${icon('settings')}<span>编辑首页</span></button><button type="button" class="cv-btn" data-action="view-cover-open" data-id="home">${icon('image')}<span>更换封面</span></button><button type="button" class="cv-btn" data-action="view-cover-hide" title="隐藏首页封面">${icon('close')}<span>隐藏</span></button></span></header>`;
+  if(homeCoverHidden()) return '';
+  return `<header class="home-hello home-cover cv cv-${homeCoverKey()}"><div class="home-cover-text">${inner}</div><span class="cv-tools"><button type="button" class="cv-btn" data-action="view-home-edit">${icon('settings')}<span>编辑首页</span></button><button type="button" class="cv-btn" data-action="view-cover-open" data-id="home">${icon('image')}<span>更换封面</span></button></span></header>`;
 }
 function homeCoverAdd(){
-  return homeCoverPref()==='off' ? `<button type="button" class="text-button home-addcover" data-action="view-cover-show">${icon('image')}<span>添加封面</span></button>` : '';
+  return homeCoverHidden() ? `<button type="button" class="text-button home-addcover" data-action="view-cover-show">${icon('image')}<span>添加封面</span></button>` : '';
 }
 
 /* ---------- 选封面 ---------- */
 function coverPickerHtml(target){
   const home = target==='home', p = home ? null : fromId(state.projects,String(target));
   const chosen = home ? (COVER_KEYS.has(homeCoverPref()) ? `g:${homeCoverPref()}` : '') : String(p.cover || '');
-  const hidden = home && homeCoverPref()==='off';
+  const hidden = home && homeCoverHidden();
   const now = home ? `<div class="cp-now cv cv-${homeCoverKey()}${hidden ? ' is-off' : ''}"><span class="cp-tag">${hidden ? '现在是隐藏的' : chosen ? `图库 · ${COVER_GALLERY.find(e=>e[0]===homeCoverKey())[2]}` : '自动 · 跟着一天里的时间换'}</span></div>` : coverBox(p,'cp-now',`<span class="cp-tag">${coverLabel(p)}</span>`);
   const groups = ['场景','图样','纯色'].map(group=>`<section class="cp-group"><h3>${group}</h3><div class="cp-grid${group==='纯色' ? ' is-plain' : ''}">${COVER_GALLERY.filter(e=>e[1]===group).map(([key,,label])=>`<button type="button" class="cp-item" data-action="view-cover-pick" data-id="${esc(target)}" data-key="${key}" aria-pressed="${chosen===`g:${key}`}" aria-label="${label}" title="${label}"><span class="cv cv-${key}"></span></button>`).join('')}</div></section>`).join('');
   const upload = home ? '' : `<label class="button cp-upload">${icon('upload')}<span>上传图片</span><input type="file" class="sr-only" data-cover-file="${p.id}" accept="image/jpeg,image/png,image/webp"></label>`;
-  const reset = `${chosen || hidden ? `<button type="button" class="button" data-action="view-cover-reset" data-id="${esc(target)}">${home ? '跟着时间自动换' : '恢复自动选图'}</button>` : ''}${home && !hidden ? `<button type="button" class="button" data-action="view-cover-hide">隐藏封面</button>` : ''}`;
+  const reset = `${chosen || hidden ? `<button type="button" class="button" data-action="view-cover-reset" data-id="${esc(target)}">${home ? '跟着时间自动换' : '恢复自动选图'}</button>` : ''}${home ? (hidden ? `<button type="button" class="button primary" data-action="view-cover-show">显示封面</button>` : `<button type="button" class="button" data-action="view-cover-hide">隐藏封面</button>`) : ''}`;
   const pos = !home && chosen==='upload' ? `<label class="cp-pos"><span>上下位置</span><input type="range" min="0" max="100" step="5" value="${Number(p.cover_pos ?? 50)}" data-cover-pos="${p.id}" aria-label="封面图片的上下位置"></label>` : '';
   const hint = home ? '首页封面只在这台电脑上生效，别人看不到。' : '上传的图片会先缩小再保存。';
   return `<div class="cp" data-cover-target="${esc(target)}">${now}<div class="cp-bar">${upload}${reset}${pos}</div><p class="cp-hint">${hint}</p>${groups}</div>`;
@@ -101,6 +108,8 @@ async function coverSave(pid,body,done){
 }
 function homeCoverSet(value){
   try{if(value) localStorage.setItem('desk.homeCover',value);else localStorage.removeItem('desk.homeCover');}catch{/* 存不了就只在这一次有效 */}
+  // 选了一张封面，就是要显示它。
+  if(homeCoverHidden()) homeLayoutSave(next=>{delete next.cover;});
   coverRefresh('home');
 }
 // 把选中的图片缩到 1600×900 以内，转成 JPEG；透明底的 PNG 垫一层白。超过上限就再降一点质量。
@@ -152,8 +161,8 @@ function coverAction(button,action,id){
       if(id==='home') homeCoverSet('');
       else coverSave(id,{reset:true},'已恢复自动选图。');
       return true;
-    case 'cover-hide': homeCoverSet('off');return true;
-    case 'cover-show': try{localStorage.removeItem('desk.homeCover');}catch{/* 同上 */}render();return true;
+    case 'cover-hide': homeLayoutSave(next=>{next.cover = false;});if(dialog.open && dialog.querySelector('.cp-now')) coverPicker('home');return true;
+    case 'cover-show': homeLayoutSave(next=>{delete next.cover;});if(dialog.open && dialog.querySelector('.cp-now')) coverPicker('home');return true;
     default: return false;
   }
 }

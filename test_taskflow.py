@@ -253,6 +253,7 @@ with wf.database(path, write=True) as db:
     saved = wf.save_overview_prefs(db, m(1), {'ui': {'accent': 'teal', 'home': {'order': ['work', 'projects'], 'hidden': ['calendar']}}})
     check('interface settings are stored with the account', saved['ui']['accent'] == 'teal' and wf.state(db, m(1))['overview_prefs']['ui']['home']['hidden'] == ['calendar'])
     check('saving interface settings keeps the other preferences', 'ui' in wf.save_overview_prefs(db, m(1), {'shortcuts': []}))
+    check('the colour scheme, skin and project layout are accepted as interface settings', set(wf.save_overview_prefs(db, m(1), {'ui': {'accent': {'main': '#6D4AD6'}, 'skin': 'paper', 'fun': {'found': ['stamp']}, 'project': {'all': {'order': ['board'], 'hidden': []}}}})['ui']) == {'accent', 'skin', 'fun', 'project'})
     fails('an unknown interface setting is refused', lambda: wf.save_overview_prefs(db, m(1), {'ui': {'script': 'x'}}))
     fails('an oversized interface setting is refused', lambda: wf.save_overview_prefs(db, m(1), {'ui': {'home': {'order': ['x' * 9000]}}}))
     db.rollback()

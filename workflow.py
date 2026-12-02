@@ -1340,7 +1340,7 @@ def update_task(db, user, task_id, data):
         db.execute("UPDATE tasks SET status='progress',updated_at=? WHERE id=? AND status='pending'", (now(), task['parent_id']))
 
 
-UI_PREF_KEYS = {'home', 'tasks', 'nav', 'accent'}
+UI_PREF_KEYS = {'home', 'tasks', 'nav', 'accent', 'skin', 'fun', 'project'}
 
 
 def save_overview_prefs(db, user, data):

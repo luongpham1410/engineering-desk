@@ -20,6 +20,8 @@ const icons = {
   chevron:'<path d="m9 18 6-6-6-6"/>',
   grip:'<circle cx="9" cy="6" r="1.2"/><circle cx="15" cy="6" r="1.2"/><circle cx="9" cy="12" r="1.2"/><circle cx="15" cy="12" r="1.2"/><circle cx="9" cy="18" r="1.2"/><circle cx="15" cy="18" r="1.2"/>',
   down:'<path d="m6 9 6 6 6-6"/>',
+  filter:'<path d="M4 6h16M7 12h10M10 18h4"/>',
+  minus:'<path d="M5 12h14"/>',
   menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
   close:'<path d="m6 6 12 12M6 18 18 6"/>',
   trash:'<path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v6m4-6v6"/>',
@@ -426,7 +428,7 @@ function render(){
   const moreNav = [...(canViewDirectory() ? ['members'] : []),...(canSearchGeneral() || typeof libView==='function' ? ['general'] : []),'contracts'];
   // 侧栏「新建」：四个发起动作在任何页面都够得着，页面标题区只留本页的主操作。
   const hasActive = state.projects.some(p => p.status !== 'closed');
-  const create = [canRootTask() && hasActive ? ['派发任务','new-task','task'] : null, canDraw() && hasActive ? ['上传图纸包','drawing-batch','folder'] : null, canDraw() && hasActive ? ['新建单张图纸','new-drawing','file'] : null, ['新建个人任务','new-personal','clock']].filter(Boolean);
+  const create = [canRootTask() && hasActive ? ['派发任务','new-task','task'] : null, typeof canProject==='function' && canProject() ? ['新建项目','new-project','folder'] : null, canDraw() && hasActive ? ['上传图纸包','drawing-batch','folder'] : null, canDraw() && hasActive ? ['新建单张图纸','new-drawing','file'] : null, ['新建个人任务','new-personal','clock']].filter(Boolean);
   // 外壳照 Jira 的排法：顶栏左边是收起按钮和名称，中间是搜索和「新建」，右边是工具和账号；侧栏是页面、项目列表、资料三段。
   // 快捷操作只有这一个按钮：点开是全部新建动作。「连续翻图」没人用，第三十七版从这里去掉了（图纸包和项目里仍然可以翻图）。
   const menuItem = ([text,action,symbol]) => `<button type="button" class="menu-item" role="menuitem" data-action="${action}">${icon(symbol)}<span>${text}</span></button>`;
@@ -1086,7 +1088,7 @@ function results(page, includeHtml=true){
   const f = filters[page];
   if(typeof viewResults==='function'){const shown = viewResults(page,includeHtml);if(shown) return shown;}
   if(page==='tasks' && f.scope==='dispatch'){
-    const items=(state.dispatch_requests || []).filter(r=>(!f.status || r.status===f.status) && (!f.project || String(r.project_id)===f.project) && matches(f.q,r.title,r.project_name,memberName(r.assignee_id),memberName(r.requester_id)));
+    const items=(state.dispatch_requests || []).filter(r=>(typeof typeMatch!=='function' || typeMatch(r,f.type)) && (!f.status || r.status===f.status) && (!f.project || String(r.project_id)===f.project) && matches(f.q,r.title,r.project_name,memberName(r.assignee_id),memberName(r.requester_id)));
     return {count:`共 ${items.length} 条申请`, html: includeHtml ? dispatchTable(items) : ''};
   }
   if(page === 'members'){
@@ -2550,7 +2552,7 @@ window.addEventListener('pywebviewready',()=>{
 });
 window.addEventListener('storage',e=>{if(e.key===appearanceKey || e.key===appearanceKey+'.material'){appearanceKey=undefined;syncAppearance();if(dialog.querySelector('.appearance-options')) showSettings();}});
 function showSettings(){
-  openDialog('设置',`<fieldset class="appearance-options"><legend>工作台外观</legend>${Object.entries(appearanceModes).map(([k,label])=>`<label><input type="radio" name="appearance" value="${k}" ${k===appearanceMode?'checked':''}><span class="theme-swatch ${k}" aria-hidden="true"></span>${label}</label>`).join('')}</fieldset>${typeof accentPicker==='function' ? accentPicker() : ''}<div class="pet-settings-link"><div><strong>桌宠设置</strong><small>外观、安装与显示大小</small></div>${btn('我的桌宠','pet-library',{icon:'chevron'})}</div>`);
+  openDialog('设置',`<fieldset class="appearance-options"><legend>工作台外观</legend>${Object.entries(appearanceModes).map(([k,label])=>`<label><input type="radio" name="appearance" value="${k}" ${k===appearanceMode?'checked':''}><span class="theme-swatch ${k}" aria-hidden="true"></span>${label}</label>`).join('')}</fieldset>${typeof accentPicker==='function' ? accentPicker() : ''}${typeof funSettings==='function' ? funSettings() : ''}${typeof homeSettingsRow==='function' ? homeSettingsRow() : ''}<div class="pet-settings-link"><div><strong>桌宠设置</strong><small>外观、安装与显示大小</small></div>${btn('我的桌宠','pet-library',{icon:'chevron'})}</div>`);
   dialog.querySelector('.dialog-body').insertAdjacentHTML('beforeend',`<div class="pet-settings-link"><div><strong>个人电子签名</strong><small>${esc(state.user.name)} · 用于图纸审签</small></div>${btn('设置签名','my-signature',{icon:'edit'})}</div>`);
   dialog.querySelector('.appearance-options').onchange=e=>{
     if(!Object.hasOwn(appearanceModes,e.target.value)) return;
@@ -2569,7 +2571,7 @@ function showSettings(){
   };
   dialog.querySelector('.dialog-body').insertAdjacentHTML('beforeend',`<div class="pet-settings-link"><div><strong>本地项目</strong><small>新建项目的默认储存位置</small></div>${btn('储存位置','local-storage',{icon:'folder'})}</div>`);
   if(typeof sideCustomize==='function') dialog.querySelector('.dialog-body').insertAdjacentHTML('beforeend',`<div class="pet-settings-link"><div><strong>侧栏</strong><small>调整顺序，隐藏或恢复入口</small></div>${btn('自定义侧栏','view-side-custom',{icon:'sidebar'})}</div>`);
-  if(typeof homeCoverPref==='function') dialog.querySelector('.dialog-body').insertAdjacentHTML('beforeend',`<div class="pet-settings-link"><div><strong>首页封面</strong><small>${homeCoverPref()==='off' ? '现在是隐藏的' : '显示在首页顶部，只在这台电脑上生效'}</small></div>${btn('更换封面','view-cover-open',{id:'home',icon:'image'})}</div>`);
+  if(typeof homeCoverPref==='function') dialog.querySelector('.dialog-body').insertAdjacentHTML('beforeend',`<div class="pet-settings-link"><div><strong>首页封面</strong><small>${homeCoverHidden() ? '现在是隐藏的' : '显示在首页顶部'}</small></div>${btn('更换封面','view-cover-open',{id:'home',icon:'image'})}</div>`);
   if(window.I18N) dialog.querySelector('.dialog-body').insertAdjacentHTML('beforeend',`<div class="pet-settings-link"><div translate="no"><strong>界面语言 Language</strong><small>中文 / English</small></div><button type="button" class="button" data-lang-switch></button></div>`);
 }
 function showAccount(){
@@ -2639,7 +2641,7 @@ function changeScope(page,scope){
   const switchingDispatch=page==='tasks' && (scope==='dispatch') !== (filters.tasks.scope==='dispatch');
   filters[page].scope = scope;
   if(switchingDispatch){
-    Object.assign(filters.tasks,{status:'',project:''});
+    Object.assign(filters.tasks,{status:'',project:'',who:''});
     render();
     if(navPage() === 'overview') document.getElementById('overview-tasks')?.scrollIntoView({behavior:'smooth',block:'start'});
     return;
@@ -3223,7 +3225,7 @@ document.addEventListener('change',event => {
     if(file) uploadAgreementFile(file);
     return;
   }
-  if(event.target.tagName === 'SELECT' && event.target.dataset.filter && filters[navPage()][event.target.dataset.filter] !== event.target.value) handleFilter(event);
+  if(event.target.tagName === 'SELECT' && event.target.dataset.filter && filters[event.target.dataset.filterPage || navPage()]?.[event.target.dataset.filter] !== event.target.value) handleFilter(event);
 });
 window.addEventListener('hashchange',() => {
   if(!state) return;

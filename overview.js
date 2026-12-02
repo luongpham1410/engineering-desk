@@ -264,19 +264,23 @@ function homeFresh(){
 /* ---------- 任务概览：看得到的全部任务。上面一排筛选（带数量），下面是任务，一行一条：状态圆点、名称、项目、负责人、截止 ---------- */
 /* ---------- 截止日历：横向铺满一整行的两周（本周和下周），每天一格，格子里是当天到期的任务、项目和个人任务 ---------- */
 function homeWeeksContents(){
-  const today = dayOf(todayDate()), monday = addDays(today,-((today.getDay()+6)%7)), start = addDays(monday,(board.week || 0)*14);
+  // 第五十二版：显示几周、看谁的任务、要不要项目截止和个人任务、要不要周末，都可以在这一栏右上角的「显示选项」里定（记在账号上）。默认还是两周、全部任务。
+  const opt = typeof homeCalPrefs==='function' ? homeCalPrefs() : {weeks:2,scope:'all',personal:true,deadlines:true,rest:true};
+  const span = opt.weeks*7;
+  const today = dayOf(todayDate()), monday = addDays(today,-((today.getDay()+6)%7)), start = addDays(monday,(board.week || 0)*span);
   const dispatch = canRootTask() && state.projects.some(p=>p.status!=='closed'), personal = !dispatch && Array.isArray(state.personal_tasks);
   const days = board.days;
   days.clear();
   const push = (due,entry)=>{const key = String(due).slice(0,10);if(!days.has(key)) days.set(key,[]);days.get(key).push(entry);};
-  for(const t of state.tasks) if(t.due_at && t.status!=='done') push(t.due_at,{action:'task',id:t.id,title:t.title,tone:taskTone(t),symbol:''});
-  for(const p of state.projects) if(p.due_at && p.status!=='closed') push(p.due_at,{action:'project',id:p.id,title:p.name,tone:'mile',symbol:'folder'});
-  for(const t of myPersonalTasks()) if(t.due_at && t.status==='progress') push(t.due_at,{action:'personal',id:t.id,title:t.title,tone:'own',symbol:'clock'});
+  for(const t of state.tasks) if(t.due_at && t.status!=='done' && (opt.scope!=='mine' || taskMine(t))) push(t.due_at,{action:'task',id:t.id,title:t.title,tone:taskTone(t),symbol:''});
+  if(opt.deadlines) for(const p of state.projects) if(p.due_at && p.status!=='closed') push(p.due_at,{action:'project',id:p.id,title:p.name,tone:'mile',symbol:'folder'});
+  if(opt.personal) for(const t of myPersonalTasks()) if(t.due_at && t.status==='progress') push(t.due_at,{action:'personal',id:t.id,title:t.title,tone:'own',symbol:'clock'});
   board.weekMonth = new Date(start.getFullYear(),start.getMonth(),1);
   const todayKey = todayDate();
-  const item = e => `<button type="button" class="cal-item ${e.tone}" data-action="${e.action}" data-id="${e.id}" title="${esc(e.title)}">${e.symbol ? icon(e.symbol) : ''}<span>${esc(e.title)}</span></button>`;
+  const item = e => calItem(e);
   let cells = '';
-  for(let i = 0; i < 14; i++){
+  for(let i = 0; i < span; i++){
+    if(!opt.rest && i % 7 > 4) continue;
     const d = addDays(start,i), key = dayKey(d), list = days.get(key) || [];
     const shown = list.length > 3 ? list.slice(0,2) : list;
     // 每周第一格和每月 1 日写上月份，其余只写日。
@@ -284,9 +288,11 @@ function homeWeeksContents(){
     const add = key < todayKey || !(dispatch || personal) ? '' : `<button type="button" class="cal-add" data-action="${dispatch ? 'new-task' : 'new-personal'}" data-due="${key}" aria-label="${dispatch ? '派发任务' : '新建个人任务'} ${key}" title="${dispatch ? '派发任务' : '新建个人任务'}">${icon('plus')}</button>`;
     cells += `<div class="hw-cell${key===todayKey ? ' today' : ''}${key < todayKey ? ' past' : ''}${i % 7 > 4 ? ' rest' : ''}"><span class="cal-num">${label}</span>${add}${shown.map(item).join('')}${list.length > shown.length ? `<button type="button" class="cal-more" data-action="view-home-day" data-id="${key}">+${list.length-shown.length}</button>` : ''}</div>`;
   }
-  const legend = `<div class="gt-legend" aria-label="颜色说明">${[['plan','待开始'],['run','进行中'],['late','已逾期'],['mile','项目截止'],['own','个人任务']].map(([tone,label])=>`<span><i class="${tone}"></i>${label}</span>`).join('')}</div>`;
-  return `<header class="home-head"><h2>截止日历</h2><span class="mc-nav"><button type="button" class="button icon compact cal-prev" data-action="view-home-weeks" data-id="-1" aria-label="前两周" title="前两周">${icon('chevron')}</button><button type="button" class="button compact" data-action="view-home-weeks" data-id="0">今天</button><button type="button" class="button icon compact" data-action="view-home-weeks" data-id="1" aria-label="后两周" title="后两周">${icon('chevron')}</button></span>${legend}<button type="button" class="text-button" data-action="view-open-cal">日历</button></header>
-    <div class="hw-week" aria-hidden="true">${[...'一二三四五六日'].map(d=>`<span>${d}</span>`).join('')}</div><div class="hw-grid">${cells}</div>`;
+  const tones = [['plan','待开始'],['run','进行中'],['late','已逾期'],...(opt.deadlines ? [['mile','项目截止']] : []),...(opt.personal ? [['own','个人任务']] : [])];
+  const legend = `<div class="gt-legend" aria-label="颜色说明">${tones.map(([tone,label])=>`<span><i class="${tone}"></i>${label}</span>`).join('')}</div>`;
+  const two = opt.weeks===2, week = [...'一二三四五六日'].slice(0,opt.rest ? 7 : 5);
+  return `<header class="home-head"><h2>截止日历</h2><span class="mc-nav"><button type="button" class="button icon compact cal-prev" data-action="view-home-weeks" data-id="-1" aria-label="${two ? '前两周' : '往前'}" title="${two ? '前两周' : '往前'}">${icon('chevron')}</button><button type="button" class="button compact" data-action="view-home-weeks" data-id="0">今天</button><button type="button" class="button icon compact" data-action="view-home-weeks" data-id="1" aria-label="${two ? '后两周' : '往后'}" title="${two ? '后两周' : '往后'}">${icon('chevron')}</button></span>${legend}${typeof homeCalMenu==='function' ? homeCalMenu() : ''}<button type="button" class="text-button" data-action="view-open-cal">日历</button></header>
+    <div class="hw-week${opt.rest ? '' : ' no-rest'}" aria-hidden="true">${week.map(d=>`<span>${d}</span>`).join('')}</div><div class="hw-grid${opt.rest ? '' : ' no-rest'}">${cells}</div>`;
 }
 function homeCalendar(){return `<section class="home-panel hw" id="home-calendar" aria-label="截止日历">${homeWeeksContents()}</section>`;}
 function renderHomeWeeks(){const box = document.getElementById('home-calendar');if(box) box.innerHTML = homeWeeksContents();}
@@ -434,7 +440,7 @@ function overview(){
     return homeFlow();
   })();
   // 问候语和日期写在首页封面上（cover.js）；封面隐藏了就是原来那一行字，鼠标移上去有「添加封面」。
-  const helloText = `<h1>${hello}，${esc(state.user.name)}</h1><p><span>${todayDate()}</span><span class="home-wk">周${'日一二三四五六'[now.getDay()]}</span></p>`;
+  const helloText = `<h1>${hello}，${esc(state.user.name)}</h1><p><span>${todayDate()}</span><span class="home-wk">周${'日一二三四五六'[now.getDay()]}</span></p>${typeof homeSay==='function' ? homeSay() : ''}`;
   const cover = typeof homeCover==='function' ? homeCover(helloText) : '';
   return `<div id="ops-board" class="home${nothing ? ' is-fresh' : ''}">${cover || `<header class="home-hello">${helloText}${typeof homeCoverAdd==='function' ? homeCoverAdd() : ''}</header>`}${body}</div>`;
 }

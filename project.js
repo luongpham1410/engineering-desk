@@ -18,19 +18,20 @@ function dueFact(due,closed=false){
   if(left < 0) return `<span class="due late">逾期 ${-left} 天</span>`;
   return `<span class="due">${day}</span>${left <= 14 ? `<span class="due soon">${left ? `剩 ${left} 天` : '今天'}</span>` : ''}`;
 }
-function projectFacts(p){
-  const st = p.stats || {}, counts = sheetCounts(p), total = SHEET_ORDER.reduce((sum,key)=>sum+counts[key],0);
-  const flight = counts.checking+counts.reviewing+counts.approving+counts.awaiting_stamp;
-  const days = st.waiting_since ? Math.max(0,dayGap(dayOf(st.waiting_since),dayOf(todayDate()))) : 0;
-  const bar = total ? `${sheetBarHtml(counts)}` : '<span class="dv-bar" aria-hidden="true"></span>';
-  const taskBar = `${taskBarHtml(st.tasks_done || 0,st.tasks || 0)}`;
-  const fact = (label,value,extra='') => `<div class="pp-fact"><dt>${label}</dt><dd><b>${value}</b>${extra}</dd></div>`;
-  return `<dl class="pp-facts">
-    ${fact('进度',`${projectPercent(p)}%`,`${pctBar(projectPercent(p))}<span class="pp-sub">任务 ${st.tasks_done || 0}/${st.tasks || 0}</span>${st.tasks_late ? `<span class="wait stall">逾期 ${st.tasks_late}</span>` : ''}`)}
-    ${fact('图纸已盖章',`${counts.stamped}/${total}`,bar)}
-    ${fact('在审',`${flight}`,flight && days ? `<span class="pp-stuck"><span>${FLOW_LABEL[st.waiting_status] || ''}</span><span class="wait${days >= STALL_DAYS ? ' stall' : ''}">等待 ${days} 天</span></span>` : '')}
-    <div class="pp-fact"><dt>项目截止日期</dt><dd class="pp-due">${dueFact(p.due_at,p.status==='closed')}</dd></div>
-  </dl>`;
+/* 项目页顶部（第五十一版）：一行基本信息（截止日期、客户、小组、成员、审签人），一条进度。不加框，不再列一排数字
+   （任务几条、逾期几条、图纸几张这些在下面的概览里看）。编号已经写在上面的路径里。
+   lean：项目弹窗里用的精简版，没有审签人。 */
+function projectFacts(p,lean=false){
+  const st = p.stats || {}, percent = projectPercent(p);
+  const people = [...new Set((p.assignments || []).map(a=>a.assignee_id))].map(member).filter(Boolean);
+  const face = (m,title) => `<span class="pc-face is-link" role="button" tabindex="-1" data-action="view-person" data-id="${m.id}" title="${esc(title)}">${avatar(m)}</span>`;
+  const faces = people.length ? `<span class="pc-faces">${people.slice(0,5).map(m=>face(m,m.name)).join('')}${people.length > 5 ? `<span class="pc-more">+${people.length-5}</span>` : ''}</span>` : '';
+  const teams = (st.teams || []).map(t=>t.team).filter(Boolean);
+  const signers = [['审核',p.reviewer_id],['批准',p.approver_id],['盖章',p.stamper_id]].map(([role,id])=>[role,member(id)]).filter(([,m])=>m);
+  const sign = signers.length ? `<span class="pp-sign">${signers.map(([role,m])=>`<span class="pp-signer" role="button" tabindex="-1" data-action="view-person" data-id="${m.id}" title="${role}"><span class="pp-role">${role}</span>${avatar(m)}<span>${esc(m.name)}</span></span>`).join('')}</span>` : '';
+  const item = (label,value) => value ? `<div class="pi"><dt>${label}</dt><dd>${value}</dd></div>` : '';
+  const info = `<dl class="pp-info">${item('截止日期',`<span class="pp-due">${dueFact(p.due_at,p.status==='closed')}</span>`)}${p.client ? item('客户',esc(p.client)) : ''}${item('参与小组',teams.length ? `<span>${esc(teams.join('、'))}</span>` : '')}${item('项目成员',faces)}${lean ? '' : item('审签人',sign)}</dl>`;
+  return `<section class="pp-sum${lean ? ' is-lean' : ''}" aria-label="项目信息">${info}<div class="pp-prog" title="项目进度：按一级任务平均，子任务计入。任务 ${st.tasks_done || 0}/${st.tasks || 0}"><span class="pp-pct"><b>${percent}</b><i>%</i></span>${pctBar(percent,'pp-bar')}</div></section>`;
 }
 function projectMenu(p){
   const all = state.drawings.filter(d => d.project_id===p.id && d.version > 0);
@@ -54,29 +55,32 @@ function projectPage(){
   if(!p) return `${pageHead('项目')}${empty('项目不可见','','<a class="button" href="#projects">返回项目</a>')}`;
   if(viewState.pid!==pid){
     // 换了一个项目：页签、筛选条件和甘特图的位置都从头开始。
-    Object.assign(viewState,{pid,ptab:'dash',ganttLeft:null});
+    Object.assign(viewState,{pid,ptab:'dash',ganttLeft:null,plEdit:false});
     Object.assign(filters.ptasks,{q:'',status:''});
     Object.assign(filters.pdrawings,{q:'',status:''});
   }
   const tasks = state.tasks.filter(t=>t.project_id===p.id);
   const units = flowUnits().filter(e=>e.project_id===p.id);
   const people = allocationRows(p);
-  const tab = ['dash','tasks','drawings','people','stats'].includes(viewState.ptab) ? viewState.ptab : 'dash';
-  const tabs = [['dash','概览',null],['tasks','任务',tasks.length],['drawings','图纸',units.length],['people','分工',people.length],['stats','统计',null]];
-  const tabsHtml = `<div class="pp-tabs" role="tablist" aria-label="项目内容" data-tabs="project">${(typeof tabOrder==='function' ? tabOrder('project',tabs) : tabs).map(([id,label,count])=>`<button type="button" role="tab" draggable="true" data-action="view-ptab" data-id="${id}" aria-selected="${tab===id}"><span>${label}</span>${count==null ? '' : `<b>${count}</b>`}</button>`).join('')}</div>`;
+  const tab = ['dash','tasks','drawings','people'].includes(viewState.ptab) ? viewState.ptab : 'dash';
+  const tabs = [['dash','概览',null],['tasks','任务',tasks.length],['drawings','图纸',units.length],['people','分工',people.length]];
+  const tabsHtml = `<div class="pp-tabs" role="tablist" aria-label="项目内容" data-tabs="project">${(typeof tabOrder==='function' ? tabOrder('project',tabs) : tabs).map(([id,label,count])=>`<button type="button" role="tab" data-action="view-ptab" data-id="${id}" aria-selected="${tab===id}"><span>${label}</span>${count==null ? '' : `<b>${count}</b>`}</button>`).join('')}</div>`;
+  // 概览里放什么由自己定：入口在页签这一行的右边，只在概览页签出现。
+  const custom = tab!=='dash' || !(p.stats?.tasks || units.length) || viewState.plEdit ? '' : `<button type="button" class="button compact pp-custom" data-action="view-project-layout" data-id="${p.id}" title="选择概览里放哪些内容和图表">${icon('settings')}<span>自定义概览</span></button>`;
+  const tabRow = `<div class="pp-tabrow">${tabsHtml}${custom}</div>`;
   let body;
   if(tab==='dash') body = projectDash(p);
-  else if(tab==='stats') body = projectCharts(p);
   else if(tab==='people') body = `<section class="work" aria-label="分工">${allocationView(people)}</section>`;
   else {
     const page = tab==='tasks' ? 'ptasks' : 'pdrawings';
     const tools = tab==='tasks' ? searchBar(page,'搜索任务名称、项目、负责人',taskStatus,false) : searchBar(page,'搜索图纸包名称、图号、名称、项目',drawingStatus,false);
-    body = `<section class="work" aria-label="${tab==='tasks' ? '任务' : '图纸'}">${viewTabs(page)}<div class="view-tools">${tab==='tasks' ? `${taskQuick(page)}${peopleFilter(page)}` : ''}${tools}</div>${tab==='drawings' ? conversionBanner() : ''}<div id="results-${page}" class="view-body view-${viewOf(page)}">${results(page).html}</div></section>${countInit(page)}`;
+    const toolbar = tab==='tasks' ? taskToolbar(page) : `<div class="vt-left">${tools}</div><div class="vt-right">${viewSeg(page)}</div>`;
+    body = `<section class="work" aria-label="${tab==='tasks' ? '任务' : '图纸'}"><div class="view-tools vt-one">${toolbar}</div>${tab==='drawings' ? conversionBanner() : ''}<div id="results-${page}" class="view-body view-${viewOf(page)}">${results(page).html}</div></section>${countInit(page)}`;
   }
   return `<div class="pp"><nav class="crumb" aria-label="当前位置"><a href="#projects">项目</a><span aria-hidden="true">/</span><span class="mono">${esc(p.code)}</span></nav>
     ${coverBox(p,'pp-cover',canCover(p) ? `<span class="cv-tools"><button type="button" class="cv-btn" data-action="view-cover-open" data-id="${p.id}">${icon('image')}<span>更换封面</span></button></span>` : '')}
-    <header class="page-head pp-head"><div><h1><span>${esc(p.name)}</span></h1>${tag(projectStatus,p.status)}</div><div class="page-actions">${projectMenu(p)}</div></header>
-    ${p.description ? `<p class="pp-desc">${esc(p.description)}</p>` : ''}${projectFacts(p)}${tabsHtml}${body}</div>`;
+    <header class="page-head pp-head"><div><h1><span>${esc(p.name)}</span></h1>${tag(projectStatus,p.status)}${typeof projectColorPicker==='function' ? projectColorPicker(p) : ''}</div><div class="page-actions">${projectMenu(p)}</div></header>
+    ${p.description ? `<p class="pp-desc">${esc(p.description)}</p>` : ''}${projectFacts(p)}${tabRow}${body}</div>`;
 }
 /* 项目列表：一行一个项目。成员用头像，任务和图纸各是一个数加一条进度，「在审」写等得最久的环节和天数。 */
 /* 项目页有两种看法，记在这台电脑上：
@@ -168,6 +172,7 @@ function checkRow(t,mode){
   if(t.personal){if(mode==='due') meta.push(chip('个人任务'));}
   else {
     if(mode!=='project') meta.push(projectChip(t.project_id));
+    if(t.task_type && typeof typeChip==='function') meta.push(typeChip(t));
     // 人名一栏：别人负责的任务写负责人；自己负责的写派发人（已按派发人分组时不重复）。
     if(t.assignee_id!==uid) meta.push(`<span class="ck-who" title="负责人">${who(t.assignee_id)}</span>`);
     else if(mode!=='assigner' && t.created_by!==uid) meta.push(`<span class="ck-who" title="派发人">${who(t.created_by)}</span>`);
@@ -191,12 +196,12 @@ function checklistView(items,page){
   const signing = page==='tasks' && f.scope==='open' && !f.project && !f.who && !f.status && typeof signRow==='function'
     ? [...todoMap(state).values()].filter(e=>['drawing','set'].includes(e.kind) && matches(f.q,e.item.title || e.item.name,e.item.code,projectName(e.item.project_id))).map(e=>e.kind==='set' ? {...e.item,pack:true,title:e.item.name} : e.item).sort(byWait) : [];
   const signSection = signing.length ? `<section class="ck-group ck-sign"><h3><span>等我处理的图纸</span><b>${signing.length}</b></h3><ul>${signing.map(signRow).join('')}</ul></section>` : '';
-  const sections = signSection+sorted.map(([key,{label,list}])=>`<details class="ck-group tsec${mode==='due' && key==='0' ? ' is-late' : ''}" data-sec="ck:${mode}:${esc(key)}"${typeof foldClosed==='function' && foldClosed(`ck:${mode}:${key}`) ? '' : ' open'}><summary><h3>${icon('chevron')}<span>${esc(label)}</span><b>${list.length}</b></h3></summary><ul>${list.sort(byDue).map(t=>checkRow(t,mode)).join('')}</ul></details>`).join('');
+  const sections = signSection+sorted.map(([key,{label,list}])=>`<details class="ck-group tsec${mode==='due' && key==='0' ? ' is-late' : ''}" data-sec="ck:${mode}:${esc(key)}"${typeof foldClosed==='function' && foldClosed(`ck:${mode}:${key}`) ? '' : ' open'}><summary><h3>${icon('chevron')}${mode==='project' ? secLead(key) : ''}<span>${esc(label)}</span><b>${list.length}</b></h3></summary><ul>${list.sort(byDue).map(t=>checkRow(t,mode)).join('')}</ul></details>`).join('');
   const seg = `<div class="seg" role="group" aria-label="分组">${CHECK_GROUPS.map(([id,label])=>`<button type="button" data-action="view-group" data-id="${id}" aria-pressed="${mode===id}">${label}</button>`).join('')}</div>`;
   // 个人任务可以在清单顶部直接加：写名称，回车。
   const quick = Array.isArray(state.personal_tasks) ? `<form class="ck-add" data-quick="personal"><span aria-hidden="true">${icon('plus')}</span><input name="title" maxlength="120" required aria-label="新建个人任务" placeholder="新建个人任务" autocomplete="off"><input name="due_at" type="date" aria-label="截止日期"><button type="submit" class="button compact">添加</button></form>` : '';
   const finished = done.length ? `<details class="ck-done"${viewState.doneOpen ? ' open' : ''}><summary><span>已完成</span><b>${done.length}</b></summary><ul>${done.map(t=>checkRow(t,mode)).join('')}</ul></details>` : '';
-  return `<div class="ck"><div class="ck-tools">${seg}${quick}</div>${sections || (done.length ? '' : `<p class="home-empty">暂无任务</p>`)}${finished}</div>`;
+  return `<div class="ck">${quick ? `<div class="ck-tools">${quick}</div>` : ''}${sections || (done.length ? '' : `<p class="home-empty">暂无任务</p>`)}${finished}</div>`;
 }
 document.addEventListener('toggle',event=>{if(event.target.matches?.('.ck-done')) viewState.doneOpen = event.target.open;},true);
 document.addEventListener('submit',async event=>{
@@ -816,7 +821,7 @@ function sideCustomizeHtml(){
   const {order,hidden} = sideOrder();
   const rows = order.map((key,i)=>{
     const on = !hidden.has(key), fixed = key==='overview', line = key==='-';
-    return `<li class="sn-row${on ? '' : ' is-off'}${line ? ' is-line' : ''}" draggable="true" data-key="${key}"><span class="sn-grip" aria-hidden="true" title="拖动调整顺序">${icon('grip')}</span>${line ? '<span class="sn-rule" aria-hidden="true"></span><span class="sn-name">分隔线</span>' : `<span class="sn-ico">${icon(nav[key][1])}</span><span class="sn-name">${nav[key][0]}</span>`}<span class="sn-move"><button type="button" class="button icon compact" data-action="view-side-move" data-id="${key}" data-dir="-1" aria-label="上移" title="上移"${i ? '' : ' disabled'}>${icon('down')}</button><button type="button" class="button icon compact" data-action="view-side-move" data-id="${key}" data-dir="1" aria-label="下移" title="下移"${i < order.length-1 ? '' : ' disabled'}>${icon('down')}</button></span><label class="sn-switch" title="${fixed ? '首页一直显示' : on ? '在侧栏里显示' : '已隐藏'}"><input type="checkbox" data-side-show="${key}"${on ? ' checked' : ''}${fixed ? ' disabled' : ''}><span>显示</span></label></li>`;
+    return `<li class="sn-row${on ? '' : ' is-off'}${line ? ' is-line' : ''}" data-key="${key}"><span class="sn-grip" aria-hidden="true" title="拖动调整顺序">${icon('grip')}</span>${line ? '<span class="sn-rule" aria-hidden="true"></span><span class="sn-name">分隔线</span>' : `<span class="sn-ico">${icon(nav[key][1])}</span><span class="sn-name">${nav[key][0]}</span>`}<span class="sn-move"><button type="button" class="button icon compact" data-action="view-side-move" data-id="${key}" data-dir="-1" aria-label="上移" title="上移"${i ? '' : ' disabled'}>${icon('down')}</button><button type="button" class="button icon compact" data-action="view-side-move" data-id="${key}" data-dir="1" aria-label="下移" title="下移"${i < order.length-1 ? '' : ' disabled'}>${icon('down')}</button></span><label class="sn-switch" title="${fixed ? '首页一直显示' : on ? '在侧栏里显示' : '已隐藏'}"><input type="checkbox" data-side-show="${key}"${on ? ' checked' : ''}${fixed ? ' disabled' : ''}><span>显示</span></label></li>`;
   }).join('');
   return `<div class="sn"><p class="sn-hint">拖动调整顺序，用开关隐藏不常用的入口。分隔线上面放最常用的。设置跟着你的账号走。</p><ul class="sn-list">${rows}</ul><label class="sn-opt"><input type="checkbox" data-side-projects${sideProjectsOpen() ? ' checked' : ''}><span>在「项目」下面列出进行中的项目</span></label></div>`;
 }
@@ -847,37 +852,6 @@ document.addEventListener('change',event=>{
   if(key) return sideApply(prefs=>{prefs.hidden = event.target.checked ? prefs.hidden.filter(k=>k!==key) : [...new Set([...prefs.hidden,key])];},`[data-side-show="${key}"]`);
   if(event.target.matches?.('[data-side-projects]')) sideApply(prefs=>{prefs.projects = event.target.checked;},'[data-side-projects]');
 });
-// 拖动一行到另一行上：放在它前面还是后面，看落点在那一行的上半还是下半。
-const snDrag = {key:''};
-document.addEventListener('dragstart',event=>{
-  const row = event.target.closest?.('.sn-row');
-  if(!row) return;
-  snDrag.key = row.dataset.key;
-  event.dataTransfer.effectAllowed = 'move';
-  try{event.dataTransfer.setData('text/plain',row.dataset.key);}catch{/* 个别浏览器不让写，不影响拖动 */}
-  row.classList.add('is-drag');
-});
-document.addEventListener('dragover',event=>{
-  const row = snDrag.key && event.target.closest?.('.sn-row');
-  if(!row) return;
-  event.preventDefault();
-  const box = row.getBoundingClientRect(), after = event.clientY > box.top+box.height/2;
-  dialog.querySelectorAll('.sn-row.drop-before, .sn-row.drop-after').forEach(el=>el.classList.remove('drop-before','drop-after'));
-  if(row.dataset.key!==snDrag.key) row.classList.add(after ? 'drop-after' : 'drop-before');
-});
-document.addEventListener('drop',event=>{
-  const row = snDrag.key && event.target.closest?.('.sn-row');
-  if(!row) return;
-  event.preventDefault();
-  const key = snDrag.key, target = row.dataset.key, after = row.classList.contains('drop-after');
-  snDrag.key = '';
-  if(key===target) return;
-  sideApply(prefs=>{
-    prefs.order.splice(prefs.order.indexOf(key),1);
-    prefs.order.splice(prefs.order.indexOf(target)+(after ? 1 : 0),0,key);
-  });
-});
-document.addEventListener('dragend',()=>{snDrag.key = '';dialog.querySelectorAll('.sn-row.is-drag, .sn-row.drop-before, .sn-row.drop-after').forEach(el=>el.classList.remove('is-drag','drop-before','drop-after'));});
 function sideProjects(){
   const open = state.projects.filter(p=>p.status!=='closed');
   const here = projectCtx(), onList = navPage()==='projects' && !here;
@@ -906,7 +880,7 @@ function projectPeek(p){
   const unit = e => `<li><button type="button" class="pk-unit" data-action="${e.pack ? 'package' : 'drawing'}" data-id="${e.id}"><i class="ty ${e.pack ? 'pack' : 'sheet'}" aria-hidden="true"></i><span class="ht-text"><span class="ht-title">${esc(e.title)}</span><span class="ht-sub">${FLOW_LABEL[e.status]} · ${esc(holdersOf(e).filter(id=>id != null).map(memberName).join('、') || '—')}</span></span>${waitChip(e)}</button></li>`;
   const person = r => `<li class="pk-person"><button type="button" class="pk-who" data-action="view-person" data-id="${r.id}" data-project="${p.id}" title="看这个人的任务"${member(r.id) ? '' : ' disabled'}>${who(r.id)}</button><span class="pk-nums"><span>进行中 <b>${r.pending+r.progress}</b></span>${r.late ? `<span class="wait stall">逾期 ${r.late}</span>` : ''}${r.held ? `<span>在手图纸 <b>${r.held}</b></span>` : ''}</span></li>`;
   const block = (title,count,body,none) => `<section class="pk-block"><h3><span>${title}</span>${count ? `<b>${count}</b>` : ''}</h3>${body || `<p class="pk-none">${none}</p>`}</section>`;
-  const html = `${p.description ? `<p class="pp-desc">${esc(p.description)}</p>` : ''}${projectFacts(p)}${p.stats?.tasks ? `<section class="pk-pipe"><h3><span>工作流</span></h3>${workPipe(p)}</section>` : ''}<div class="pk">
+  const html = `${p.description ? `<p class="pp-desc">${esc(p.description)}</p>` : ''}${projectFacts(p,true)}${p.stats?.tasks ? `<section class="pk-pipe"><h3><span>工作流</span></h3>${workPipe(p)}</section>` : ''}<div class="pk">
     ${block('近期任务',open.length,open.length ? `<ul class="pk-list">${open.slice(0,5).map(taskRowHtml).join('')}</ul>` : '','暂无未完成的任务')}
     <div class="pk-col">${block('在审图纸',stuck.length,stuck.length ? `<ul class="pk-list">${stuck.slice(0,5).map(unit).join('')}</ul>` : '','无在审图纸')}</div></div>`;
   const footer = `${active && canRootTask() ? `<button type="button" class="button" data-action="new-task" data-project="${p.id}">${icon('plus')}派发任务</button>` : ''}${active && canDraw() ? `<button type="button" class="button" data-action="drawing-batch" data-project="${p.id}">${icon('upload')}上传图纸包</button>` : ''}<button type="button" class="button primary" data-action="view-project-open" data-id="${p.id}">${icon('expand')}打开项目页</button>`;
@@ -922,8 +896,8 @@ function projectPeek(p){
 function pageAction(button,action,id){
   if(typeof dashAction==='function' && dashAction(button,action,id)) return true;
   switch(action){
-    case 'ptab': viewState.ptab = id;viewState.ganttLeft = null;render();document.querySelector(`.pp-tabs [data-id="${id}"]`)?.focus({preventScroll:true});return true;
-    case 'group': viewState.group = id;updateResults('tasks');return true;
+    case 'ptab': viewState.ptab = id;viewState.ganttLeft = null;render();document.querySelector(`.pp-tabs [data-id="${id}"]`)?.focus({preventScroll:true});document.querySelector('.pp-tabrow')?.nextElementSibling?.classList.add('is-switch');return true;
+    case 'group': viewState.group = id;render();return true;
     case 'check': moveTask(id,button.dataset.done==='1' ? 'progress' : 'done');return true;
     case 'member-tasks': Object.assign(viewState,{ptab:'tasks',ptasks:'list'});filters.ptasks.q = id;filters.ptasks.status = '';render();return true;
     case 'cards-scroll': {

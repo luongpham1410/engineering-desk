@@ -4,13 +4,13 @@
    只读取 state 里已有的记录；唯一的写操作是看板拖动任务，走的是任务详情里同一个接口。 */
 
 // 视图的「页」有四个：全局的 tasks、drawings，以及项目页里的 ptasks、pdrawings。各记各的视图和筛选条件。
-const viewState = {tasks:'check', drawings:'list', ptasks:'list', pdrawings:'board', ptab:'dash', pid:null, group:'due', doneOpen:false,
+const viewState = {tasks:'check', drawings:'list', ptasks:'list', pdrawings:'func', ptab:'dash', pid:null, group:'due', doneOpen:false,
   scale:'month', collapsed:new Set(), openSubs:new Set(), calMonth:null, calDays:new Map(), scoped:false, ganttLeft:null};
 const VIEWS = {
   tasks:[['check','清单','checklist'],['list','表格','table'],['board','看板','board'],['gantt','甘特图','gantt'],['calendar','日历','calendar']],
   drawings:[['list','表格','table'],['board','环节','board'],['people','处理人','users']],
   ptasks:[['list','表格','table'],['board','看板','board'],['gantt','甘特图','gantt'],['calendar','日历','calendar']],
-  pdrawings:[['board','环节','board'],['list','表格','table'],['people','处理人','users']]
+  pdrawings:[['func','按专业','layers'],['board','环节','board'],['list','表格','table'],['people','处理人','users']]
 };
 const inProject = page => page[0]==='p';
 const basePage = page => inProject(page) ? page.slice(1) : page;
@@ -26,7 +26,7 @@ const GANTT_LEFT = 380;
 const GANTT_DAY = {week:36, month:16, quarter:6};
 
 function resetViews(){
-  Object.assign(viewState,{tasks:'check',drawings:'list',ptasks:'list',pdrawings:'board',ptab:'dash',pid:null,group:'due',doneOpen:false,scale:'month',calMonth:null,scoped:false,ganttLeft:null});
+  Object.assign(viewState,{tasks:'check',drawings:'list',ptasks:'list',pdrawings:'func',ptab:'dash',pid:null,group:'due',doneOpen:false,scale:'month',calMonth:null,scoped:false,ganttLeft:null});
   viewState.collapsed.clear();
   viewState.calDays.clear();
   viewState.openSubs.clear();
@@ -37,7 +37,7 @@ function viewScopes(page){
   if(page==='drawings') return [['all','全部'],['mine','与我有关'],['loose','未关联任务']];
   const waiting = (state.dispatch_requests || []).filter(r=>r.status==='pending').length;
   // 范围只有三个：我负责、我派发、全部。「待我处理」并进「我负责」（做完的在已完成一列里）；跨组申请只在有申请的时候出现。
-  if(page==='tasks') return [['mine','我负责'],...(state.tasks.some(t=>t.created_by===state.user.id) ? [['assigned','我派发']] : []),['all','全部'],...((state.dispatch_requests || []).length ? [['dispatch',`跨组申请 ${waiting}`]] : [])];
+  if(page==='tasks') return [['all','全部'],['mine','我负责'],...(state.tasks.some(t=>t.created_by===state.user.id) ? [['assigned','我派发']] : []),...((state.dispatch_requests || []).length ? [['dispatch',`跨组申请 ${waiting}`]] : [])];
   return [['open','待我处理'],['mine','我负责'],['assigned','我派发'],['all','全部'],['dispatch',`跨组申请 ${waiting}`]];
 }
 
@@ -47,7 +47,7 @@ function viewTabs(page){
   let ordered = typeof tabOrder==='function' ? tabOrder(page,VIEWS[page]) : VIEWS[page];
   // 任务页平时只摆三种看法：看板、清单、日历。表格和甘特图在「显示设置」里，选了以后才多出一个页签。
   if(page==='tasks') ordered = [...TASK_MAIN_VIEWS.map(id=>VIEWS.tasks.find(([key])=>key===id)),...VIEWS.tasks.filter(([key])=>!TASK_MAIN_VIEWS.includes(key) && key===view)];
-  return `<div class="view-tabs" role="tablist" aria-label="视图" data-tabs="${page}">${ordered.map(([id,label,symbol])=>`<button type="button" role="tab" class="view-tab vt-${id}" draggable="true" data-action="view-tab" data-page="${page}" data-id="${id}" aria-selected="${view===id}"${dispatch && id!=='list' ? ' disabled' : ''}>${icon(symbol)}<span>${label}</span></button>`).join('')}</div>`;
+  return `<div class="view-tabs" role="tablist" aria-label="视图" data-tabs="${page}">${ordered.map(([id,label,symbol])=>`<button type="button" role="tab" class="view-tab vt-${id}" data-action="view-tab" data-page="${page}" data-id="${id}" aria-selected="${view===id}"${dispatch && id!=='list' ? ' disabled' : ''}>${icon(symbol)}<span>${label}</span></button>`).join('')}</div>`;
 }
 function workPage(page){
   if(!viewState.scoped){
@@ -69,7 +69,8 @@ function workPage(page){
   const tools = page==='tasks'
     ? searchBar(page,'搜索任务名称、项目、负责人',taskStatus,true)
     : searchBar(page,'搜索图纸包名称、图号、名称、项目',drawingStatus,true);
-  return `${pageHead(nav[page][0],'',actions)}<section class="work" aria-label="${nav[page][0]}">${page==='tasks' ? `<div class="vt-row">${tabsHtml}${f.scope==='dispatch' ? '' : taskFilterMenu(page)}${taskDisplayMenu(page)}</div>` : tabsHtml}<div class="view-tools${page==='tasks' ? ' vt-3' : ''}">${page==='tasks' ? `<div class="vt-lead">${scope}${taskQuick(page)}</div>` : scope}${tools}</div>${page==='drawings' ? conversionBanner() : ''}<div id="results-${page}" class="view-body view-${view}">${results(page).html}</div></section>${countInit(page)}`;
+  const head = page==='tasks' ? pageHead(nav[page][0],'',actions).replace('</h1>','</h1><span class="ph-count" id="tasks-result-count" role="status" aria-live="polite"></span>') : pageHead(nav[page][0],'',actions);
+  return `${head}<section class="work" aria-label="${nav[page][0]}">${page==='tasks' ? `<div class="view-tools vt-one">${taskToolbar(page)}</div>` : `${tabsHtml}<div class="view-tools">${scope}${tools}</div>`}${page==='drawings' ? conversionBanner() : ''}<div id="results-${page}" class="view-body view-${view}">${results(page).html}</div></section>${countInit(page)}`;
 }
 
 /* ---------- 取数：与列表视图同一套筛选条件 ---------- */
@@ -77,15 +78,15 @@ function workPage(page){
 function viewFilter(page){return inProject(page) ? {...filters[page],project:projectCtx() || '',scope:'all'} : filters[page];}
 function shownTasks(page='tasks'){
   const f = viewFilter(page), uid = state.user.id;
-  return state.tasks.filter(t => (!f.status || t.status===f.status) && (!f.project || String(t.project_id)===f.project) && (!f.who || String(t.assignee_id)===String(f.who)) && typeMatch(t,f.type) && dueMatch(t,f.due)
+  return (page==='tasks' && taskPersonalMode()==='only' ? [] : state.tasks).filter(t => rangeMatch(t,f.range) && (!f.status || t.status===f.status) && (!f.project || String(t.project_id)===f.project) && (!f.who || String(t.assignee_id)===String(f.who)) && typeMatch(t,f.type) && dueMatch(t,f.due)
     && (f.scope==='all' || (f.scope==='mine' && taskMine(t)) || (f.scope==='open' && taskMine(t) && t.status!=='done') || (f.scope==='assigned' && t.created_by===uid))
     && matches(f.q,t.title,taskKey(t),t.description,projectName(t.project_id),memberName(t.assignee_id),memberName(t.created_by))).sort(byDue);
 }
 // 个人任务只有本人看得到：范围是「待我处理」或「我负责」、且没有按项目筛选时，才和派发的任务排在一起。
 function shownPersonal(page){
   const f = viewFilter(page);
-  if(inProject(page) || !['open','mine'].includes(f.scope) || f.project || f.who || f.type) return [];
-  return myPersonalTasks().filter(t => (!f.status || t.status===f.status) && (f.scope==='mine' || t.status!=='done') && dueMatch(t,f.due) && matches(f.q,t.title,t.description)).map(t=>({...t,personal:true}));
+  if(inProject(page) || taskPersonalMode()==='hide' || (!['open','mine','all'].includes(f.scope) && taskPersonalMode()!=='only') || f.project || f.who || f.type) return [];
+  return myPersonalTasks().filter(t => (!f.status || t.status===f.status) && (f.scope==='mine' || t.status!=='done') && dueMatch(t,f.due) && rangeMatch(t,f.range) && matches(f.q,t.title,t.description)).map(t=>({...t,personal:true}));
 }
 function shownDrawings(page='drawings'){
   const f = viewFilter(page);
@@ -105,7 +106,7 @@ function viewResults(page, includeHtml=true){
     return {count:`共 ${items.length+own.length} 条`, html};
   }
   const items = shownDrawings(page);
-  return {count:`共 ${items.length} 条`, html:!includeHtml ? '' : view==='people' ? peopleView(items) : view==='board' ? drawingBoard(items,page) : projectDrawingTable(items)};
+  return {count:`共 ${items.length} 条`, html:!includeHtml ? '' : view==='func' ? drawingFuncBoard(items,page) : view==='people' ? peopleView(items) : view==='board' ? drawingBoard(items,page) : projectDrawingTable(items)};
 }
 // 新建入口带上的上下文：在项目页里新建，项目已经确定。
 function addAttrs(page,extra=''){const pid = inProject(page) ? projectCtx() : viewFilter(page).project;return `${pid ? ` data-project="${esc(pid)}"` : ''}${extra}`;}
@@ -123,9 +124,9 @@ function who(id){
 }
 function chip(text,tone='gray'){return `<span class="chip ${tone}">${esc(text)}</span>`;}
 // 每个项目有一个固定的小色点（七种颜色轮着用），在卡片、表格、侧栏、甘特图里都是同一个颜色，扫一眼就知道是哪个项目的。
-function projectHue(id){return Number(id) % 7;}
+function projectHue(id){const picked = typeof projectColorOf==='function' ? projectColorOf(id) : null;return picked ?? Number(id) % 7;}
 function projectDot(id){return `<i class="pj-dot" style="--pj:var(--pj-${projectHue(id)})" aria-hidden="true"></i>`;}
-function projectChip(id){return `<span class="chip pj">${projectDot(id)}<span>${esc(projectName(id))}</span></span>`;}
+function projectChip(id){return `<span class="chip pj" title="${esc(projectName(id))}">${projectDot(id)}<span>${esc(projectName(id))}</span></span>`;}
 // 每条任务有一个短编号（T-编号），卡片、表格、任务详情里都写着，口头或聊天里提到某条任务时好指认，搜索框里也能直接搜。
 function taskKey(t){return `T-${t.id}`;}
 function taskKeyHtml(t){return `<span class="jc-key"><i class="ty${t.parent_id != null ? ' sub' : ''}" aria-hidden="true"></i><span>${taskKey(t)}</span></span>`;}
@@ -190,7 +191,8 @@ function unitAction(e){return e.pack ? 'package' : 'drawing';}
 function receiptChip(t){
   if(t.status==='done' || t.received_at) return '';
   if(t.assignee_id===state.user.id && typeof stepButton==='function') return stepButton(t,['receive']);
-  return `<span class="wait">未签收</span>${typeof canNudgeTask==='function' && canNudgeTask(t) ? nudgeButton('tasks',t.id,'提醒签收') : ''}`;
+  // 「未签收」和它后面的提醒按钮是一件事，包在一起：卡片上是一个小件（标签加一个铃铛），不会被折到两行。
+  return `<span class="rc"><span class="wait">未签收</span>${typeof canNudgeTask==='function' && canNudgeTask(t) ? nudgeButton('tasks',t.id,'提醒签收') : ''}</span>`;
 }
 
 /* ---------- 项目交付：用数得出来的事实表示进度 ---------- */
@@ -215,7 +217,7 @@ function deliveryPanel(p){
 }
 
 /* ---------- 任务看板：按状态分列，可把自己能更新的任务拖到另一列 ---------- */
-function taskBoard(items,page='tasks'){
+function taskBoardOne(items,page='tasks'){
   const f = viewFilter(page);
   const dispatch = canAddTask(page), personal = !dispatch && !inProject(page) && Array.isArray(state.personal_tasks);
   // 卡片照 Jira 的排法：名称；标签一行（项目、父任务、未签收）；图纸进度一行；最下面一行左边是类型图标和编号，右边是子任务数、截止日期和负责人头像。
@@ -226,15 +228,15 @@ function taskBoard(items,page='tasks'){
   const byType = taskGroup()==='type';
   const card = t => {
     const done = t.status==='done';
-    if(t.personal) return `<li><article class="kb-card tk-card jc${done ? ' is-done' : ''}" role="button" tabindex="0" data-action="personal" data-id="${t.id}" draggable="true" data-drag="p${t.id}"><h4>${esc(t.title)}</h4><p class="kb-chips">${chip('个人任务')}</p><footer><span class="jc-key"><i class="ty own" aria-hidden="true"></i></span><span class="kb-facts">${done ? '' : dueLabel(t)}${face(state.user.id)}</span></footer>${tick(`p${t.id}`,done,true)}</article></li>`;
-    const chips = `${byType ? tag(taskStatus,t.status) : ''}${inProject(page) || !cardShow('project') ? '' : projectChip(t.project_id)}${cardShow('type') && !byType ? typeChip(t) : ''}${typeof parentChip==='function' ? parentChip(t) : ''}${receiptChip(t)}`;
+    if(t.personal) return `<li><article class="kb-card tk-card jc${done ? ' is-done' : ''}" role="button" tabindex="0" data-action="personal" data-id="${t.id}" data-drag="p${t.id}"><h4>${esc(t.title)}</h4>${cardShow('own') ? `<p class="kb-chips">${chip('个人任务')}</p>` : ''}<footer><span class="jc-key"><i class="ty own" aria-hidden="true"></i></span><span class="kb-facts">${done ? '' : dueLabel(t)}${face(state.user.id)}</span></footer>${cardShow('tick') ? tick(`p${t.id}`,done,true) : ''}</article></li>`;
+    const chips = `${byType ? tag(taskStatus,t.status) : ''}${inProject(page) || !cardShow('project') ? '' : projectChip(t.project_id)}${cardShow('type') && !byType ? typeChip(t) : ''}${cardShow('parent') && typeof parentChip==='function' ? parentChip(t) : ''}${cardShow('receipt') || t.assignee_id===state.user.id ? receiptChip(t) : ''}`;
     const docs = cardShow('docs') && typeof taskDocLine==='function' ? taskDocLine(t) : '';
     const kids = cardShow('subs') && typeof taskKids==='function' ? taskKids(t) : [];
     const open = kids.length && viewState.openSubs.has(String(t.id));
     // 子任务：卡片上是一个数（完成数/总数），点一下就在卡片里展开清单，不用离开看板（Asana 的做法）。
     const subs = kids.length ? `<button type="button" class="kb-badge${open ? ' is-on' : ''}" data-action="view-sub-toggle" data-id="${t.id}" data-page="${page}" aria-expanded="${Boolean(open)}" title="子任务">${icon('checklist')}<span>${kids.filter(k=>k.status==='done').length}/${kids.length}</span></button>` : '';
     const list = open ? `<ul class="kb-subs">${kids.map(k=>`<li class="${k.status==='done' ? 'is-done' : ''}">${box(k.id,k.status==='done',k.can_update)}<button type="button" class="kb-subname" data-action="task" data-id="${k.id}">${esc(k.title)}</button>${face(k.assignee_id)}</li>`).join('')}</ul>` : '';
-    return `<li><article class="kb-card tk-card jc${done ? ' is-done' : ''}" role="button" tabindex="0" data-action="task" data-id="${t.id}"${t.can_update ? ` draggable="true" data-drag="${t.id}"` : ''}><h4>${esc(t.title)}</h4>${chips ? `<p class="kb-chips">${chips}</p>` : ''}${docs ? `<p class="tk-progress">${docs}</p>` : ''}<footer>${cardShow('key') ? taskKeyHtml(t) : '<span class="jc-key"></span>'}<span class="kb-facts">${subs}${done ? '' : dueLabel(t)}${face(t.assignee_id)}</span></footer>${tick(t.id,done,t.can_update)}${list}</article></li>`;
+    return `<li><article class="kb-card tk-card jc${done ? ' is-done' : ''}${cardTinted() ? ' is-tint' : ''}" style="--pj:var(--pj-${projectHue(t.project_id)})" role="button" tabindex="0" data-action="task" data-id="${t.id}"${t.can_update ? ` data-drag="${t.id}"` : ''}><h4>${esc(t.title)}</h4>${chips ? `<p class="kb-chips">${chips}</p>` : ''}${docs ? `<p class="tk-progress">${docs}</p>` : ''}<footer>${cardShow('key') ? taskKeyHtml(t) : '<span class="jc-key"></span>'}<span class="kb-facts">${subs}${done ? '' : dueLabel(t)}${face(t.assignee_id)}</span></footer>${cardShow('tick') ? tick(t.id,done,t.can_update) : ''}${list}</article></li>`;
   };
   // 每一列的底部都能新建：能派发的人派发任务（新任务落在这一列的状态）；不能派发的人在「进行中」加个人任务。已完成一列不新建。
   const add = key => key==='done' ? '' : dispatch ? `<button type="button" class="kb-add" data-action="new-task" data-status="${key}"${addAttrs(page)}>${icon('plus')}<span>派发任务</span></button>`
@@ -285,35 +287,6 @@ async function movePersonal(id,status){
     showToast('任务状态已更新');
   }catch(error){showToast(error.message,true);}
 }
-document.addEventListener('dragstart',event=>{
-  const card = event.target.closest?.('[data-drag]');
-  if(!card) return;
-  event.dataTransfer.setData('text/plain',card.dataset.drag);
-  event.dataTransfer.effectAllowed = 'move';
-  card.classList.add('dragging');
-  document.body.dataset.dragTask = card.dataset.drag;
-});
-document.addEventListener('dragend',event=>{
-  event.target.closest?.('[data-drag]')?.classList.remove('dragging');
-  delete document.body.dataset.dragTask;
-  document.querySelectorAll('.kb-col.over').forEach(col=>col.classList.remove('over'));
-});
-document.addEventListener('dragover',event=>{
-  const col = event.target.closest?.('.kb-col[data-drop]');
-  if(!col || !document.body.dataset.dragTask) return;
-  event.preventDefault();
-  event.dataTransfer.dropEffect = 'move';
-  document.querySelectorAll('.kb-col.over').forEach(other=>{if(other!==col) other.classList.remove('over');});
-  col.classList.add('over');
-});
-document.addEventListener('drop',event=>{
-  const col = event.target.closest?.('.kb-col[data-drop]');
-  const id = document.body.dataset.dragTask;
-  if(!col || !id) return;
-  event.preventDefault();
-  col.classList.remove('over');
-  moveTask(id,col.dataset.drop);
-});
 // 卡片不是 button（为了能拖动），键盘上用回车或空格打开。
 document.addEventListener('keydown',event=>{
   if(!['Enter',' '].includes(event.key) || !event.target.matches?.('.kb-card, .mw-row[role=button], .td-card, .pc[role=button]')) return;
@@ -322,10 +295,10 @@ document.addEventListener('keydown',event=>{
 });
 
 /* ---------- 环节看板：图纸按审签环节分列，列头写数量和最久等待，等待最久的一列标为瓶颈 ---------- */
-function unitCard(e,bare=false){
+function unitCard(e,bare=false,stage=false){
   const holders = holdersOf(e).filter(id=>id != null).map(member).filter(Boolean);
   const faces = e.status==='stamped' ? `<span class="kb-ok" title="已盖章">${icon('check')}</span>` : `${holders.slice(0,2).map(m=>`<span class="pc-face is-link" role="button" tabindex="-1" data-action="view-person" data-id="${m.id}" title="${esc(m.name)}">${avatar(m)}</span>`).join('')}${holders.length > 2 ? `<span class="pc-more">+${holders.length-2}</span>` : ''}`;
-  const chips = `${bare ? '' : projectChip(e.project_id)}${e.status==='returned' ? chip('已退回','red') : ''}${signedChip(e)}${typeof taskRefChip==='function' ? taskRefChip(e) : ''}`;
+  const chips = `${stage ? tag(drawingStatus,e.status) : ''}${bare ? '' : projectChip(e.project_id)}${e.status==='returned' && !stage ? chip('已退回','red') : ''}${signedChip(e)}${typeof taskRefChip==='function' ? taskRefChip(e) : ''}`;
   // 图号是这张图的身份，单独占一行写全（看板的列窄，和等待时间、头像挤在一行时会被截成一个字母）；等待时间和在谁手里放在最下面一行。
   const key = `<p class="kb-id"><i class="ty ${e.pack ? 'pack' : 'sheet'}" aria-hidden="true"></i><span class="mono">${e.pack ? `${e.count} 张` : esc(e.code)}</span>${e.version ? chip(`V${e.version}`) : ''}</p>`;
   return `<li><article class="kb-card jc${isStalled(e) ? ' is-stalled' : ''}" role="button" tabindex="0" data-action="${unitAction(e)}" data-id="${e.id}"><h4>${esc(e.title)}</h4>${key}${chips ? `<p class="kb-chips">${chips}</p>` : ''}<footer>${e.status==='stamped' ? '<span></span>' : waitChip(e)}<span class="kb-facts">${faces}</span></footer></article></li>`;
@@ -449,8 +422,8 @@ function calendarView(items,page='tasks'){
   const push = (key,entry)=>{if(!days.has(key)) days.set(key,[]);days.get(key).push(entry);};
   for(const t of items) if(t.due_at) push(String(t.due_at).slice(0,10),{action:'task',id:t.id,title:t.title,tone:taskTone(t),symbol:''});
   if(!f.status) for(const p of state.projects) if(p.due_at && (!f.project || String(p.id)===f.project) && matches(f.q,p.code,p.name)) push(String(p.due_at).slice(0,10),{action:'project',id:p.id,title:p.name,tone:'mile',symbol:'folder'});
-  if(['open','mine'].includes(f.scope) && !f.project) for(const t of myPersonalTasks()) if(t.due_at && (f.scope==='mine' || t.status==='progress') && (!f.status || t.status===f.status) && matches(f.q,t.title)) push(String(t.due_at).slice(0,10),{action:'personal',id:t.id,title:t.title,tone:'own',symbol:'clock'});
-  const item = e => `<button type="button" class="cal-item ${e.tone}" data-action="${e.action}" data-id="${e.id}" title="${esc(e.title)}">${e.symbol ? icon(e.symbol) : ''}<span>${esc(e.title)}</span></button>`;
+  if(['open','mine','all'].includes(f.scope) && !f.project && (typeof taskPersonalMode!=='function' || taskPersonalMode()!=='hide')) for(const t of myPersonalTasks()) if(t.due_at && (f.scope==='mine' || t.status==='progress') && (!f.status || t.status===f.status) && matches(f.q,t.title)) push(String(t.due_at).slice(0,10),{action:'personal',id:t.id,title:t.title,tone:'own',symbol:'clock'});
+  const item = e => calItem(e);
   const today = todayDate();
   let cells = '';
   for(let i = 0; i < weeks*7; i++){
@@ -475,7 +448,8 @@ function viewAction(button,action,id){
     if(page==='tasks') tasksPrefSet({view:id});
     viewState.ganttLeft = null;
     render();
-    document.querySelector(`.view-tab[data-id="${id}"]`)?.focus({preventScroll:true});
+    document.querySelector(`[data-action="view-tab"][data-id="${id}"]`)?.focus({preventScroll:true});
+    document.getElementById(`results-${page}`)?.classList.add('is-switch');
     return;
   }
   if(action==='gantt-scale'){viewState.scale = id;viewState.ganttLeft = null;return updateResults(tasksPage);}

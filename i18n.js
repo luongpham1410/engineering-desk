@@ -161,7 +161,8 @@
       if (current == null) continue;
       const kept = memo && memo[name];
       if (lang === 'zh') { if (kept && current === kept.en) el.setAttribute(name, kept.zh); continue; }
-      if ((kept && current === kept.en) || !CJK.test(current) || blocked(el)) continue;
+      // 输入框里的字不翻（那是使用的人写的），但它的占位提示和朗读名称要翻。
+      if ((kept && current === kept.en) || !CJK.test(current) || (blocked(el) && el.tagName !== 'TEXTAREA')) continue;
       const english = translate(current);
       if (english == null) continue;
       if (!memo) attrMemo.set(el, memo = {});

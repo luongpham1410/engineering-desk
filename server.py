@@ -86,6 +86,8 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'),
           '/hover.js': ('hover.js', 'text/javascript; charset=utf-8'),
           '/thread.js': ('thread.js', 'text/javascript; charset=utf-8'),
           '/custom.js': ('custom.js', 'text/javascript; charset=utf-8'),
+          '/fun.js': ('fun.js', 'text/javascript; charset=utf-8'),
+          '/fun.css': ('fun.css', 'text/css; charset=utf-8'),
           '/covers.css': ('covers.css', 'text/css; charset=utf-8'),
           '/overview.css': ('overview.css', 'text/css; charset=utf-8'),
           # 界面细化：对比度、字号、表格、概览布局等，在原有样式之上生效。
