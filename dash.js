@@ -714,6 +714,8 @@ function dialogReopen(view){
   if(kind==='person') return showPerson(id);
   if(kind==='cover') return coverPicker(id);
   if(kind==='sidenav') return sideCustomize();
+  if(kind==='settings') return showSettings();
+  if(kind==='homeset') return homeSettings();
   if(kind==='member'){const m = existing(state.members,id);return asyncDetail(m.name,()=>api(`members/${encodeURIComponent(m.id)}`),renderMember,'member',m.id);}
   throw new Error('这条记录已不可见，请刷新后重试。');
 }

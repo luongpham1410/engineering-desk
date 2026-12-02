@@ -6,7 +6,7 @@ function editPersonalSignature(afterSave=showSettings){
       <canvas class="ink-pad" width="800" height="240" aria-label="手写签名区"></canvas>
       <div class="detail-actions"><button type="button" class="button" data-clear>清空重写</button><label class="button">导入 PNG<input type="file" accept="image/png" class="pet-folder" aria-label="导入签名 PNG"></label></div>
       <p class="subline" role="status">${profile.key?'已保存签名。更新后只用于新签署的图纸。':'签写后点击保存，审图时即可使用。'}</p>`,
-      {footer:btn('返回设置','settings')+'<button type="button" class="button primary" data-save disabled>保存个人签名</button>'});
+      {footer:'<button type="button" class="button primary" data-save disabled>保存个人签名</button>'});
     const canvas=dialog.querySelector('.ink-pad'),ctx=canvas.getContext('2d');
     const save=dialog.querySelector('[data-save]'),status=dialog.querySelector('[role=status]');
     let pointer=null,generation=0,replace=Boolean(profile.key);

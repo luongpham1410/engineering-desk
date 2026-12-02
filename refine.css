@@ -130,12 +130,6 @@ html[data-theme],:root[data-theme] body,:root[data-theme] #root,:root[data-theme
 .lk-new h2{margin:0;padding:2px 10px 4px;font-size:12px;font-weight:500;color:var(--muted)}
 :root[data-theme] .lk .main{width:auto;max-width:none;min-width:0;margin:0;padding:20px 24px 56px}
 @media (max-width:899px){
-  :root[data-theme] .shell.lk{grid-template-columns:minmax(0,1fr);grid-template-rows:56px auto auto}
-  .lk-side{position:static;height:auto;flex-direction:row;align-items:center;gap:8px;padding:6px 8px;border-right:0;border-bottom:1px solid var(--hair);overflow-x:auto}
-  .lk-nav,.lk-new{display:flex;gap:2px;flex:none}
-  .lk-new{margin:0;padding:0 0 0 8px;border-top:0;border-left:1px solid var(--hair)}
-  .lk-new h2{display:none}
-  .lk-link{width:auto;white-space:nowrap}
   :root[data-theme] .lk .main{padding:16px 16px 40px}
 }
 @media (max-width:620px){
@@ -4046,6 +4040,8 @@ a.th-name:hover{color:var(--fg-1868DB);text-decoration:underline}
 .home-flow.is-editing .home-side{min-height:0}
 .home-flow.is-editing .hs-body>.home-panel{position:static;width:auto}
 .home-side>.home-panel:only-child{grid-column:1/-1}
+/* 上面那句被更早的 grid-area:auto!important 压住了：只有一块时面板只占半行，右边空着。改成一列。 */
+.home-side:has(>.home-panel:only-child){grid-template-columns:minmax(0,1fr)}
 
 /* ============ 49. 第三十八版：项目概览的工作流看板、任务弹窗分主次、任务页精简 ============ */
 /* 各小组一行：小组名、进度、牵头人。点一个就只看这个小组 */
@@ -4422,16 +4418,16 @@ dialog.peek .pp-sum{margin-bottom:20px}
 :root[data-theme] .vt-one .vt-left>.search{flex:1 1 180px;min-width:140px;max-width:280px}
 .vt-one .vt-left>:not(.search){flex:none}
 @media (max-width:860px){.vt-left{flex-wrap:wrap}}
-/* 窄窗口（不到 900 像素）：侧栏原来设计成顶栏下面的一横条，后来的栅格规则又把它排回左边一列，
-   两条规则打架，结果是左边空着一大块、导航挤在中间。现在按原来的意思排好：一列，导航是一横条，只留各页的入口。 */
+/* 窄窗口（不到 900 像素）：侧栏还是左边竖着的一列，只是窄一些（第五十三版，照改版的做法；之前是顶栏下面的一横条，项目列表看不到）。
+   名称放不下就省略，悬停有全名。 */
 @media (max-width:899px){
-  :root[data-theme] .shell.lk.jr{grid-template-columns:minmax(0,1fr);grid-template-rows:48px auto auto}
-  :root[data-theme] .jr .lk-side{position:static;top:auto;width:auto;height:auto;flex-direction:row;align-items:center;gap:4px;padding:6px 12px;border-right:0;border-bottom:1px solid var(--ln-0B120E24);overflow:auto hidden}
-  :root[data-theme] .jr .lk-side>.lk-nav{display:flex;flex:none;gap:4px;margin:0;padding:0;border:0}
-  :root[data-theme] .jr .lk-side :is(.lk-row,.lk-all,.lk-secbtn,.lk-div,.lk-custom){display:none}
-  :root[data-theme] .jr .lk-side .lk-sec{display:flex}
-  :root[data-theme] .jr .lk-side .lk-link{flex:none;width:auto;white-space:nowrap}
-  :root[data-theme] .jr .lk-link[aria-current=page]::before{display:none}
+  :root[data-theme] .shell.lk.jr,:root[data-theme] .shell.lk.jr.is-rail{grid-template-columns:clamp(132px,22vw,184px) minmax(0,1fr);grid-template-rows:48px auto}
+  :root[data-theme] .jr .lk-side{padding:10px 6px}
+  :root[data-theme] .jr .lk-link{gap:8px;padding-left:8px;padding-right:6px;font-size:13px}
+  :root[data-theme] .jr .lk-proj{padding-left:20px}
+  :root[data-theme] .jr .lk-count{min-width:18px;padding:0 4px}
+  /* 以前窄窗口里把「项目」整段藏了起来（那时侧栏是一横条放不下）。现在是竖着的一列，项目和项目列表都在。 */
+  :root[data-theme] .jr .lk-nav.lk-projects{display:grid}
 }
 
 
@@ -4673,3 +4669,24 @@ body.is-lifting,body.is-lifting *{cursor:grabbing !important;-webkit-user-select
 /* 工作流看板的列窄：卡片最下面一行放不下时折成两行，不顶出卡片 */
 :root[data-theme] .wb-card>footer{flex-wrap:wrap;row-gap:6px}
 :root[data-theme] .wb-card .kb-facts{flex-wrap:wrap;justify-content:flex-end;row-gap:4px;min-width:0}
+
+
+/* ===== 61 第五十三版 ===== */
+/* 下拉面板在下面放不下的时候往上开 */
+:root[data-theme] .menu.drop-up>.menu-list{top:auto;bottom:calc(100% + 4px)}
+/* 首页日历的显示选项：两列，矮一些；面板再长也不超过窗口 */
+:root[data-theme] .hw-display>.menu-list{width:340px;max-height:calc(100vh - 120px);overflow-y:auto}
+:root[data-theme] .menu-list.dp{max-height:calc(100vh - 120px);overflow-y:auto}
+/* 任务日历不显示周末时是五列 */
+:root[data-theme] .cal-week.no-rest,:root[data-theme] .cal-grid.no-rest{grid-template-columns:repeat(5,minmax(0,1fr))}
+/* 五列时，原来按「每 7 个」算的周末底色和行首去线会落到错的格子上：周末底色去掉，行首按每 5 个算。 */
+:root[data-theme] .cal-grid.no-rest .cal-cell:is(:nth-child(7n),:nth-child(7n+6)){background:transparent}
+:root[data-theme] .cal-grid.no-rest .cal-cell:nth-child(7n+1),:root[data-theme] .hw-grid.no-rest .hw-cell:nth-child(7n+1){border-left:1px solid var(--hair)}
+:root[data-theme] .cal-grid.no-rest .cal-cell:nth-child(5n+1),:root[data-theme] .hw-grid.no-rest .hw-cell:nth-child(5n+1){border-left:0}
+/* 面板里的分段选择不折行 */
+:root[data-theme] .menu-list.dp .seg{flex-wrap:nowrap}
+/* 首页日历这一栏不能裁掉伸出去的下拉面板（之前「显示选项」的下半截被这一栏的边界裁掉了，看不见也点不到）。
+   圆角改由里面的网格自己保持。 */
+:root[data-theme] #home-calendar{overflow:visible}
+:root[data-theme] #home-calendar>.hw-grid{border-radius:0 0 7px 7px;overflow:hidden}
+:root[data-theme] #home-calendar>.home-head{position:relative;z-index:3}

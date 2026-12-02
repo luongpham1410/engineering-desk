@@ -2552,6 +2552,7 @@ window.addEventListener('pywebviewready',()=>{
 });
 window.addEventListener('storage',e=>{if(e.key===appearanceKey || e.key===appearanceKey+'.material'){appearanceKey=undefined;syncAppearance();if(dialog.querySelector('.appearance-options')) showSettings();}});
 function showSettings(){
+  // 从设置里再打开的弹窗（编辑首页、自定义侧栏、换封面……），左上角都有一个「← 设置」，点一下回到设置。
   openDialog('设置',`<fieldset class="appearance-options"><legend>工作台外观</legend>${Object.entries(appearanceModes).map(([k,label])=>`<label><input type="radio" name="appearance" value="${k}" ${k===appearanceMode?'checked':''}><span class="theme-swatch ${k}" aria-hidden="true"></span>${label}</label>`).join('')}</fieldset>${typeof accentPicker==='function' ? accentPicker() : ''}${typeof funSettings==='function' ? funSettings() : ''}${typeof homeSettingsRow==='function' ? homeSettingsRow() : ''}<div class="pet-settings-link"><div><strong>桌宠设置</strong><small>外观、安装与显示大小</small></div>${btn('我的桌宠','pet-library',{icon:'chevron'})}</div>`);
   dialog.querySelector('.dialog-body').insertAdjacentHTML('beforeend',`<div class="pet-settings-link"><div><strong>个人电子签名</strong><small>${esc(state.user.name)} · 用于图纸审签</small></div>${btn('设置签名','my-signature',{icon:'edit'})}</div>`);
   dialog.querySelector('.appearance-options').onchange=e=>{
@@ -2573,6 +2574,7 @@ function showSettings(){
   if(typeof sideCustomize==='function') dialog.querySelector('.dialog-body').insertAdjacentHTML('beforeend',`<div class="pet-settings-link"><div><strong>侧栏</strong><small>调整顺序，隐藏或恢复入口</small></div>${btn('自定义侧栏','view-side-custom',{icon:'sidebar'})}</div>`);
   if(typeof homeCoverPref==='function') dialog.querySelector('.dialog-body').insertAdjacentHTML('beforeend',`<div class="pet-settings-link"><div><strong>首页封面</strong><small>${homeCoverHidden() ? '现在是隐藏的' : '显示在首页顶部'}</small></div>${btn('更换封面','view-cover-open',{id:'home',icon:'image'})}</div>`);
   if(window.I18N) dialog.querySelector('.dialog-body').insertAdjacentHTML('beforeend',`<div class="pet-settings-link"><div translate="no"><strong>界面语言 Language</strong><small>中文 / English</small></div><button type="button" class="button" data-lang-switch></button></div>`);
+  if(typeof markDialog==='function') markDialog('settings','root');
 }
 function showAccount(){
   const u = state.user;
@@ -2587,7 +2589,7 @@ function petLibrary(){
     }).join('');
     const install = `<div class="pet-install">${field('source','桌宠 ID 或安装命令','',{attrs:'maxlength="250" placeholder="salary-cat--zuochunjie"'})}<button type="submit" class="button primary">安装到我的桌宠</button></div><div class="detail-actions"><label class="button">从文件夹导入<input type="file" class="pet-folder" webkitdirectory multiple aria-label="导入桌宠文件夹"></label><a class="text-button" href="https://codexpet.top/zh" target="_blank" rel="noopener noreferrer">浏览桌宠目录</a></div>`;
     const sizes=selectField('pet_size','桌宠显示大小',[80,100,125,150].map(n=>option(n,`${n}%`,state.user.pet_size || 100)).join(''));
-    openDialog('我的桌宠',`${sizes}<ul class="mini-list skin-list">${cards}</ul>${install}`,{form:'pet-install',footer:btn('返回设置','settings',{icon:'back'})+btn('关闭','close')});
+    openDialog('我的桌宠',`${sizes}<ul class="mini-list skin-list">${cards}</ul>${install}`,{form:'pet-install',footer:btn('关闭','close')});
     dialog.querySelector('[name=pet_size]').onchange=async event=>{
       const select=event.target;
       const previous=state.user.pet_size || 100;

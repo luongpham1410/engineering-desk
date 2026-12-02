@@ -343,6 +343,7 @@ function homeSettings(){
   if(open){open.outerHTML = homeSettingsHtml();return;}
   openDialog('编辑首页',homeSettingsHtml(),{footer:`<button type="button" class="button" data-action="view-home-reset">恢复默认</button><button type="button" class="button" data-action="view-home-inplace">在页面上拖动</button>${btn('关闭','close',{primary:true})}`});
   dialog.classList.add('sn-dialog');
+  if(typeof markDialog==='function') markDialog('homeset','1');
 }
 document.addEventListener('change',event=>{
   const show = event.target.closest?.('[data-home-show]');
@@ -425,7 +426,7 @@ const CARD_FIELDS = [['project','项目'],['type','类型'],['parent','父任务
 function tasksPrefs(){
   const saved = uiPref('tasks') || {};
   return {view:saved.view || '',group:saved.group==='type' ? 'type' : 'status',card:{project:true,type:true,parent:true,receipt:true,subs:true,docs:true,key:true,tick:true,own:true,...(saved.card || {})},order:Array.isArray(saved.order) ? saved.order.map(String) : [],
-    personal:saved.personal || 'with',tint:saved.tint===true,sections:saved.sections===true,colors:saved.colors || {},cal:{who:false,project:false,type:false,...(saved.cal || {})}};
+    personal:saved.personal || 'with',tint:saved.tint===true,sections:saved.sections===true,colors:saved.colors || {},cal:{who:false,project:false,type:false,deadlines:true,rest:true,...(saved.cal || {})}};
 }
 function tasksPrefSet(change){
   const now = tasksPrefs();
@@ -470,7 +471,8 @@ function taskDisplayMenu(page='tasks'){
     <section><h4>卡片上显示</h4><div class="dp-chips">${fields}</div><p class="dp-note">截止日期和负责人一直显示。</p></section>`;
   const mode = CHECK_GROUPS.some(([id])=>id===viewState.group) ? viewState.group : 'due';
   const checkPart = `<section><h4>清单分组</h4><div class="seg" role="group" aria-label="分组">${CHECK_GROUPS.map(([id,label])=>`<button type="button" data-action="view-group" data-id="${id}" aria-pressed="${mode===id}">${label}</button>`).join('')}</div></section>`;
-  const calPart = `<section><h4>日历上显示</h4><div class="dp-chips">${toggle('view-tasks-cal','who','负责人',prefs.cal.who)}${toggle('view-tasks-cal','project','项目',prefs.cal.project)}${toggle('view-tasks-cal','type','类型',prefs.cal.type)}</div><p class="dp-note">默认只写任务名称，一格里放得下更多。首页的日历用同一个设置。</p></section>`;
+  const calPart = `<section><h4>每条上显示</h4><div class="dp-chips">${toggle('view-tasks-cal','who','负责人',prefs.cal.who)}${toggle('view-tasks-cal','project','项目',prefs.cal.project)}${toggle('view-tasks-cal','type','类型',prefs.cal.type)}</div><p class="dp-note">默认只写任务名称，一格里放得下更多。首页的日历用同一个设置。</p></section>
+    <section><h4>还显示</h4><div class="dp-chips">${toggle('view-tasks-cal','deadlines','项目截止日期',prefs.cal.deadlines)}${toggle('view-tasks-cal','rest','周末',prefs.cal.rest)}</div><p class="dp-note">个人任务在「筛选」里选要不要一起显示。</p></section>`;
   const part = view==='calendar' ? calPart : view==='board' ? boardPart : view==='check' ? checkPart : '';
   return `<details class="menu tk-display"${viewState.displayOpen ? ' open' : ''}><summary class="button" title="这一页怎么分列、分组，卡片和日历上显示什么，还有哪些视图">${icon('settings')}<span>显示选项</span></summary><div class="menu-list dp" role="group" aria-label="显示选项">
     ${part}
@@ -1256,6 +1258,18 @@ function homeCalMenu(){
     <section><h4>显示几周</h4>${seg('weeks','显示几周',[[2,'2 周'],[4,'4 周'],[6,'6 周']],o.weeks)}</section>
     <section><h4>谁的任务</h4>${seg('scope','谁的任务',[['all','全部'],['mine','我负责']],o.scope)}</section>
     <section><h4>还显示</h4><div class="dp-chips">${toggle('view-home-cal','deadlines','项目截止日期',o.deadlines)}${toggle('view-home-cal','personal','个人任务',o.personal)}${toggle('view-home-cal','rest','周末',o.rest)}</div></section>
-    <section><h4>每条上显示</h4><div class="dp-chips">${toggle('view-tasks-cal','who','负责人',cal.who)}${toggle('view-tasks-cal','project','项目',cal.project)}${toggle('view-tasks-cal','type','类型',cal.type)}</div><p class="dp-note">默认只写任务名称。</p></section></div></details>`;
+    <section><h4>每条上显示</h4><div class="dp-chips">${toggle('view-tasks-cal','who','负责人',cal.who)}${toggle('view-tasks-cal','project','项目',cal.project)}${toggle('view-tasks-cal','type','类型',cal.type)}</div></section></div></details>`;
 }
 document.addEventListener('toggle',event=>{if(event.target.matches?.('.hw-display')) board.calMenu = event.target.open;},true);
+
+/* 下拉面板开在按钮下面；下面放不下（按钮靠近窗口底部）就改成往上开，免得下半截落到窗口外面点不到。 */
+document.addEventListener('toggle',event=>{
+  const menu = event.target;
+  if(!menu.matches?.('details.menu')) return;
+  menu.classList.remove('drop-up');
+  if(!menu.open) return;
+  const list = menu.querySelector(':scope>.menu-list'), box = menu.querySelector(':scope>summary')?.getBoundingClientRect();
+  if(!list || !box) return;
+  const need = list.getBoundingClientRect().height+12, below = innerHeight-box.bottom, above = box.top-56;
+  if(need > below && above > below) menu.classList.add('drop-up');
+},true);

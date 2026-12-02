@@ -421,20 +421,25 @@ function calendarView(items,page='tasks'){
   days.clear();
   const push = (key,entry)=>{if(!days.has(key)) days.set(key,[]);days.get(key).push(entry);};
   for(const t of items) if(t.due_at) push(String(t.due_at).slice(0,10),{action:'task',id:t.id,title:t.title,tone:taskTone(t),symbol:''});
-  if(!f.status) for(const p of state.projects) if(p.due_at && (!f.project || String(p.id)===f.project) && matches(f.q,p.code,p.name)) push(String(p.due_at).slice(0,10),{action:'project',id:p.id,title:p.name,tone:'mile',symbol:'folder'});
-  if(['open','mine','all'].includes(f.scope) && !f.project && (typeof taskPersonalMode!=='function' || taskPersonalMode()!=='hide')) for(const t of myPersonalTasks()) if(t.due_at && (f.scope==='mine' || t.status==='progress') && (!f.status || t.status===f.status) && matches(f.q,t.title)) push(String(t.due_at).slice(0,10),{action:'personal',id:t.id,title:t.title,tone:'own',symbol:'clock'});
+  // 第五十三版：项目截止日期、周末要不要显示，在「显示选项」里定；图例只列这张日历上真的有的几种。
+  const calOpt = typeof tasksPrefs==='function' ? tasksPrefs().cal : {deadlines:true,rest:true};
+  const showMile = calOpt.deadlines!==false && !f.status, showRest = calOpt.rest!==false;
+  if(showMile) for(const p of state.projects) if(p.due_at && (!f.project || String(p.id)===f.project) && matches(f.q,p.code,p.name)) push(String(p.due_at).slice(0,10),{action:'project',id:p.id,title:p.name,tone:'mile',symbol:'folder'});
+  const showOwn = ['open','mine','all'].includes(f.scope) && !f.project && (typeof taskPersonalMode!=='function' || taskPersonalMode()!=='hide');
+  if(showOwn) for(const t of myPersonalTasks()) if(t.due_at && (f.scope==='mine' || t.status==='progress') && (!f.status || t.status===f.status) && matches(f.q,t.title)) push(String(t.due_at).slice(0,10),{action:'personal',id:t.id,title:t.title,tone:'own',symbol:'clock'});
   const item = e => calItem(e);
   const today = todayDate();
   let cells = '';
   for(let i = 0; i < weeks*7; i++){
+    if(!showRest && i % 7 > 4) continue;
     const d = addDays(first,i-lead), key = dayKey(d), list = days.get(key) || [];
     const shown = list.length > 4 ? list.slice(0,3) : list;
     // 今天及以后的格子可以直接新建，截止日期就是这一天。
     const add = key < today || !(dispatch || personal) ? '' : `<button type="button" class="cal-add" data-action="${dispatch ? 'new-task' : 'new-personal'}" data-due="${key}"${dispatch ? addAttrs(page) : ''} aria-label="${dispatch ? '派发任务' : '新建个人任务'} ${key}" title="${dispatch ? '派发任务' : '新建个人任务'}">${icon('plus')}</button>`;
     cells += `<div class="cal-cell${d.getMonth()!==month ? ' out' : ''}${key===today ? ' today' : ''}"><span class="cal-num">${d.getDate()}</span>${add}${shown.map(item).join('')}${list.length > shown.length ? `<button type="button" class="cal-more" data-action="view-cal-day" data-id="${key}">+${list.length-shown.length}</button>` : ''}</div>`;
   }
-  const legend = `<div class="gt-legend" aria-label="颜色说明">${[['plan','待开始'],['run','进行中'],['done','已完成'],['late','已逾期'],['mile','项目截止'],['own','个人任务']].map(([tone,label])=>`<span><i class="${tone}"></i>${label}</span>`).join('')}</div>`;
-  return `<div class="cal"><header class="cal-head"><h2>${year} 年 ${month+1} 月</h2><button type="button" class="button compact" data-action="view-cal-month" data-id="0">今天</button><button type="button" class="button icon compact cal-prev" data-action="view-cal-month" data-id="-1" aria-label="上个月" title="上个月">${icon('chevron')}</button><button type="button" class="button icon compact" data-action="view-cal-month" data-id="1" aria-label="下个月" title="下个月">${icon('chevron')}</button>${legend}</header><div class="cal-week" aria-hidden="true">${[...'一二三四五六日'].map(d=>`<span>${d}</span>`).join('')}</div><div class="cal-grid">${cells}</div></div>`;
+  const legend = `<div class="gt-legend" aria-label="颜色说明">${[['plan','待开始'],['run','进行中'],['done','已完成'],['late','已逾期'],...(showMile ? [['mile','项目截止']] : []),...(showOwn ? [['own','个人任务']] : [])].map(([tone,label])=>`<span><i class="${tone}"></i>${label}</span>`).join('')}</div>`;
+  return `<div class="cal"><header class="cal-head"><h2>${year} 年 ${month+1} 月</h2><button type="button" class="button compact" data-action="view-cal-month" data-id="0">今天</button><button type="button" class="button icon compact cal-prev" data-action="view-cal-month" data-id="-1" aria-label="上个月" title="上个月">${icon('chevron')}</button><button type="button" class="button icon compact" data-action="view-cal-month" data-id="1" aria-label="下个月" title="下个月">${icon('chevron')}</button>${legend}</header><div class="cal-week${showRest ? '' : ' no-rest'}" aria-hidden="true">${[...'一二三四五六日'].slice(0,showRest ? 7 : 5).map(d=>`<span>${d}</span>`).join('')}</div><div class="cal-grid${showRest ? '' : ' no-rest'}">${cells}</div></div>`;
 }
 
 /* ---------- 视图内的操作 ---------- */

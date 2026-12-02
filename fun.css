@@ -401,3 +401,12 @@
 /* 手绘：「常用」里的人名小件，头像不贴着墨线，头像自己不再描一圈 */
 :root[data-theme][data-skin=hand] .tf-q{padding:3px 10px 3px 5px;gap:6px}
 :root[data-skin=hand] .tf-q .avatar,:root[data-skin=hand] .tf-chip .avatar{box-shadow:none}
+
+/* ---------- 第五十三版：日历的格子 ----------
+   各风格里日历都是一张连着的网格：格子是直角，格线用细线。之前格子跟着别的容器一起加了圆角（手绘里还描了墨线），
+   成了一格一格分开的圆角框，线也成了双线。 */
+/* 前面成组的规则里有一个选择器带标签名，权重比单个类名高，所以这里多写一层 :root 才压得住 */
+:root:root[data-theme][data-skin] :is(.cal-cell,.hw-cell){border-radius:0 !important;box-shadow:none}
+:root:root[data-theme][data-skin=hand] .cal-cell{border-width:1px 0 0 1px;border-style:solid;border-color:var(--line)}
+:root[data-theme][data-skin=hand] :is(.cal-week,.hw-week){border-color:var(--line)}
+:root[data-theme][data-skin=hand] .cal{border-radius:var(--fx-ri);overflow:hidden}

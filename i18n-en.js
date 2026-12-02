@@ -2740,4 +2740,5 @@ window.I18N_EN = {
   "往后": "Later",
   "按钮": "Button",
   "逾期 2 天": "2 days overdue",
+  "个人任务在「筛选」里选要不要一起显示。": "Use Filter to show or hide personal tasks.",
 };
