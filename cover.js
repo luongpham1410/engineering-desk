@@ -48,7 +48,7 @@ function homeCoverKey(){
 }
 function homeCover(inner=''){
   if(homeCoverPref()==='off') return '';
-  return `<header class="home-hello home-cover cv cv-${homeCoverKey()}"><div class="home-cover-text">${inner}</div><span class="cv-tools"><button type="button" class="cv-btn" data-action="view-cover-open" data-id="home">${icon('image')}<span>更换封面</span></button><button type="button" class="cv-btn" data-action="view-cover-hide" title="隐藏首页封面">${icon('close')}<span>隐藏</span></button></span></header>`;
+  return `<header class="home-hello home-cover cv cv-${homeCoverKey()}"><div class="home-cover-text">${inner}</div><span class="cv-tools"><button type="button" class="cv-btn" data-action="view-home-edit">${icon('settings')}<span>编辑首页</span></button><button type="button" class="cv-btn" data-action="view-cover-open" data-id="home">${icon('image')}<span>更换封面</span></button><button type="button" class="cv-btn" data-action="view-cover-hide" title="隐藏首页封面">${icon('close')}<span>隐藏</span></button></span></header>`;
 }
 function homeCoverAdd(){
   return homeCoverPref()==='off' ? `<button type="button" class="text-button home-addcover" data-action="view-cover-show">${icon('image')}<span>添加封面</span></button>` : '';

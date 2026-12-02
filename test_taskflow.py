@@ -213,6 +213,48 @@ with wf.database(path, write=True) as db:
         fails('a path outside the list is refused', lambda: library.read('../server.py'), 404)
     else:
         print('SKIP standard documents: the template archive is not on this machine')
+    # 第三十七版：任务类型、按子任务算的进度、各小组的工作、跟着账号走的界面设置
+    P = wf.task_portions
+    check('a task without subtasks counts as done or not done', P([(1, None, 'done'), (2, None, 'progress')]) == {1: 1.0, 2: 0.0})
+    check('a task with subtasks counts by the share of subtasks done, plus one share for itself', abs(P([(1, None, 'progress'), (2, 1, 'done'), (3, 1, 'pending')])[1] - 1/3) < 1e-9)
+    check('a subtask with its own subtasks passes its share up', abs(P([(1, None, 'progress'), (2, 1, 'progress'), (3, 2, 'done')])[1] - 0.25) < 1e-9)
+    check('a completed task counts in full whatever is below it', P([(1, None, 'done'), (2, 1, 'done')]) == {1: 1.0})
+    db.execute("INSERT INTO projects(code,name,description,status,due_at,reviewer_id,approver_id,stamper_id,created_by,created_at,updated_at) SELECT 'T37-1','类型与进度','',status,'',reviewer_id,approver_id,stamper_id,created_by,created_at,updated_at FROM projects WHERE id=?", (parent['project_id'],))
+    pid = db.execute("SELECT id FROM projects WHERE code='T37-1'").fetchone()[0]
+    soon = (wf.datetime.now() + wf.timedelta(days=20)).date().isoformat()
+    new = lambda user, title, who, parent_id=None, **extra: wf.create_tasks(db, user, {'project_id': pid, 'parent_id': parent_id, 'title': title, 'description': '', 'due_at': soon, 'assignee_ids': [who], **extra})['ids'][0]
+    root = new(m(1), '结构出图', lead['id'], task_type='drawing')
+    check('a task is created with the type that was chosen', wf.one(db, 'tasks', root)['task_type'] == 'drawing')
+    kid = new(lead, '底架图', worker['id'], root)
+    check('a subtask takes the type of its parent unless another is chosen', wf.one(db, 'tasks', kid)['task_type'] == 'drawing')
+    kid2 = new(lead, '材料表', worker['id'], root, task_type='bill_of_materials')
+    check('a subtask can have its own type', wf.one(db, 'tasks', kid2)['task_type'] == 'bill_of_materials')
+    fails('a type outside the five is refused', lambda: new(m(1), 'x', lead['id'], task_type='misc'))
+    plain = new(m(1), '现场配合', lead['id'])
+    check('a task created without a type is uncategorized', wf.one(db, 'tasks', plain)['task_type'] == '')
+    fails('the assignee cannot change the type of a task given to them', lambda: wf.update_task(db, worker, kid, {'task_type': 'output'}), 403)
+    wf.update_task(db, lead, kid, {'task_type': 'output'})
+    check('the assigner can change the type', wf.one(db, 'tasks', kid)['task_type'] == 'output' and view(lead, kid)['can_set_type'] and not view(worker, kid)['can_set_type'])
+    wf.update_task(db, lead, kid, {'task_type': 'drawing'})
+    stats = lambda user: next(p for p in wf.state(db, user)['projects'] if p['id'] == pid)['stats']
+    check('a new project starts at 0 percent', stats(m(1))['progress'] == {'percent': 0, 'roots': 2, 'roots_done': 0})
+    wf.update_task(db, worker, kid, {'status': 'done'})
+    st = stats(m(1))
+    # 两个一级任务：一个有两个子任务，做完一个，自己算三分之一；另一个没动。平均是六分之一。
+    check('finishing a subtask moves the project forward', st['progress']['percent'] == 16)
+    team = st['teams'][0]
+    check('the work is grouped by the team of the top-level assignee', len(st['teams']) == 1 and team['team'] == lead['team'] and team['owners'] == [lead['id']] and team['roots'] == 2 and team['percent'] == 16)
+    check('each type shows how many tasks it has and how many are done', team['types']['drawing'] == {'n': 2, 'done': 1, 'late': 0} and team['types']['bill_of_materials']['n'] == 1 and team['types']['']['n'] == 1)
+    check('a member of the project sees the same progress as the owner', stats(worker)['progress'] == st['progress'] and stats(worker)['teams'] == st['teams'])
+    wf.update_task(db, worker, kid2, {'status': 'done'})
+    wf.update_task(db, lead, root, {'status': 'done'})
+    wf.update_task(db, lead, plain, {'status': 'done'})
+    check('a project with every task done is at 100 percent', stats(m(1))['progress'] == {'percent': 100, 'roots': 2, 'roots_done': 2})
+    saved = wf.save_overview_prefs(db, m(1), {'ui': {'accent': 'teal', 'home': {'order': ['work', 'projects'], 'hidden': ['calendar']}}})
+    check('interface settings are stored with the account', saved['ui']['accent'] == 'teal' and wf.state(db, m(1))['overview_prefs']['ui']['home']['hidden'] == ['calendar'])
+    check('saving interface settings keeps the other preferences', 'ui' in wf.save_overview_prefs(db, m(1), {'shortcuts': []}))
+    fails('an unknown interface setting is refused', lambda: wf.save_overview_prefs(db, m(1), {'ui': {'script': 'x'}}))
+    fails('an oversized interface setting is refused', lambda: wf.save_overview_prefs(db, m(1), {'ui': {'home': {'order': ['x' * 9000]}}}))
     db.rollback()
 
 print(f'{sum(ok)}/{len(ok)} checks passed')

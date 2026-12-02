@@ -430,9 +430,8 @@ function overview(){
   // 版式照手绘稿：项目卡片一行；快捷入口一行；任务概览（宽）和待办（窄）并排；日历铺满一行。
   const nothing = !state.projects.length && !state.tasks.length && !actionItems().all.length;
   const body = nothing ? `${homeFresh()}${homeCalendar()}` : (()=>{
-    const side = homeWaiting(), work = `<div class="home-grid${side ? '' : ' is-solo'}"><div class="home-main">${homeWork()}</div>${side ? `<aside class="home-side">${side}</aside>` : ''}</div>`;
-    // 顺序跟着角色走：组长和管理员先看项目（哪里要管），成员先看自己手上的事（要做什么），项目排在后面当背景。
-    return (canRootTask() ? `${homeProjects()}${work}` : `${work}${homeProjects()}`)+homeCalendar();
+    // 第三十七版：四块内容的顺序和去留由自己定（custom.js 的 homeFlow）；默认顺序仍然跟着角色走。
+    return homeFlow();
   })();
   // 问候语和日期写在首页封面上（cover.js）；封面隐藏了就是原来那一行字，鼠标移上去有「添加封面」。
   const helloText = `<h1>${hello}，${esc(state.user.name)}</h1><p><span>${todayDate()}</span><span class="home-wk">周${'日一二三四五六'[now.getDay()]}</span></p>`;

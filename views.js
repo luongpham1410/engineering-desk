@@ -36,13 +36,17 @@ function viewOf(page){return page==='tasks' && filters.tasks.scope==='dispatch' 
 function viewScopes(page){
   if(page==='drawings') return [['all','全部'],['mine','与我有关'],['loose','未关联任务']];
   const waiting = (state.dispatch_requests || []).filter(r=>r.status==='pending').length;
+  // 范围只有三个：我负责、我派发、全部。「待我处理」并进「我负责」（做完的在已完成一列里）；跨组申请只在有申请的时候出现。
+  if(page==='tasks') return [['mine','我负责'],...(state.tasks.some(t=>t.created_by===state.user.id) ? [['assigned','我派发']] : []),['all','全部'],...((state.dispatch_requests || []).length ? [['dispatch',`跨组申请 ${waiting}`]] : [])];
   return [['open','待我处理'],['mine','我负责'],['assigned','我派发'],['all','全部'],['dispatch',`跨组申请 ${waiting}`]];
 }
 
 /* ---------- 页面骨架：标题、视图页签、范围与筛选、内容 ---------- */
 function viewTabs(page){
   const view = viewOf(page), dispatch = page==='tasks' && filters.tasks.scope==='dispatch';
-  const ordered = typeof tabOrder==='function' ? tabOrder(page,VIEWS[page]) : VIEWS[page];
+  let ordered = typeof tabOrder==='function' ? tabOrder(page,VIEWS[page]) : VIEWS[page];
+  // 任务页平时只摆三种看法：看板、清单、日历。表格和甘特图在「显示设置」里，选了以后才多出一个页签。
+  if(page==='tasks') ordered = [...TASK_MAIN_VIEWS.map(id=>VIEWS.tasks.find(([key])=>key===id)),...VIEWS.tasks.filter(([key])=>!TASK_MAIN_VIEWS.includes(key) && key===view)];
   return `<div class="view-tabs" role="tablist" aria-label="视图" data-tabs="${page}">${ordered.map(([id,label,symbol])=>`<button type="button" role="tab" class="view-tab vt-${id}" draggable="true" data-action="view-tab" data-page="${page}" data-id="${id}" aria-selected="${view===id}"${dispatch && id!=='list' ? ' disabled' : ''}>${icon(symbol)}<span>${label}</span></button>`).join('')}</div>`;
 }
 function workPage(page){
@@ -50,7 +54,11 @@ function workPage(page){
     // 第一次进入：自己名下有任务就先看自己的，没有（多为管理员）就看全部。
     viewState.scoped = true;
     filters.tasks.scope = state.tasks.some(taskMine) ? 'mine' : 'all';
+    // 上次用的视图记在账号上；第一次进来是看板。
+    const saved = tasksPrefs().view;
+    viewState.tasks = VIEWS.tasks.some(([key])=>key===saved) ? saved : 'board';
   }
+  if(page==='tasks' && filters.tasks.scope==='open') filters.tasks.scope = 'mine';
   const view = viewOf(page), f = filters[page];
   const active = state.projects.some(p=>p.status!=='closed');
   const actions = page==='tasks'
@@ -61,7 +69,7 @@ function workPage(page){
   const tools = page==='tasks'
     ? searchBar(page,'搜索任务名称、项目、负责人',taskStatus,true)
     : searchBar(page,'搜索图纸包名称、图号、名称、项目',drawingStatus,true);
-  return `${pageHead(nav[page][0],'',actions)}<section class="work" aria-label="${nav[page][0]}">${tabsHtml}<div class="view-tools${page==='tasks' ? ' vt-2' : ''}">${scope}${page==='tasks' && f.scope!=='dispatch' ? peopleFilter(page) : ''}${tools}</div>${page==='drawings' ? conversionBanner() : ''}<div id="results-${page}" class="view-body view-${view}">${results(page).html}</div></section>${countInit(page)}`;
+  return `${pageHead(nav[page][0],'',actions)}<section class="work" aria-label="${nav[page][0]}">${page==='tasks' ? `<div class="vt-row">${tabsHtml}${f.scope==='dispatch' ? '' : taskFilterMenu(page)}${taskDisplayMenu(page)}</div>` : tabsHtml}<div class="view-tools${page==='tasks' ? ' vt-3' : ''}">${page==='tasks' ? `<div class="vt-lead">${scope}${taskQuick(page)}</div>` : scope}${tools}</div>${page==='drawings' ? conversionBanner() : ''}<div id="results-${page}" class="view-body view-${view}">${results(page).html}</div></section>${countInit(page)}`;
 }
 
 /* ---------- 取数：与列表视图同一套筛选条件 ---------- */
@@ -69,15 +77,15 @@ function workPage(page){
 function viewFilter(page){return inProject(page) ? {...filters[page],project:projectCtx() || '',scope:'all'} : filters[page];}
 function shownTasks(page='tasks'){
   const f = viewFilter(page), uid = state.user.id;
-  return state.tasks.filter(t => (!f.status || t.status===f.status) && (!f.project || String(t.project_id)===f.project) && (!f.who || String(t.assignee_id)===String(f.who))
+  return state.tasks.filter(t => (!f.status || t.status===f.status) && (!f.project || String(t.project_id)===f.project) && (!f.who || String(t.assignee_id)===String(f.who)) && typeMatch(t,f.type) && dueMatch(t,f.due)
     && (f.scope==='all' || (f.scope==='mine' && taskMine(t)) || (f.scope==='open' && taskMine(t) && t.status!=='done') || (f.scope==='assigned' && t.created_by===uid))
     && matches(f.q,t.title,taskKey(t),t.description,projectName(t.project_id),memberName(t.assignee_id),memberName(t.created_by))).sort(byDue);
 }
 // 个人任务只有本人看得到：范围是「待我处理」或「我负责」、且没有按项目筛选时，才和派发的任务排在一起。
 function shownPersonal(page){
   const f = viewFilter(page);
-  if(inProject(page) || !['open','mine'].includes(f.scope) || f.project || f.who) return [];
-  return myPersonalTasks().filter(t => (!f.status || t.status===f.status) && (f.scope==='mine' || t.status!=='done') && matches(f.q,t.title,t.description)).map(t=>({...t,personal:true}));
+  if(inProject(page) || !['open','mine'].includes(f.scope) || f.project || f.who || f.type) return [];
+  return myPersonalTasks().filter(t => (!f.status || t.status===f.status) && (f.scope==='mine' || t.status!=='done') && dueMatch(t,f.due) && matches(f.q,t.title,t.description)).map(t=>({...t,personal:true}));
 }
 function shownDrawings(page='drawings'){
   const f = viewFilter(page);
@@ -215,17 +223,18 @@ function taskBoard(items,page='tasks'){
   const tick = (id,done,can) => can || done ? `<button type="button" class="ck-box jc-done" data-action="view-check" data-id="${id}" data-done="${done ? 1 : 0}" aria-pressed="${done}" aria-label="${done ? '标为未完成' : '标为已完成'}" title="${done ? '标为未完成' : '标为已完成'}"${can ? '' : ' disabled'}>${icon('check')}</button>` : '';
   const box = (id,done,can) => `<button type="button" class="ck-box" data-action="view-check" data-id="${id}" data-done="${done ? 1 : 0}" aria-pressed="${done}" aria-label="${done ? '标为未完成' : '标为已完成'}" title="${can ? (done ? '标为未完成' : '标为已完成') : '仅负责人可以更新'}"${can ? '' : ' disabled'}>${icon('check')}</button>`;
   const face = id => member(id) ? `<span class="pc-face is-link" role="button" tabindex="-1" data-action="view-person" data-id="${id}" title="${esc(memberName(id))}">${avatar(member(id))}</span>` : '';
+  const byType = taskGroup()==='type';
   const card = t => {
     const done = t.status==='done';
     if(t.personal) return `<li><article class="kb-card tk-card jc${done ? ' is-done' : ''}" role="button" tabindex="0" data-action="personal" data-id="${t.id}" draggable="true" data-drag="p${t.id}"><h4>${esc(t.title)}</h4><p class="kb-chips">${chip('个人任务')}</p><footer><span class="jc-key"><i class="ty own" aria-hidden="true"></i></span><span class="kb-facts">${done ? '' : dueLabel(t)}${face(state.user.id)}</span></footer>${tick(`p${t.id}`,done,true)}</article></li>`;
-    const chips = `${inProject(page) ? '' : projectChip(t.project_id)}${typeof parentChip==='function' ? parentChip(t) : ''}${receiptChip(t)}`;
-    const docs = typeof taskDocLine==='function' ? taskDocLine(t) : '';
-    const kids = typeof taskKids==='function' ? taskKids(t) : [];
+    const chips = `${byType ? tag(taskStatus,t.status) : ''}${inProject(page) || !cardShow('project') ? '' : projectChip(t.project_id)}${cardShow('type') && !byType ? typeChip(t) : ''}${typeof parentChip==='function' ? parentChip(t) : ''}${receiptChip(t)}`;
+    const docs = cardShow('docs') && typeof taskDocLine==='function' ? taskDocLine(t) : '';
+    const kids = cardShow('subs') && typeof taskKids==='function' ? taskKids(t) : [];
     const open = kids.length && viewState.openSubs.has(String(t.id));
     // 子任务：卡片上是一个数（完成数/总数），点一下就在卡片里展开清单，不用离开看板（Asana 的做法）。
     const subs = kids.length ? `<button type="button" class="kb-badge${open ? ' is-on' : ''}" data-action="view-sub-toggle" data-id="${t.id}" data-page="${page}" aria-expanded="${Boolean(open)}" title="子任务">${icon('checklist')}<span>${kids.filter(k=>k.status==='done').length}/${kids.length}</span></button>` : '';
     const list = open ? `<ul class="kb-subs">${kids.map(k=>`<li class="${k.status==='done' ? 'is-done' : ''}">${box(k.id,k.status==='done',k.can_update)}<button type="button" class="kb-subname" data-action="task" data-id="${k.id}">${esc(k.title)}</button>${face(k.assignee_id)}</li>`).join('')}</ul>` : '';
-    return `<li><article class="kb-card tk-card jc${done ? ' is-done' : ''}" role="button" tabindex="0" data-action="task" data-id="${t.id}"${t.can_update ? ` draggable="true" data-drag="${t.id}"` : ''}><h4>${esc(t.title)}</h4>${chips ? `<p class="kb-chips">${chips}</p>` : ''}${docs ? `<p class="tk-progress">${docs}</p>` : ''}<footer>${taskKeyHtml(t)}<span class="kb-facts">${subs}${done ? '' : dueLabel(t)}${face(t.assignee_id)}</span></footer>${tick(t.id,done,t.can_update)}${list}</article></li>`;
+    return `<li><article class="kb-card tk-card jc${done ? ' is-done' : ''}" role="button" tabindex="0" data-action="task" data-id="${t.id}"${t.can_update ? ` draggable="true" data-drag="${t.id}"` : ''}><h4>${esc(t.title)}</h4>${chips ? `<p class="kb-chips">${chips}</p>` : ''}${docs ? `<p class="tk-progress">${docs}</p>` : ''}<footer>${cardShow('key') ? taskKeyHtml(t) : '<span class="jc-key"></span>'}<span class="kb-facts">${subs}${done ? '' : dueLabel(t)}${face(t.assignee_id)}</span></footer>${tick(t.id,done,t.can_update)}${list}</article></li>`;
   };
   // 每一列的底部都能新建：能派发的人派发任务（新任务落在这一列的状态）；不能派发的人在「进行中」加个人任务。已完成一列不新建。
   const add = key => key==='done' ? '' : dispatch ? `<button type="button" class="kb-add" data-action="new-task" data-status="${key}"${addAttrs(page)}>${icon('plus')}<span>派发任务</span></button>`
@@ -235,6 +244,14 @@ function taskBoard(items,page='tasks'){
     const plus = key==='done' ? '' : dispatch ? `<button type="button" class="kb-plus" data-action="new-task" data-status="${key}"${addAttrs(page)} aria-label="派发任务" title="派发任务">${icon('plus')}</button>` : personal && key==='progress' ? `<button type="button" class="kb-plus" data-action="new-personal" aria-label="新建个人任务" title="新建个人任务">${icon('plus')}</button>` : '';
     return `<section class="kb-col" data-drop="${key}" aria-label="${taskStatus[key][0]}"><header><i class="st-ico ${taskStatus[key][1]}" data-k="${key}" aria-hidden="true"></i><span class="kb-name">${taskStatus[key][0]}</span><b>${list.length}</b>${plus}</header><ul>${list.map(card).join('') || `<li class="kb-none" aria-hidden="true"></li>`}</ul>${add(key)}</section>`;
   };
+  if(byType){
+    // 按类型分列：输入、采购申请、图纸、物料清单、输出，最后是还没分类的。状态写在卡片上；这种分法不能拖动改状态。
+    const typeColumn = ([key,label]) => {
+      const list = items.filter(t=>!t.personal && (t.task_type || '')===key);
+      return `<section class="kb-col kb-type${key ? '' : ' is-loose'}" aria-label="${label}"><header><span class="kb-name">${label}</span><b>${list.length}</b></header><ul>${list.map(card).join('') || `<li class="kb-none" aria-hidden="true"></li>`}</ul></section>`;
+    };
+    return `<div class="kb kb-by-type" data-board="tasks">${[...TASK_TYPES,['','未分类']].filter(([key])=>key || items.some(t=>!t.personal && !t.task_type)).map(typeColumn).join('')}</div>`;
+  }
   return `<div class="kb" data-board="tasks">${Object.keys(taskStatus).filter(key=>!f.status || key===f.status).map(column).join('')}</div>`;
 }
 async function moveTask(id,status){
@@ -455,6 +472,7 @@ function viewAction(button,action,id){
   if(action==='tab'){
     if(!VIEWS[page]?.some(([key])=>key===id)) return;
     viewState[page] = id;
+    if(page==='tasks') tasksPrefSet({view:id});
     viewState.ganttLeft = null;
     render();
     document.querySelector(`.view-tab[data-id="${id}"]`)?.focus({preventScroll:true});

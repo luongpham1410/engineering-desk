@@ -3890,3 +3890,313 @@ a.th-name:hover{color:var(--fg-1868DB);text-decoration:underline}
 :root[data-theme] .toast:not([hidden]){animation:toast-in .2s var(--ease)}
 @media (prefers-reduced-motion:reduce){:root[data-theme] dialog[open],:root[data-theme] dialog[open].is-closing,:root[data-theme] .toast:not([hidden]),.th-item.is-new{animation:none}}
 
+
+
+/* ============ 48. 第三十七版：强调色、任务类型、各小组的工作、首页编辑、任务页的显示面板 ============ */
+/* 强调色：只换蓝色那一组变量（按钮、链接、选中）。逾期红、等待黄、完成绿不变，所以哪种强调色都不会和状态混在一起。
+   每种颜色在浅色和深色下各有一组，文字对底色的对比度都在 4.5 以上（配色时逐项算过）。 */
+:root[data-theme=light][data-accent=teal]{--blue:#0B7285;--blue-hover:#095C6B;--blue-light:#E2F4F7;--action:#0B7285;--action-hover:#095C6B;--focus:#0B7285;--nav-active:#E2F4F7;--nav-ink:#0B7285;--step:#0B7285;--bg-1868DB:#0B7285;--fg-1868DB:#0B7285;--ln-1868DB:#0B7285;--bg-1558BC:#095C6B;--fg-1558BC:#095C6B;--bg-144794:#095C6B;--fg-144794:#095C6B;--bg-E9F2FE:#E2F4F7;--ln-E9F2FE:#E2F4F7;--bg-CFE1FD:#C4E2E7}
+:root[data-theme=dark][data-accent=teal]{--blue:#6FD3E3;--blue-hover:#9BE1EC;--blue-light:#12404A;--action:#128296;--action-hover:#1795AB;--focus:#6FD3E3;--nav-active:#12404A;--nav-ink:#9BE1EC;--step:#1795AB;--bg-1868DB:#128296;--fg-1868DB:#6FD3E3;--ln-1868DB:#1795AB;--bg-1558BC:#1795AB;--fg-1558BC:#9BE1EC;--bg-144794:#1795AB;--fg-144794:#9BE1EC;--bg-E9F2FE:#12404A;--ln-E9F2FE:#12404A;--bg-CFE1FD:#1F555F}
+:root[data-theme=light][data-accent=indigo]{--blue:#4650C8;--blue-hover:#353D9E;--blue-light:#ECEDFB;--action:#4650C8;--action-hover:#353D9E;--focus:#4650C8;--nav-active:#ECEDFB;--nav-ink:#4650C8;--step:#4650C8;--bg-1868DB:#4650C8;--fg-1868DB:#4650C8;--ln-1868DB:#4650C8;--bg-1558BC:#353D9E;--fg-1558BC:#353D9E;--bg-144794:#353D9E;--fg-144794:#353D9E;--bg-E9F2FE:#ECEDFB;--ln-E9F2FE:#ECEDFB;--bg-CFE1FD:#D5D7F4}
+:root[data-theme=dark][data-accent=indigo]{--blue:#A5ADFF;--blue-hover:#C3C8FF;--blue-light:#262B66;--action:#5661DE;--action-hover:#6F79E6;--focus:#A5ADFF;--nav-active:#262B66;--nav-ink:#BCC2FF;--step:#6F79E6;--bg-1868DB:#5661DE;--fg-1868DB:#A5ADFF;--ln-1868DB:#6F79E6;--bg-1558BC:#6F79E6;--fg-1558BC:#BCC2FF;--bg-144794:#6F79E6;--fg-144794:#BCC2FF;--bg-E9F2FE:#262B66;--ln-E9F2FE:#262B66;--bg-CFE1FD:#383D7B}
+:root[data-theme=light][data-accent=plum]{--blue:#9A3B93;--blue-hover:#782C73;--blue-light:#F8EBF7;--action:#9A3B93;--action-hover:#782C73;--focus:#9A3B93;--nav-active:#F8EBF7;--nav-ink:#9A3B93;--step:#9A3B93;--bg-1868DB:#9A3B93;--fg-1868DB:#9A3B93;--ln-1868DB:#9A3B93;--bg-1558BC:#782C73;--fg-1558BC:#782C73;--bg-144794:#782C73;--fg-144794:#782C73;--bg-E9F2FE:#F8EBF7;--ln-E9F2FE:#F8EBF7;--bg-CFE1FD:#EBD2E9}
+:root[data-theme=dark][data-accent=plum]{--blue:#E5A3E0;--blue-hover:#EEC0EA;--blue-light:#4A2147;--action:#A8459F;--action-hover:#BA5CB2;--focus:#E5A3E0;--nav-active:#4A2147;--nav-ink:#EBB8E7;--step:#BA5CB2;--bg-1868DB:#A8459F;--fg-1868DB:#E5A3E0;--ln-1868DB:#BA5CB2;--bg-1558BC:#BA5CB2;--fg-1558BC:#EBB8E7;--bg-144794:#BA5CB2;--fg-144794:#EBB8E7;--bg-E9F2FE:#4A2147;--ln-E9F2FE:#4A2147;--bg-CFE1FD:#60335C}
+:root[data-theme=light][data-accent=slate]{--blue:#44546F;--blue-hover:#2C3E5D;--blue-light:#EBEEF2;--action:#44546F;--action-hover:#2C3E5D;--focus:#44546F;--nav-active:#EBEEF2;--nav-ink:#44546F;--step:#44546F;--bg-1868DB:#44546F;--fg-1868DB:#44546F;--ln-1868DB:#44546F;--bg-1558BC:#2C3E5D;--fg-1558BC:#2C3E5D;--bg-144794:#2C3E5D;--fg-144794:#2C3E5D;--bg-E9F2FE:#EBEEF2;--ln-E9F2FE:#EBEEF2;--bg-CFE1FD:#D4D8E0}
+:root[data-theme=dark][data-accent=slate]{--blue:#B6C2CF;--blue-hover:#D0D8E0;--blue-light:#2C333A;--action:#5A6B87;--action-hover:#6C7D99;--focus:#B6C2CF;--nav-active:#2C333A;--nav-ink:#C7D1DB;--step:#6C7D99;--bg-1868DB:#5A6B87;--fg-1868DB:#B6C2CF;--ln-1868DB:#6C7D99;--bg-1558BC:#6C7D99;--fg-1558BC:#C7D1DB;--bg-144794:#6C7D99;--fg-144794:#C7D1DB;--bg-E9F2FE:#2C333A;--ln-E9F2FE:#2C333A;--bg-CFE1FD:#3F474F}
+.accent-options{margin:16px 0 0;padding:0;border:0}.accent-options legend{padding:0;margin-bottom:8px;font-size:13px;font-weight:600}
+.ac-row{display:flex;flex-wrap:wrap;gap:8px}
+.ac-sw{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:4px 12px 4px 8px;border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--text);font:inherit;font-size:13px;cursor:pointer}
+.ac-sw:hover{background:var(--hover)}.ac-sw i{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1px #0000001f}
+.ac-sw[aria-pressed=true]{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue);font-weight:600}
+.ac-blue i{background:#1868DB}
+.ac-teal i{background:#0B7285}
+.ac-indigo i{background:#4650C8}
+.ac-plum i{background:#9A3B93}
+.ac-slate i{background:#44546F}
+.ac-hint{margin:8px 0 0;font-size:12.5px;line-height:1.5;color:var(--muted)}
+
+/* 侧栏：三个最常用的入口和其余的之间有一条线；收成图标栏以后不再列出每个项目 */
+.lk-div{height:0;margin:8px 12px;border:0;border-top:1px solid var(--hair)}
+.lk.is-rail .lk-div{margin:8px 10px}
+.lk.is-rail .lk-projects :is(.lk-row,.lk-all,.lk-none){display:none}
+:root[data-theme] .jr.is-rail .lk-link[data-within]{background:var(--bg-E9F2FE);color:var(--fg-1868DB)}
+.sn-row.is-line{min-height:36px}
+.sn-rule{grid-column:2;height:0;border-top:2px solid var(--line)}
+
+/* 进度条 */
+.pg{display:block;flex:1 1 auto;min-width:40px;height:6px;border-radius:3px;background:var(--gray-light);overflow:hidden}
+.pg>i{display:block;height:100%;border-radius:3px;background:var(--blue);transition:width .2s var(--ease)}
+.pg.is-late>i{background:var(--danger)}
+.pg.is-big{height:8px;border-radius:4px}.pg.is-big>i{border-radius:4px}
+.pp-fact .pg{flex:0 0 100%;margin-top:6px}
+.pp-sub{font-size:12.5px;font-weight:400;color:var(--muted)}
+
+/* 任务类型 */
+.chip.ty-chip{background:var(--gray-light);color:var(--text)}
+.ty-select{min-height:28px;max-width:100%}
+
+/* 项目概览：各小组的工作 */
+.dc-teams{grid-column:span 12}
+.tm-wrap{overflow-x:auto}
+.tm{width:100%;min-width:700px;border-collapse:collapse;font-size:13px}
+.tm th,.tm td{padding:10px 8px;border-bottom:1px solid var(--hair);text-align:left;vertical-align:middle}
+.tm thead th{padding-top:2px;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}
+.tm tbody tr:last-child>*{border-bottom:0}
+.tm th:first-child,.tm td:first-child{padding-left:0}
+.tm tbody th{font-weight:600;white-space:nowrap}
+.tm .tm-h,.tm .tm-c{width:9.5%;text-align:center;padding-left:4px;padding-right:4px}
+.tm-who{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%}
+.tm-name{max-width:8em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tm-p{width:26%;min-width:170px}
+.tm-pct{display:flex;align-items:center;gap:8px}
+.tm-pct b{flex:0 0 3em;font-weight:600;font-variant-numeric:tabular-nums}
+.tm-p>.wait{display:inline-block;margin-top:4px}
+.tm-c button{display:inline-flex;flex-direction:column;align-items:center;gap:2px;min-width:48px;padding:4px 6px;border:0;border-radius:6px;background:none;color:inherit;font:inherit;cursor:pointer}
+.tm-c button:hover{background:var(--hover)}
+.tm-n{font-variant-numeric:tabular-nums}.tm-n b{font-weight:600}.tm-n i{font-style:normal;color:var(--muted)}
+.tm-c.is-done .tm-n b{color:var(--green)}
+.tm-ok{display:inline-flex;color:var(--green)}.tm-ok svg{width:14px;height:14px}
+.tm-c.is-none{color:var(--muted)}
+.tm-note{margin:10px 0 0;font-size:12.5px;line-height:1.5;color:var(--muted)}
+
+/* 首页的项目卡片（精简版） */
+.pc.is-lean{grid-template-rows:auto auto auto 1fr auto;gap:12px}
+.pc-prog{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px 12px}
+.pc-pct{display:inline-flex;align-items:baseline;white-space:nowrap}
+.pc-pct b{font-size:24px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;color:var(--text)}
+.pc-pct i{margin-left:2px;font-style:normal;font-size:13px;color:var(--muted)}
+.pc-frac{grid-column:1/-1;font-size:12.5px;color:var(--muted)}
+.pt{display:grid;align-content:start;gap:8px;margin:0;padding:12px 0 0;border-top:1px solid var(--hair);list-style:none}
+.pt li{display:grid;grid-template-columns:minmax(2.6em,4.2em) minmax(0,1fr) 2.8em;align-items:center;gap:8px;font-size:12.5px;color:var(--text)}
+.pt li:has(.wait){grid-template-columns:minmax(2.6em,4.2em) minmax(0,1fr) 2.8em auto}
+.pt-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pt-pct{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.pt li.pt-more{display:block;color:var(--muted)}
+.pc.is-lean .pc-foot{justify-content:space-between}
+.pc.is-lean .pc-none{font-size:12.5px;color:var(--muted);padding-top:12px;border-top:1px solid var(--hair)}
+
+/* 首页编辑 */
+.hs{position:relative;min-width:0}
+.home-flow>.hs{margin-bottom:16px}
+.home-flow>.hs>.hs-body>:last-child,.home-grid>.hs>.hs-body>:last-child{margin-bottom:0}
+@media (min-width:1101px){.home-grid.is-flip{grid-template-columns:minmax(300px,1fr) minmax(0,1.75fr)}}
+.home-flow.is-editing .hs{padding:8px;border:1px dashed var(--field-line);border-radius:10px;background:var(--raised);cursor:grab}
+.home-flow.is-editing .hs:active{cursor:grabbing}
+.home-flow.is-editing .hs-body{position:relative;max-height:240px;overflow:hidden;border-radius:6px;pointer-events:none;user-select:none}
+.home-flow.is-editing .hs-body::after{content:"";position:absolute;inset:auto 0 0;height:56px;background:linear-gradient(transparent,var(--raised))}
+.hs-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px;margin-bottom:8px}
+.hs-grip{display:inline-flex;align-items:center;gap:6px;min-width:0;font-size:13px;color:var(--muted)}
+.hs-grip svg{width:16px;height:16px;flex:none}.hs-grip b{font-weight:600;color:var(--text)}
+.hs-btns{display:inline-flex;align-items:center;gap:4px}
+.hs-up svg{transform:rotate(180deg)}
+.hs-remove{display:grid;place-items:center;width:24px;height:24px;margin-left:6px;padding:0 0 2px;border:0;border-radius:50%;background:var(--danger);color:#fff;font:600 18px/1 inherit;cursor:pointer}
+:root[data-theme=dark] .hs-remove{color:#1F1F1F}
+.hs-remove:hover{filter:brightness(.92)}
+.hs.is-drag{opacity:.45}
+.hs.drop-before{box-shadow:0 -4px 0 -1px var(--blue)}.hs.drop-after{box-shadow:0 4px 0 -1px var(--blue)}
+.home-grid:not(.is-solo)>.hs.drop-before{box-shadow:-4px 0 0 -1px var(--blue)}.home-grid:not(.is-solo)>.hs.drop-after{box-shadow:4px 0 0 -1px var(--blue)}
+.he-bar{position:sticky;top:8px;z-index:6;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin-bottom:16px;padding:8px 8px 8px 12px;border:1px solid var(--blue);border-radius:8px;background:var(--blue-light);box-shadow:var(--pop)}
+.he-tip{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--text)}.he-tip svg{width:16px;height:16px;flex:none;color:var(--blue)}
+.he-acts{display:inline-flex;gap:8px}
+.he-tray{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:16px;padding:12px;border:1px dashed var(--field-line);border-radius:10px}
+.he-k{margin-right:4px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.he-add{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:4px 14px 4px 10px;border:1px dashed var(--field-line);border-radius:16px;background:var(--panel);color:var(--text);font:inherit;font-size:13px;cursor:pointer}
+.he-add svg{width:14px;height:14px}.he-add:hover{border-style:solid;border-color:var(--blue);color:var(--blue)}
+.home-edit{display:flex;justify-content:center;padding:0 0 16px}
+.home-edit .text-button{display:inline-flex;align-items:center;gap:6px;font-size:13px}.home-edit svg{width:14px;height:14px}
+.hs-empty{display:flex;align-items:center;gap:8px;padding:20px;border:1px solid var(--hair);border-radius:8px;background:var(--panel);font-size:13px;color:var(--muted)}
+.hs-empty svg{width:16px;height:16px;flex:none}
+.hs-empty.is-all{flex-direction:column;gap:12px;padding:40px 20px}
+@media (prefers-reduced-motion:no-preference){.home-flow.is-editing .hs{animation:rise-in .2s var(--ease) both}}
+
+/* 任务页：视图页签旁边的「显示」，范围旁边的快捷筛选 */
+.vt-row{display:flex;align-items:center;gap:12px}
+.vt-row>.view-tabs{flex:1 1 auto;min-width:0}
+.tk-display{position:relative;flex:none}
+.tk-display>summary svg{width:16px;height:16px}
+:root[data-theme] .menu-list.dp{right:0;left:auto;display:grid;gap:16px;width:320px;max-width:calc(100vw - 32px);padding:12px}
+.dp h4{margin:0 0 8px;font-size:12px;font-weight:600;color:var(--muted)}
+.dp-note{margin:8px 0 0;font-size:12.5px;line-height:1.5;color:var(--muted)}
+.dp-chips{display:flex;flex-wrap:wrap;gap:6px}
+.dp-chip{display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:2px 10px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--muted);font:inherit;font-size:13px;cursor:pointer}
+.dp-chip svg{display:none;width:14px;height:14px}
+.dp-chip[aria-pressed=true]{border-color:var(--blue);background:var(--blue-light);color:var(--blue);font-weight:500}
+.dp-chip[aria-pressed=true] svg{display:block}
+.dp footer{padding-top:8px;border-top:1px solid var(--hair)}
+.vt-lead{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.chips.tq{display:inline-flex;flex-wrap:nowrap;gap:6px}
+.chips.tq button.is-late[aria-pressed=false] b{color:var(--danger)}
+.kb-by-type .kb-col>header .kb-name{font-weight:600}
+
+.tk-display>summary{display:inline-flex;flex-direction:row;align-items:center;gap:6px;list-style:none;white-space:nowrap}
+.tk-display>summary::-webkit-details-marker{display:none}
+.chips.tq[hidden]{display:none}
+:root[data-theme] .work>.view-tools .bar-left{flex-wrap:wrap;row-gap:8px}
+:root[data-theme] .work>.view-tools .bar-left>.search{flex:1 1 220px;min-width:200px;max-width:360px}
+:root[data-theme] .work>.view-tools .bar-left>select.filter,:root[data-theme] .work>.view-tools .bar-left>.combo{max-width:170px}
+.pt:has(.wait) li{grid-template-columns:minmax(2.6em,4.2em) minmax(0,1fr) 2.8em 4.4em}
+.pt li>.wait{justify-self:start}
+
+:root[data-theme] .work>.view-tools .bar-left>.search{flex:1 1 190px;min-width:170px}
+:root[data-theme] .work>.view-tools .bar-left>select.filter,:root[data-theme] .work>.view-tools .bar-left>.combo{max-width:148px}
+.hs-empty b{font-weight:600;color:var(--text)}
+.vt-2>.vt-lead{grid-column:1/-1}
+.vt-2>.vt-lead+.bar{grid-column:1/-1}
+.home-flow>.hs>:last-child{margin-bottom:0}
+.home-flow.is-editing .home-side{min-height:0}
+.home-flow.is-editing .hs-body>.home-panel{position:static;width:auto}
+.home-side>.home-panel:only-child{grid-column:1/-1}
+
+/* ============ 49. 第三十八版：项目概览的工作流看板、任务弹窗分主次、任务页精简 ============ */
+/* 各小组一行：小组名、进度、牵头人。点一个就只看这个小组 */
+.ws{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:0 0 16px}
+.ws-chip{display:grid;gap:8px;min-width:0;padding:12px;border:1px solid var(--hair);border-radius:8px;background:var(--panel);color:var(--text);font:inherit;text-align:left;cursor:pointer;transition:border-color .15s var(--ease),box-shadow .15s var(--ease)}
+.ws-chip:hover{border-color:var(--field-line)}
+.ws-chip[aria-pressed=true]{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
+.ws-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.ws-team{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ws-pct{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.ws-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:22px;font-size:12.5px;color:var(--muted)}
+.ws-lead{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.ws-lead>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ws-lead .avatar{flex:none}
+/* 工作流看板 */
+.wb{margin:0 0 16px;padding:16px;border:1px solid var(--hair);border-radius:8px;background:var(--panel)}
+.wb-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0 0 12px}
+.wb-head h3{margin:0;font-size:15px;font-weight:600}
+.wb-head .wb-all{margin-left:auto}
+.wb-kb{align-items:flex-start}
+.wb-col>header{flex-wrap:wrap;row-gap:2px}
+.wb-col>header b{font-weight:500;font-variant-numeric:tabular-nums;color:var(--muted)}
+.wb-col>.pg.wb-bar{flex:none;height:3px;margin:0 8px 8px;min-width:0}
+.wb-col.is-empty>.pg.wb-bar{visibility:hidden}
+.wb-col>ul{min-height:44px}
+.wb-card h4{margin:0 0 8px}
+.wb-card footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.wb-none,.wb-note{padding:10px 8px;font-size:12.5px;line-height:1.5;color:var(--muted);list-style:none}
+.wb-more{list-style:none}
+.wb-more button{display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:2px 6px;border:0;border-radius:4px;background:none;color:var(--muted);font:inherit;font-size:12.5px;cursor:pointer}
+.wb-more button:hover{background:var(--hover);color:var(--text)}
+.wb-more svg{width:14px;height:14px;transition:transform .15s var(--ease)}
+.wb-more button[aria-expanded=true] svg{transform:rotate(90deg)}
+
+/* 任务弹窗：左边是要动手的，右边是看一眼的 */
+dialog.tk-dialog .dl-main>.detail-section{margin-top:24px}
+dialog.tk-dialog .dl-main>.detail-section>h3{font-size:15px}
+dialog.tk-dialog .dl-side{padding:12px 14px}
+dialog.tk-dialog .dl-side>.detail-section{margin:12px 0 0;padding:12px 0 0;border-top:1px solid var(--hair)}
+dialog.tk-dialog .dl-side>.detail-section>h3{margin:0 0 8px;font-size:12px;font-weight:600;color:var(--muted)}
+dialog.tk-dialog .dl-side .dx-none{display:none}
+dialog.tk-dialog .dl-side .doc-add{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+dialog.tk-dialog .dl-side .th-none{padding:8px 10px;font-size:12.5px}
+dialog.tk-dialog .dl-side .th-add{margin-left:auto}
+/* 进度条竖着排在资料栏最上面 */
+.tk-steps.is-side{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-flow:row;gap:10px;margin:0 0 12px;padding:0 0 12px;border-radius:0;border-bottom:1px solid var(--hair);background:none}
+.tk-steps.is-side li{grid-template-columns:20px minmax(0,auto) minmax(0,1fr);column-gap:8px;padding:0;overflow:visible}
+.tk-steps.is-side li::after{left:9px;right:auto;top:22px;width:2px;height:10px}
+.tk-steps.is-side li:last-child::after{display:none}
+.tk-steps.is-side b{grid-column:2;padding:0;background:none}
+.tk-steps.is-side small{grid-column:3;grid-row:1;justify-content:flex-end;min-height:0;text-align:right}
+/* 子任务：能加的人直接看到那一行输入，不再摆一段说明和第二个按钮 */
+dialog.tk-dialog .sub-list>.sub-none:has(+.sub-new){display:none}
+dialog.tk-dialog .sub-section .sub-open{display:none}
+dialog.tk-dialog .sub-list:not(:has(ul))>.sub-new{border-top:0}
+/* 评论：输入框和这一栏的左边对齐；没有评论时不摆一个空框 */
+:root[data-theme] .th-form{grid-template-columns:minmax(0,1fr);gap:0}
+.th-talk:has(.th-form) .th-talk-body>.th-none{display:none}
+.th-talk .th-talk-body:not(:empty){margin-bottom:12px}
+
+/* 任务页：视图页签右边两个按钮；范围和搜索在同一行 */
+:root[data-theme] .view-tools.vt-3{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
+.vt-3>.bar{flex:1 1 320px;max-width:520px;min-width:0}
+:root[data-theme] .vt-3 .bar-left{flex-wrap:nowrap}
+.vt-3 .bar-left>:is(select,.combo):has([data-filter=status]),.vt-3 .bar-left>select[data-filter=status]{display:none}
+.tk-filter{position:relative;flex:none}
+.tk-filter>summary{display:inline-flex;flex-direction:row;align-items:center;gap:6px;list-style:none;white-space:nowrap}
+.tk-filter>summary::-webkit-details-marker{display:none}
+.tk-filter>summary svg{width:16px;height:16px}
+.tk-n{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--blue);color:var(--action-text);font-size:11px;font-weight:600}
+.dp select.filter,.dp .combo{width:100%;max-width:none}
+.dp-chip.is-view svg{display:block}
+dialog.tk-dialog .dl-side{padding-top:14px}
+.tk-steps.is-side li{min-height:20px}
+@media (max-width:860px){dialog.tk-dialog .dl-side{order:0}}
+:root[data-theme] dialog.tk-dialog .dl-side{padding:14px 14px 12px}
+/* 窄窗口里「添加子任务」那一行：名称占一整行，负责人、日期和按钮排在下一行，不再挤成一条缝 */
+@media (max-width:860px){
+  .sub-new{display:flex;flex-wrap:wrap;align-items:center}
+  .sub-new>input[name=title]{flex:1 1 calc(100% - 40px);min-width:0}
+  .sub-new>.combo{flex:1 1 150px;min-width:130px}
+  .sub-new>input[name=due]{flex:0 1 150px;min-width:130px}
+  .sub-new>.sub-error{flex:1 1 100%}
+}
+
+/* ============ 50. 第三十九版：工作流一行五格、看板里的小组筛选、任务弹窗里图纸是主角 ============ */
+.wp{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0;padding:0;list-style:none}
+.wp-step{display:grid;gap:4px;min-width:0}
+.wp-name{overflow:hidden;font-size:12px;line-height:16px;color:var(--muted);text-overflow:ellipsis;white-space:nowrap}
+.wp-bar{display:block;height:4px;border-radius:2px;background:var(--gray-light);overflow:hidden}
+.wp-bar>i{display:block;height:100%;border-radius:2px;background:var(--blue)}
+.wp-n{display:inline-flex;align-items:center;gap:2px;font-size:12px;line-height:16px;font-variant-numeric:tabular-nums;color:var(--text)}
+.wp-n svg{width:12px;height:12px}
+.wp-step.is-done .wp-bar>i{background:var(--ok)}
+.wp-step.is-done .wp-n{color:var(--green)}
+.wp-step.is-late .wp-n{color:var(--danger);font-weight:600}
+.wp-step.is-none .wp-n,.wp-step.is-none .wp-name{color:var(--muted);opacity:.7}
+.pc.is-lean{grid-template-rows:auto auto auto auto 1fr}
+.pc.is-lean .wp{padding-top:12px;border-top:1px solid var(--hair)}
+.pc.is-lean .pc-foot{align-self:end;justify-content:flex-start}
+.pc.is-lean .pc-foot .pc-due{margin-left:auto}
+/* 项目弹窗里的工作流 */
+.pk-pipe{margin:16px 0 0;padding:12px 16px 14px;border:1px solid var(--hair);border-radius:8px}
+.pk-pipe h3{margin:0 0 10px;font-size:13px;font-weight:600}
+.pk-pipe .wp{gap:16px}
+.pk-pipe .wp-bar{height:6px;border-radius:3px}
+.pk-pipe .wp-name,.pk-pipe .wp-n{font-size:13px;line-height:18px}
+/* 看板标题旁边的小组筛选 */
+.wb-head{align-items:center}
+.chips.ws{display:inline-flex;flex-wrap:wrap;gap:6px;margin:0}
+.chips.ws button:disabled{cursor:default;opacity:1}
+.wb-team{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:-4px 0 12px;font-size:13px;color:var(--muted)}
+.wb-team b{font-weight:600;color:var(--text)}
+.wb-team .ws-lead{display:inline-flex;align-items:center;gap:6px}
+/* 任务弹窗：还没有图纸时，「上传图纸」是这一页最要紧的一块 */
+dialog.tk-dialog .dl-main>.dx-section:not(:has(.dx)){padding:14px 16px;border:1px dashed var(--field-line);border-radius:8px;background:var(--raised)}
+dialog.tk-dialog .dl-main>.dx-section:not(:has(.dx))>h3{margin:0 0 4px}
+dialog.tk-dialog .dl-main>.dx-section:not(:has(.dx)) .dx-none{margin:0 0 12px;padding:0;border:0;background:none;font-size:13px;color:var(--muted)}
+dialog.tk-dialog .dl-main>.dx-section:not(:has(.dx)) .doc-add>.button:first-child{border-color:var(--action);background:var(--action);color:var(--action-text)}
+dialog.tk-dialog .dl-main>.dx-section:not(:has(.dx)) .doc-add>.button:first-child:hover{border-color:var(--action-hover);background:var(--action-hover)}
+/* 附件是次一级的：没有附件时只有标题和一个按钮，不摆空框 */
+dialog.tk-dialog .dl-main>.th-files-sec .th-files-body>.th-none{padding:0;border:0;font-size:12.5px}
+dialog.tk-dialog .dl-main>.th-files-sec>h3{font-size:14px}
+.pk-pipe{margin-bottom:16px}
+
+/* ============ 51. 第四十版：项目页的快捷筛选（首页的项目卡片见第 52 节） ============ */
+.pj-chips{margin:0 0 16px}
+
+/* ============ 52. 第四十一版：首页的项目小卡片（封面在左，进度在右） ============ */
+.home-projects.hp{margin:4px 0 20px}
+.home-projects.hp>.home-bar{margin:0 0 10px;min-height:32px}
+.hp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0;padding:0;list-style:none}
+@container (max-width:980px){.hp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:540px){.hp-grid{grid-template-columns:minmax(0,1fr)}}
+.hp-grid>li{min-width:0}
+.hp-tile{display:grid;grid-template-columns:96px minmax(0,1fr);min-height:96px;border:1px solid var(--hair);border-radius:8px;background:var(--panel);overflow:hidden;cursor:pointer;transition:border-color .15s var(--ease),box-shadow .15s var(--ease)}
+.hp-tile:hover{border-color:var(--field-line);box-shadow:var(--shadow)}
+.hp-tile:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.hp-tile>.cv.hp-cv{display:block;width:96px;height:100%;min-height:96px;border-radius:0;background-size:cover;background-position:center}
+.hp-text{display:grid;align-content:center;gap:8px;min-width:0;padding:12px 14px}
+.hp-name{overflow:hidden;font-size:14px;font-weight:600;line-height:20px;color:var(--text);text-overflow:ellipsis;white-space:nowrap}
+.hp-prog{display:flex;align-items:center;gap:10px;min-width:0}
+.hp-prog b{flex:none;min-width:2.6em;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.hp-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:18px;font-size:12.5px;color:var(--muted)}
+.hp-flag{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hp-due{flex:none;margin-left:auto;white-space:nowrap}
+.hp-due *+*{margin-left:6px}
+
+/* ============ 53. 第四十二版：工作流看板五列正好排满一行；表格里也看得到任务类型 ============ */
+:root[data-theme] .kb.wb-kb{grid-auto-flow:row;grid-template-columns:repeat(var(--wb-cols,5),minmax(168px,1fr));grid-auto-columns:auto;gap:10px;padding:0}
+.wb-kb>.kb-col{max-height:560px}
+.wb-col.is-empty{background:none;border:1px dashed var(--hair)}
+.wb-col.is-empty>header .kb-name{color:var(--muted)}
+.tt-line>.chip.ty-chip{flex:none;margin-left:6px;font-size:12px}

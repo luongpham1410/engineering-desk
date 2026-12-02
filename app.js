@@ -428,9 +428,9 @@ function render(){
   const hasActive = state.projects.some(p => p.status !== 'closed');
   const create = [canRootTask() && hasActive ? ['派发任务','new-task','task'] : null, canDraw() && hasActive ? ['上传图纸包','drawing-batch','folder'] : null, canDraw() && hasActive ? ['新建单张图纸','new-drawing','file'] : null, ['新建个人任务','new-personal','clock']].filter(Boolean);
   // 外壳照 Jira 的排法：顶栏左边是收起按钮和名称，中间是搜索和「新建」，右边是工具和账号；侧栏是页面、项目列表、资料三段。
-  // 快捷操作只有这一个按钮：点开是全部动作。新建类的在上面，「连续翻图」是看图不是新建，隔一条线放在下面。
+  // 快捷操作只有这一个按钮：点开是全部新建动作。「连续翻图」没人用，第三十七版从这里去掉了（图纸包和项目里仍然可以翻图）。
   const menuItem = ([text,action,symbol]) => `<button type="button" class="menu-item" role="menuitem" data-action="${action}">${icon(symbol)}<span>${text}</span></button>`;
-  const createMenu = `<details class="menu lk-create"><summary class="button primary" title="新建和快捷操作">${icon('plus')}<span>新建</span></summary><div class="menu-list" role="menu">${create.map(menuItem).join('')}<hr class="menu-sep">${menuItem(['连续翻图','viewer-list','layers'])}</div></details>`;
+  const createMenu = `<details class="menu lk-create"><summary class="button primary" title="新建和快捷操作">${icon('plus')}<span>新建</span></summary><div class="menu-list" role="menu">${create.map(menuItem).join('')}</div></details>`;
   root.innerHTML = `<div class="shell lk jr${rail ? ' is-rail' : ''}"><header class="lk-top">
     <div class="lk-lead"><button type="button" class="lk-toggle" data-action="view-side-toggle" aria-label="收起或展开导航" title="收起或展开导航" aria-pressed="${!rail}">${icon('sidebar')}</button><a class="lk-brand" href="#overview" title="首页"><span class="lk-brand-text"><strong><span>工程协同台</span>${session.demo ? '<em class="lk-demo" title="演示环境：这里是样例数据">演示</em>' : ''}</strong><small><span>国际技术部</span></small></span></a></div>
     <div class="lk-mid"><label class="search lk-find-box">${icon('search')}<input type="search" data-quick-find autocomplete="off" aria-label="搜索项目、任务、图纸" placeholder="搜索"><kbd aria-hidden="true">/</kbd></label>${createMenu}</div>
@@ -453,7 +453,7 @@ function searchBar(page, label, statuses, projects=false){
     const choices = new Map((state.dispatch_requests || []).map(r=>[r.project_id,r.project_name]));
     return `<div class="bar"><div class="bar-left"><label class="search">${icon('search')}<input type="search" data-filter-page="${page}" data-filter="q" value="${esc(f.q)}" aria-label="搜索派发申请" placeholder="搜索任务、项目、人员"></label><select class="filter" data-filter-page="${page}" data-filter="project" aria-label="按项目筛选">${option('','所有项目',f.project)}${[...choices].map(([id,name])=>option(id,name,f.project)).join('')}</select><select class="filter" data-filter-page="${page}" data-filter="status" aria-label="按状态筛选">${option('','全部状态',f.status)}${mapOptions(dispatchStatus,f.status)}</select></div><span class="bar-end" id="${page}-result-count" role="status"></span></div>`;
   }
-  return `<div class="bar"><div class="bar-left"><label class="search">${icon('search')}<input type="search" value="${esc(f.q)}" data-filter-page="${page}" data-filter="q" aria-label="${esc(label)}" placeholder="${esc(label)}"></label>${projects ? `<select class="filter" data-filter-page="${page}" data-filter="project" aria-label="按项目筛选">${option('','所有项目',f.project)}${state.projects.map(p => option(p.id,`${p.code} · ${p.name}`,f.project)).join('')}</select>` : ''}<select class="filter" data-filter-page="${page}" data-filter="status" aria-label="${page === 'members' ? '按角色筛选' : '按状态筛选'}">${option('',page === 'members' ? '全部角色' : '全部状态',f.status)}${mapOptions(statuses,f.status)}</select></div><span class="bar-end" id="${page}-result-count" role="status" aria-live="polite"></span></div>`;
+  return `<div class="bar"><div class="bar-left"><label class="search">${icon('search')}<input type="search" value="${esc(f.q)}" data-filter-page="${page}" data-filter="q" aria-label="${esc(label)}" placeholder="${esc(label)}"></label>${projects ? `<select class="filter" data-filter-page="${page}" data-filter="project" aria-label="按项目筛选">${option('','所有项目',f.project)}${state.projects.map(p => option(p.id,`${p.code} · ${p.name}`,f.project)).join('')}</select>` : ''}${page==='ptasks' ? taskTypeFilter(page) : ''}<select class="filter" data-filter-page="${page}" data-filter="status" aria-label="${page === 'members' ? '按角色筛选' : '按状态筛选'}">${option('',page === 'members' ? '全部角色' : '全部状态',f.status)}${mapOptions(statuses,f.status)}</select></div><span class="bar-end" id="${page}-result-count" role="status" aria-live="polite"></span></div>`;
 }
 function miniList(items, variant){
   if(!items.length) return empty(variant === 'tasks' ? '暂无待我处理的任务' : '暂无待处理图纸');
@@ -1128,6 +1128,7 @@ function updateResults(page=navPage()){
   const count = document.querySelector(`#${page}-result-count`);
   if(target) target.innerHTML = result.html;
   if(count) count.textContent = result.count;
+  if(typeof taskQuickSync==='function') taskQuickSync(page);
 }
 
 function field(name,label,value='',{type='text',required=false,attrs='',hint=''}={}){
@@ -1442,7 +1443,12 @@ function showTask(t){
   // 顶部是进度条和下一步的那一个动作（见 project.js 的 taskHeader）；状态不再用下拉框去选。
   const head = typeof taskHeader==='function' ? taskHeader(t,descendants) : `<div class="detail-actions">${t.can_update ? btn('更新状态','task-status',{id:t.id,icon:'edit',primary:true}) : ''}</div>`;
   const finished = descendants.filter(item => item.status === 'done').length;
-  openDialog(t.title,detailLayout(`${head}${description(t.description)}${typeof subtaskSection==='function' ? subtaskSection(t,descendants) : descendants.length ? detail(`子任务（${finished}/${descendants.length}）`,taskTable(descendants,true)) : ''}${typeof taskDocsSection==='function' ? taskDocsSection(t) : ''}${t.parent_id != null ? detail('派发链',taskChain(t)) : ''}${typeof threadSection==='function' ? threadSection(t) : ''}`,`${sideStatus(typeof taskTag==='function' ? taskTag(t) : tag(taskStatus,t.status))}${fieldRows([['所属项目',recordLink('project',t.project_id)],['负责人',recordLink('member',t.assignee_id)],['派发人',recordLink('member',t.created_by)],['截止日期',`<span class="${isLate(t) ? 'late' : ''}">${time(t.due_at)}${isLate(t) ? ' · 已逾期' : ''}</span>`],['更新时间',time(t.updated_at,true)]])}`),{wide:true});
+  // 排法（第三十九版改回来的）：凡是要动手的都在左边主栏，按这件事怎么做的顺序排——
+  // 下一步、说明、图纸（交付物：上传、送审都在这里，还没有图纸时是最显眼的一块）、子任务、附件、评论。
+  // 这条任务已经拆了子任务的，子任务排在图纸前面（活在下一级手里）。右边资料栏只放看一眼的：进度、项目和人、日期、类型、派发链。
+  const docsHtml = typeof taskDocsSection==='function' ? taskDocsSection(t) : '';
+  openDialog(t.title,detailLayout(`${head}${description(t.description)}${descendants.length ? '' : docsHtml}${typeof subtaskSection==='function' ? subtaskSection(t,descendants) : descendants.length ? detail(`子任务（${finished}/${descendants.length}）`,taskTable(descendants,true)) : ''}${descendants.length ? docsHtml : ''}${typeof threadSection==='function' ? `${threadSection(t,'files')}${threadSection(t,'talk')}` : ''}`,`${sideStatus(typeof taskTag==='function' ? taskTag(t) : tag(taskStatus,t.status))}${fieldRows([['所属项目',recordLink('project',t.project_id)],['负责人',recordLink('member',t.assignee_id)],['派发人',recordLink('member',t.created_by)],['截止日期',`<span class="${isLate(t) ? 'late' : ''}">${time(t.due_at)}${isLate(t) ? ' · 已逾期' : ''}</span>`],['更新时间',time(t.updated_at,true)]])}${t.parent_id != null ? detail('派发链',taskChain(t)) : ''}`),{wide:true});
+  if(typeof taskDialogArrange==='function') taskDialogArrange();
   if(typeof taskNav==='function') taskNav(t);
   if(typeof markDialog==='function') markDialog('task',t.id);
   if(typeof threadMount==='function') threadMount(t.id);
@@ -1514,7 +1520,7 @@ function taskForm(parent,selectedProject,preset={}){
   const star = ' <span class="muted" aria-hidden="true">*</span>';
   const head = parent ? `<p class="tf-parent">${icon('task')}<span>父任务</span><b>${esc(parent.title)}</b>${limit ? `<span class="due">截止 ${esc(limit)}</span>` : ''}</p>` : '';
   const main = `${head}<div class="field tf-title"><label for="field-title">任务名称${star}</label><input id="field-title" name="title" type="text" maxlength="160" required autocomplete="off"></div>
-    <div class="form-grid">${parent ? '' : selectField('project_id','所属项目',option('','请选择项目',selectedProject)+projects.map(p => option(p.id,`${p.code} · ${p.name}`,selectedProject)).join(''),true)}<div class="field tf-due"><label for="field-due_at">截止日期${star}</label><input id="field-due_at" name="due_at" type="date" value="${esc(preset.due || '')}" required${limit ? ` max="${esc(limit)}"` : ''}>${typeof dueQuick==='function' ? dueQuick(limit) : ''}</div><fieldset class="field pick2"><legend>派发后</legend><div class="pick2-row"><label><input type="radio" name="status" value="progress"${firstStatus==='progress' ? ' checked' : ''}><span>立即开始</span></label><label><input type="radio" name="status" value="pending"${firstStatus==='pending' ? ' checked' : ''}><span>稍后开始</span></label></div></fieldset></div>
+    <div class="form-grid">${parent ? '' : selectField('project_id','所属项目',option('','请选择项目',selectedProject)+projects.map(p => option(p.id,`${p.code} · ${p.name}`,selectedProject)).join(''),true)}<div class="field tf-due"><label for="field-due_at">截止日期${star}</label><input id="field-due_at" name="due_at" type="date" value="${esc(preset.due || '')}" required${limit ? ` max="${esc(limit)}"` : ''}>${typeof dueQuick==='function' ? dueQuick(limit) : ''}</div>${selectField('task_type','类型',taskTypeOptions(parent?.task_type || preset.type || ''))}<fieldset class="field pick2"><legend>派发后</legend><div class="pick2-row"><label><input type="radio" name="status" value="progress"${firstStatus==='progress' ? ' checked' : ''}><span>立即开始</span></label><label><input type="radio" name="status" value="pending"${firstStatus==='pending' ? ' checked' : ''}><span>稍后开始</span></label></div></fieldset></div>
     ${area('description','任务说明')}
     <div data-cc hidden>${ccField}</div>
     <label class="tf-split"><input type="checkbox" data-split><span>为每位负责人单独填写名称和截止日期</span></label><input type="hidden" name="dispatch_mode" value="shared">
@@ -2524,6 +2530,7 @@ function syncAppearance(){
   }
   const theme=appearanceMode==='system'?(systemDark.matches?'dark':'light'):appearanceMode;
   document.documentElement.dataset.theme=theme;
+  if(typeof applyAccent==='function') applyAccent();
   document.documentElement.dataset.material=materialLevel===100?'opaque':'glass';
   document.documentElement.style.setProperty('--glass-alpha',String(.55+.0045*materialLevel));
   document.documentElement.style.setProperty('--card-alpha',String(.47+.0042*materialLevel));
@@ -2542,7 +2549,7 @@ window.addEventListener('pywebviewready',()=>{
 });
 window.addEventListener('storage',e=>{if(e.key===appearanceKey || e.key===appearanceKey+'.material'){appearanceKey=undefined;syncAppearance();if(dialog.querySelector('.appearance-options')) showSettings();}});
 function showSettings(){
-  openDialog('设置',`<fieldset class="appearance-options"><legend>工作台外观</legend>${Object.entries(appearanceModes).map(([k,label])=>`<label><input type="radio" name="appearance" value="${k}" ${k===appearanceMode?'checked':''}><span class="theme-swatch ${k}" aria-hidden="true"></span>${label}</label>`).join('')}</fieldset><div class="pet-settings-link"><div><strong>桌宠设置</strong><small>外观、安装与显示大小</small></div>${btn('我的桌宠','pet-library',{icon:'chevron'})}</div>`);
+  openDialog('设置',`<fieldset class="appearance-options"><legend>工作台外观</legend>${Object.entries(appearanceModes).map(([k,label])=>`<label><input type="radio" name="appearance" value="${k}" ${k===appearanceMode?'checked':''}><span class="theme-swatch ${k}" aria-hidden="true"></span>${label}</label>`).join('')}</fieldset>${typeof accentPicker==='function' ? accentPicker() : ''}<div class="pet-settings-link"><div><strong>桌宠设置</strong><small>外观、安装与显示大小</small></div>${btn('我的桌宠','pet-library',{icon:'chevron'})}</div>`);
   dialog.querySelector('.dialog-body').insertAdjacentHTML('beforeend',`<div class="pet-settings-link"><div><strong>个人电子签名</strong><small>${esc(state.user.name)} · 用于图纸审签</small></div>${btn('设置签名','my-signature',{icon:'edit'})}</div>`);
   dialog.querySelector('.appearance-options').onchange=e=>{
     if(!Object.hasOwn(appearanceModes,e.target.value)) return;
@@ -2778,7 +2785,7 @@ async function clickAction(button){
     case 'edit-member': return memberEditForm(existing(state.members,id));
     case 'change-password': return passwordForm();
     case 'task': return showTask(existing(state.tasks,id));
-    case 'new-task': return taskForm(id ? existing(state.tasks,id) : null,selectedProject,{status:button.dataset.status,due:button.dataset.due});
+    case 'new-task': return taskForm(id ? existing(state.tasks,id) : null,selectedProject,{status:button.dataset.status,due:button.dataset.due,type:button.dataset.type});
     case 'new-personal': return personalForm(undefined,{due:button.dataset.due});
     case 'personal': return personalForm(existing(myPersonalTasks(),id));
     case 'task-status': return taskStatusForm(existing(state.tasks,id));
@@ -2962,7 +2969,7 @@ async function submitForm(form, submitter){
         const parent = id ? existing(state.tasks,id) : null;
         const assignee_ids = data.getAll('assignee_ids').map(formMemberId).filter(id => id != null);
         if(!assignee_ids.length) throw new Error('请至少选择一位负责人。');
-        body = {project_id:formProjectId(parent ? projectId : data.get('project_id')),parent_id:parent?.id ?? null,cc_id:data.get('cc_id'),status:data.get('status')};
+        body = {project_id:formProjectId(parent ? projectId : data.get('project_id')),parent_id:parent?.id ?? null,cc_id:data.get('cc_id'),status:data.get('status'),task_type:data.get('task_type') || ''};
         if(body.status==='pending' && !state.overview_prefs) throw new Error('以待开始状态派发前，请先重启工作台后台。');
         if(data.get('dispatch_mode')==='individual'){
           body.assignments=assignee_ids.map(id=>({assignee_id:id,title:data.get(`title_${id}`),description:data.get(`description_${id}`),due_at:data.get(`due_at_${id}`)}));

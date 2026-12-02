@@ -265,8 +265,8 @@ def migrate(db):
         'drawing_sets': [('revision', 'INTEGER NOT NULL DEFAULT 1'), ('task_id', 'INTEGER')],
         'drawing_signatures': [('seal_key', 'TEXT'), ('ink_key','TEXT'), ('ink_boxes','TEXT')],
         'drawing_bundles': [('revision', 'INTEGER')],
-        'tasks': [('received_at', 'TEXT'), ('progress', 'INTEGER NOT NULL DEFAULT 0')],
-        'dispatch_requests': [('acknowledged_at', 'TEXT'), ('initial_status', "TEXT NOT NULL DEFAULT 'progress'")],
+        'tasks': [('received_at', 'TEXT'), ('progress', 'INTEGER NOT NULL DEFAULT 0'), ('task_type', "TEXT NOT NULL DEFAULT ''")],
+        'dispatch_requests': [('acknowledged_at', 'TEXT'), ('initial_status', "TEXT NOT NULL DEFAULT 'progress'"), ('task_type', "TEXT NOT NULL DEFAULT ''")],
         'drawing_versions': [('pdf_state', "TEXT NOT NULL DEFAULT 'none'"),
                              ('pdf_pages', 'INTEGER NOT NULL DEFAULT 0'),
                              ('pdf_error', "TEXT NOT NULL DEFAULT ''"),
@@ -886,6 +886,7 @@ def permissions_task(task, user, project):
     return {**task, 'can_delegate': active and task['status'] != 'done' and (owner or manages(user)),
             'can_update': active and (manages(user) or owner),
             # 名称、说明、截止日期是派发时定下的约定：由派发人和管理员改，负责人不能自己改期。
+            'can_set_type': active and (manages(user) or task['created_by'] == user['id']),
             'can_edit': active and task['status'] != 'done' and (manages(user) or task['created_by'] == user['id']),
             # 删除和改负责人：同样是派发人和管理员的事。删除前还要看它下面有没有子任务、图纸、待审批的申请（见 delete_task）。
             'can_delete': active and task['status'] != 'done' and (manages(user) or task['created_by'] == user['id']),
@@ -931,12 +932,15 @@ def dispatch_directory(db, user):
     return routes
 
 
-def insert_dispatched_task(db, project_id, parent_id, title, description, assignee, sender, due, status='progress'):
+TASK_TYPES = ('', 'input', 'purchase_requisition', 'drawing', 'bill_of_materials', 'output')
+
+
+def insert_dispatched_task(db, project_id, parent_id, title, description, assignee, sender, due, status='progress', task_type=''):
     t = now()
     # 自己派给自己的任务不用再点一次签收。
-    return db.execute('''INSERT INTO tasks(project_id,parent_id,title,description,assignee_id,created_by,due_at,status,created_at,updated_at,received_at)
-                         VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
-                      (project_id, parent_id, title, description, assignee, sender, due, status, t, t, t if assignee == sender else None)).lastrowid
+    return db.execute('''INSERT INTO tasks(project_id,parent_id,title,description,assignee_id,created_by,due_at,status,created_at,updated_at,received_at,task_type)
+                         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)''',
+                      (project_id, parent_id, title, description, assignee, sender, due, status, t, t, t if assignee == sender else None, task_type)).lastrowid
 
 
 def dispatch_fields(data):
@@ -996,6 +1000,7 @@ def create_tasks(db, user, data):
         parent = one(db, 'tasks', parent_id)
         require(parent['project_id'] == project_id, '下派任务须与上级任务属于同一项目。')
         require(permissions_task(parent, user, project)['can_delegate'], '只有这条任务的负责人或管理员可以添加子任务，而且任务不能已经完成。', 403)
+    task_type = choice({'task_type': data.get('task_type', parent['task_type'] if parent else '')}, 'task_type', '任务类型', TASK_TYPES)
     if 'assignments' in data:
         values = data['assignments']
         require('assignee_ids' not in data and isinstance(values, list) and 1 <= len(values) <= 100, '请填写 1–100 名负责人的任务。')
@@ -1019,7 +1024,7 @@ def create_tasks(db, user, data):
             require(due <= parent['due_at'], '子任务截止日期不得晚于上级任务。')
         route = routes[assignee]
         if not route['cross']:
-            ids.append(insert_dispatched_task(db, project_id, parent_id, title, description, assignee, user['id'], due, initial_status))
+            ids.append(insert_dispatched_task(db, project_id, parent_id, title, description, assignee, user['id'], due, initial_status, task_type))
             continue
         require(not route.get('blocked'), route.get('blocked', ''), 409)
         cc = route['cc_id']
@@ -1028,8 +1033,8 @@ def create_tasks(db, user, data):
             copy = one(db, 'members', cc)
             require(copy['active'] and copy['role'] == ('admin' if user['role'] == 'lead' else 'owner'), '抄送管理员无效。', 409)
         requests.append(db.execute('''INSERT INTO dispatch_requests(project_id,parent_id,title,description,due_at,
-            assignee_id,requester_id,approver_id,cc_id,created_at,initial_status) VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
-            (project_id,parent_id,title,description,due,assignee,user['id'],route['approver_id'],cc,now(),initial_status)).lastrowid)
+            assignee_id,requester_id,approver_id,cc_id,created_at,initial_status,task_type) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)''',
+            (project_id,parent_id,title,description,due,assignee,user['id'],route['approver_id'],cc,now(),initial_status,task_type)).lastrowid)
     return {'id': ids[0] if ids else None, 'ids': ids, 'request_ids': requests}
 
 
@@ -1054,7 +1059,7 @@ def decide_dispatch(db, user, request_id, data):
         if item['parent_id']:
             parent = one(db, 'tasks', item['parent_id'])
             require(permissions_task(parent, sender, project)['can_delegate'] and item['due_at'] <= parent['due_at'], '上级任务已变更，请退回申请。',409)
-        task_id = insert_dispatched_task(db, item['project_id'], item['parent_id'], item['title'], item['description'], item['assignee_id'], sender['id'], item['due_at'], item['initial_status'])
+        task_id = insert_dispatched_task(db, item['project_id'], item['parent_id'], item['title'], item['description'], item['assignee_id'], sender['id'], item['due_at'], item['initial_status'], item['task_type'])
     status = {'approve':'approved','reject':'rejected','cancel':'cancelled'}[decision]
     db.execute('UPDATE dispatch_requests SET status=?,task_id=?,decided_at=?,note=? WHERE id=?', (status,task_id,now(),note,request_id))
     return {'ok': True, 'task_id': task_id, 'status': status}
@@ -1132,6 +1137,11 @@ def edit_task(db, user, task_id, data):
     task = one(db, 'tasks', task_id)
     project = one(db, 'projects', task['project_id'])
     require(can_view_project(db, user, project['id']), '记录不存在或不可访问。', 404)
+    if set(data) == {'task_type'}:
+        require(permissions_task(task, user, project)['can_set_type'], '只有派发人或管理员可以修改任务类型。', 403)
+        task_type = choice(data, 'task_type', '任务类型', TASK_TYPES)
+        db.execute('UPDATE tasks SET task_type=?,updated_at=? WHERE id=?', (task_type, now(), task_id))
+        return {'id': task_id, 'task_type': task_type}
     require(isinstance(data, dict) and data and set(data) <= {'title', 'description', 'due_at', 'assignee_id'}, '这里只能修改任务的名称、说明、截止日期和负责人。')
     require(project['status'] != 'closed', '项目已关闭，任务不能再修改。', 409)
     require(task['status'] != 'done', '任务已经完成，不能再修改。需要改的话先重新打开任务。', 409)
@@ -1330,9 +1340,19 @@ def update_task(db, user, task_id, data):
         db.execute("UPDATE tasks SET status='progress',updated_at=? WHERE id=? AND status='pending'", (now(), task['parent_id']))
 
 
+UI_PREF_KEYS = {'home', 'tasks', 'nav', 'accent'}
+
+
 def save_overview_prefs(db, user, data):
     prefs = json.loads(one(db, 'members', user['id'])['overview_prefs'])
-    require(set(data) in ({'shortcuts'}, {'weights'}), '无效的概览设置。')
+    require(set(data) in ({'shortcuts'}, {'weights'}, {'ui'}), '无效的概览设置。')
+    if 'ui' in data:
+        # 界面上的个人设置（首页版式、任务页显示、侧栏、强调色）：跟着账号走，换一台电脑还在。只存不解释，限制大小。
+        ui = data['ui']
+        require(isinstance(ui, dict) and set(ui) <= UI_PREF_KEYS and len(json.dumps(ui, ensure_ascii=False)) <= 8000, '无效的界面设置。')
+        prefs['ui'] = ui
+        db.execute('UPDATE members SET overview_prefs=? WHERE id=?', (json.dumps(prefs),user['id']))
+        return prefs
     if 'shortcuts' in data:
         items = data['shortcuts']
         require(isinstance(items,list) and len(items)<=2 and all(k in ('attendance','bom') for k in items), '无效的快捷指令。')
@@ -2577,6 +2597,83 @@ def project_stats(db, projects, scope, params):
         stage['n'] += 1
         stage['since'] = since
     project_history(db, index, scope, params)
+    project_work(db, index, scope, params)
+
+
+def task_portions(tasks):
+    """每个一级任务完成了多少（0 到 1）。tasks 是 (id, parent_id, status) 的列表。
+
+    没有子任务的任务：完成算 1，没完成算 0。有子任务的任务：自己算一份，每个子任务各算一份，
+    子任务还有下一级就照同样的办法往下算。所以子任务做完一个，上级任务和整个项目的进度都会往前走一点。
+    """
+    status = {tid: st for tid, _, st in tasks}
+    kids = {}
+    for tid, parent, _ in tasks:
+        if parent in status:
+            kids.setdefault(parent, []).append(tid)
+    done = {}
+    def portion(tid, seen=()):
+        if tid in done:
+            return done[tid]
+        if status[tid] == 'done' or tid in seen:
+            value = 1.0 if status[tid] == 'done' else 0.0
+        else:
+            below = kids.get(tid, [])
+            value = sum(portion(k, seen + (tid,)) for k in below) / (len(below) + 1)
+        done[tid] = value
+        return value
+    return {tid: portion(tid) for tid, parent, _ in tasks if parent not in status}
+
+
+def project_work(db, index, scope, params):
+    """项目进度和各小组的工作：进度按一级任务平均，每个一级任务的完成度由它下面的子任务算出来（见 task_portions）。
+
+    小组 = 一级任务负责人所在的小组；它下面各级子任务都算在这个小组名下。每个小组给出负责人、进度、
+    未完成和逾期的数量，以及五种任务类型各有几条、完成几条。仍然只有数量，项目参与人看到同一组数字。
+    """
+    today = now()[:10]
+    by_project = {pid: [] for pid in index}
+    for row in db.execute(f'''SELECT t.project_id,t.id,t.parent_id,t.assignee_id,t.status,t.due_at,t.task_type,
+            COALESCE(m.team,'') FROM tasks t LEFT JOIN members m ON m.id=t.assignee_id
+            WHERE t.project_id IN ({scope}) ORDER BY t.id''', params):
+        by_project[row[0]].append(row[1:])
+    for pid, items in by_project.items():
+        stats = index[pid]['stats']
+        portions = task_portions([(tid, parent, status) for tid, parent, _, status, _, _, _ in items])
+        parent_of = {tid: parent for tid, parent, *_ in items}
+        def root(tid):
+            hops = 0
+            while parent_of.get(tid) in parent_of and hops < 50:
+                tid, hops = parent_of[tid], hops + 1
+            return tid
+        teams, order = {}, []
+        team_of_root = {tid: (team or '') for tid, _, _, _, _, _, team in items if tid in portions}
+        for tid, parent, assignee, status, due, kind, _ in items:
+            top = root(tid)
+            name = team_of_root.get(top, '')
+            if name not in teams:
+                teams[name] = {'team': name, 'owners': [], 'roots': 0, 'roots_done': 0, 'share': 0.0, 'open': 0, 'late': 0, 'types': {}}
+                order.append(name)
+            row = teams[name]
+            late = status != 'done' and bool(due) and due[:10] < today
+            if tid == top:
+                row['roots'] += 1
+                row['roots_done'] += status == 'done'
+                row['share'] += portions[tid]
+                if assignee not in row['owners']:
+                    row['owners'].append(assignee)
+            row['open'] += status != 'done'
+            row['late'] += late
+            cell = row['types'].setdefault(kind or '', {'n': 0, 'done': 0, 'late': 0})
+            cell['n'] += 1
+            cell['done'] += status == 'done'
+            cell['late'] += late
+        for row in teams.values():
+            row['percent'] = int(row.pop('share') * 100 / row['roots'] + 1e-9) if row['roots'] else 0
+        total = len(portions)
+        stats['progress'] = {'percent': int(sum(portions.values()) * 100 / total + 1e-9) if total else 0,
+                             'roots': total, 'roots_done': sum(1 for tid in portions if portions[tid] >= 1)}
+        stats['teams'] = [teams[name] for name in order]
 
 
 HISTORY_WEEKS = 8

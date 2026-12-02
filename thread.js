@@ -24,7 +24,7 @@ function threadFilesHtml(id){
     return `<li class="th-file"><span class="type file">${icon(fileSymbol(f.filename))}</span><a class="th-name" href="/api/tasks/${encodeURIComponent(id)}/files/${encodeURIComponent(f.id)}" download="${esc(f.filename)}" title="下载">${esc(f.filename)}</a><span class="th-meta"><span>${size(f.size)}</span>${typeof personName==='function' ? personName(f.uploader_id) : `<span>${esc(memberName(f.uploader_id))}</span>`}${ago(f.created_at)}</span><span class="th-acts"><a class="cell-edit" href="/api/tasks/${encodeURIComponent(id)}/files/${encodeURIComponent(f.id)}" download="${esc(f.filename)}" aria-label="下载" title="下载">${icon('download')}</a>${f.can_delete ? `<button type="button" class="cell-edit" data-action="view-thread-ask" data-id="file:${f.id}" aria-label="删除附件" title="删除附件">${icon('trash')}</button>` : ''}</span></li>`;
   }).join('');
   const sending = busy.map(b=>`<li class="th-file is-busy"><span class="type file">${icon(fileSymbol(b.name))}</span><span class="th-name">${esc(b.name)}</span><span class="th-meta"><span>${b.error ? `<span class="late">${esc(b.error)}</span>` : `上传中 ${b.done}%`}</span></span><span class="th-acts"></span></li>`).join('');
-  if(!rows && !sending) return `<p class="th-none">${th.can_write ? '还没有附件。计算书、纪要、照片都可以放在这里，也可以直接把文件拖进来。' : '没有附件。'}</p>`;
+  if(!rows && !sending) return `<p class="th-none">${th.can_write ? '还没有附件。可以把文件拖到这里。' : '没有附件。'}</p>`;
   return `<ul class="th-files">${rows}${sending}</ul>`;
 }
 function threadBody(c){
@@ -44,14 +44,16 @@ function threadCommentsHtml(id){
     return `<li class="th-item${threadUi.jump===`c${c.id}` ? ' is-new' : ''}" data-comment="${c.id}"><span class="th-face">${m ? avatar(m) : '<span class="avatar" aria-hidden="true">?</span>'}</span><div class="th-main"><p class="th-head">${typeof personName==='function' ? personName(c.author_id) : `<strong>${esc(memberName(c.author_id))}</strong>`}${ago(c.created_at)}${c.can_delete ? `<button type="button" class="cell-edit" data-action="view-thread-ask" data-id="comment:${c.id}" aria-label="删除评论" title="删除评论">${icon('trash')}</button>` : ''}</p><p class="th-text">${threadBody(c)}</p></div></li>`;
   }).join('')}</ol>`;
 }
-function threadSection(t){
+function threadSection(t,part=''){
   const id = t.id, th = threadOf(id), draft = threadDraftOf(id);
   const canWrite = th ? th.can_write : project(t.project_id)?.status!=='closed';
   const add = canWrite ? `<label class="button compact th-add">${icon('upload')}<span>添加附件</span><input type="file" multiple data-thread-upload="${id}"></label>` : '';
-  const form = canWrite ? `<form class="th-form" data-thread-form="${id}" novalidate><span class="th-face">${avatar(state.user)}</span><div class="th-box"><textarea name="body" rows="2" maxlength="2000" placeholder="写评论，输入 @ 提到某人" aria-label="评论">${esc(draft.text)}</textarea><div class="th-bar"><span class="th-tip"><kbd>Ctrl</kbd><kbd>Enter</kbd><span>发送</span></span><button type="submit" class="button primary compact">发送</button></div><p class="sub-error" role="alert" hidden></p></div></form>` : '';
+  const form = canWrite ? `<form class="th-form" data-thread-form="${id}" novalidate><div class="th-box"><textarea name="body" rows="2" maxlength="2000" placeholder="写评论，输入 @ 提到某人" aria-label="评论">${esc(draft.text)}</textarea><div class="th-bar"><span class="th-tip"><kbd>Ctrl</kbd><kbd>Enter</kbd><span>发送</span></span><button type="submit" class="button primary compact">发送</button></div><p class="sub-error" role="alert" hidden></p></div></form>` : '';
   const n = (list,fallback) => {const count = th ? list(th).length : fallback;return count ? `<b class="th-n">${count}</b>` : '';};
-  return `<section class="detail-section th-sec th-files-sec" data-thread-files="${id}"><h3><span>附件</span>${n(x=>x.files,t.files || 0)}${add}</h3><div class="th-files-body">${threadFilesHtml(id)}</div></section>
-    <section class="detail-section th-sec th-talk" data-thread-talk="${id}"><h3><span>评论</span>${n(x=>x.comments,t.comments || 0)}</h3><div class="th-talk-body">${threadCommentsHtml(id)}</div>${form}</section>`;
+  // 第三十八版：附件放在弹窗右边的资料栏里，评论留在左边主栏的最下面；part 指明要哪一块。
+  const files = `<section class="detail-section th-sec th-files-sec" data-thread-files="${id}"><h3><span>附件</span>${n(x=>x.files,t.files || 0)}${add}</h3><div class="th-files-body">${threadFilesHtml(id)}</div></section>`;
+  const talk = `<section class="detail-section th-sec th-talk" data-thread-talk="${id}"><h3><span>评论</span>${n(x=>x.comments,t.comments || 0)}</h3><div class="th-talk-body">${threadCommentsHtml(id)}</div>${form}</section>`;
+  return part==='files' ? files : part==='talk' ? talk : `${files}\n${talk}`;
 }
 // 只重画两张清单和数量，不动输入框：正在写的评论和光标都留着。
 function threadPaint(id){
@@ -96,7 +98,7 @@ function threadMount(id){
   threadLoad(id);
 }
 window.setInterval(()=>{
-  const view = dialog.open && dialog.dataset.view;
+  const view = dialog.open ? dialog.dataset.view : '';
   if(view?.startsWith('task:') && document.visibilityState==='visible' && !threadUi.ask) threadLoad(view.slice(5),true);
 },20000);
 

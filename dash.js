@@ -280,7 +280,14 @@ function dashStart(p){
 function projectDash(p){
   const st = p.stats || {}, counts = sheetCounts(p), sheets = SHEET_ORDER.reduce((sum,key)=>sum+counts[key],0);
   if(!st.tasks && !sheets) return dashStart(p);
-  return `<section class="dash" aria-label="概览"><div class="dash-grid">${dashTasks(p)}${dashBurn(p)}${dashWeekly(p)}${dashLoad(p)}${dashAttention(p)}${dashNext(p)}${dashFeed(p)}</div></section>`;
+  // 第三十八版：概览只回答「工作走到哪一步、谁负责、哪里要管」：各小组一行，工作流看板（按任务类型分列），需要关注和接下来到期。
+  // 趋势图（任务环形图、任务进度、每周盖章、人员负荷、最近动态）挪到「统计」页签，要看的时候再去看。
+  return `<section class="dash" aria-label="概览">${workBoard(p)}<div class="dash-grid">${dashAttention(p)}${dashNext(p)}</div></section>`;
+}
+function projectCharts(p){
+  const st = p.stats || {}, counts = sheetCounts(p), sheets = SHEET_ORDER.reduce((sum,key)=>sum+counts[key],0);
+  if(!st.tasks && !sheets) return `<section class="dash" aria-label="统计">${quiet('chart','还没有可以统计的内容','任务派发、图纸送审以后，这里显示进度和每周盖章的张数。')}</section>`;
+  return `<section class="dash" aria-label="统计"><div class="dash-grid">${dashTasks(p)}${dashBurn(p)}${dashWeekly(p)}${dashLoad(p)}${dashFeed(p)}</div></section>`;
 }
 
 /* ---------- 通知中心 ---------- */
@@ -604,6 +611,7 @@ function dashAction(button,action,id){
   if(typeof coverAction==='function' && coverAction(button,action,id)) return true;
   if(typeof hoverAction==='function' && hoverAction(button,action,id)) return true;
   if(typeof threadAction==='function' && threadAction(button,action,id)) return true;
+  if(typeof customAction==='function' && customAction(button,action,id)) return true;
   switch(action){
     case 'dash-status': viewState.ptab = 'tasks';viewState.ptasks = 'list';Object.assign(filters.ptasks,{q:'',status:id,who:''});render();return true;
     case 'dash-stage': viewState.ptab = 'drawings';viewState.pdrawings = id==='stamped' ? 'list' : 'board';Object.assign(filters.pdrawings,{q:'',status:id==='stamped' ? 'stamped' : ''});render();return true;
@@ -977,7 +985,7 @@ function taskTableX(items,compact=false){
   const walk = (t,depth) => {
     const kids = kidsOf.get(t.id) || [], closed = tt.closed.has(t.id), done = kids.filter(k=>k.status==='done').length;
     const toggle = kids.length ? `<button type="button" class="tt-toggle" data-action="view-row-toggle" data-id="${t.id}" aria-expanded="${!closed}" aria-label="${closed ? '展开子任务' : '收起子任务'}" title="${closed ? '展开子任务' : '收起子任务'}">${icon('chevron')}</button>` : '<i class="tt-pad" aria-hidden="true"></i>';
-    rows.push(`<tr class="row-link${depth ? ' is-sub' : ''}" data-action="task" data-id="${t.id}"><td class="wrap tt-title" style="--depth:${depth}"><span class="tt-line">${toggle}${taskKeyHtml(t)}${actionText(t.title,'task',t.id)}${kids.length ? `<span class="tt-kids" title="${esc(`${trw('子任务')}: ${trw('已完成')} ${done} / ${kids.length}`)}">${done}/${kids.length}</span>` : ''}${t.parent_id != null && !depth && !compact ? ` ${chip('子任务')}` : ''}${pen(t,'title','改名称')}${t.can_delegate && t.status!=='done' ? `<button type="button" class="cell-edit cell-add" data-action="view-sub-add" data-id="${t.id}" aria-label="添加子任务" title="添加子任务">${icon('plus')}</button>` : ''}</span></td>${compact ? '' : `<td class="wrap">${projectChip(t.project_id)}</td>`}<td>${who(t.assignee_id)}</td>${compact ? '' : `<td>${who(t.created_by)}</td>`}<td class="nowrap"><span class="tt-line">${isLate(t) ? dueLabel(t) : time(t.due_at)}${pen(t,'due','改截止日期')}</span></td><td>${statusCell(t)}</td></tr>`);
+    rows.push(`<tr class="row-link${depth ? ' is-sub' : ''}" data-action="task" data-id="${t.id}"><td class="wrap tt-title" style="--depth:${depth}"><span class="tt-line">${toggle}${taskKeyHtml(t)}${actionText(t.title,'task',t.id)}${kids.length ? `<span class="tt-kids" title="${esc(`${trw('子任务')}: ${trw('已完成')} ${done} / ${kids.length}`)}">${done}/${kids.length}</span>` : ''}${t.parent_id != null && !depth && !compact ? ` ${chip('子任务')}` : ''}${typeof typeChip==='function' ? typeChip(t) : ''}${pen(t,'title','改名称')}${t.can_delegate && t.status!=='done' ? `<button type="button" class="cell-edit cell-add" data-action="view-sub-add" data-id="${t.id}" aria-label="添加子任务" title="添加子任务">${icon('plus')}</button>` : ''}</span></td>${compact ? '' : `<td class="wrap">${projectChip(t.project_id)}</td>`}<td>${who(t.assignee_id)}</td>${compact ? '' : `<td>${who(t.created_by)}</td>`}<td class="nowrap"><span class="tt-line">${isLate(t) ? dueLabel(t) : time(t.due_at)}${pen(t,'due','改截止日期')}</span></td><td>${statusCell(t)}</td></tr>`);
     if(!closed) for(const kid of order(kids)) walk(kid,depth+1);
   };
   for(const t of roots) walk(t,0);
@@ -1089,6 +1097,7 @@ document.addEventListener('click',event=>{if(event.target.closest?.('.ie-wrap'))
 function taskDialogEdit(id){
   const t = fromId(state.tasks,String(id)), head = dialog.querySelector('.dialog-head'), title = dialog.querySelector('#dialog-title');
   if(!t || !head || !title) return;
+  if(typeof taskTypeRow==='function') taskTypeRow(t);
   const pen = (field,label,cls='cell-edit') => `<button type="button" class="${cls}" data-action="view-cell-edit" data-field="${field}" data-id="${t.id}" aria-label="${label}" title="${label}">${icon('edit')}</button>`;
   const due = [...dialog.querySelectorAll('.fr > div')].find(row=>row.querySelector('dt span')?.textContent.trim()==='截止日期')?.querySelector('dd');
   if(!t.can_edit){

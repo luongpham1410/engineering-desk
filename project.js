@@ -26,7 +26,7 @@ function projectFacts(p){
   const taskBar = `${taskBarHtml(st.tasks_done || 0,st.tasks || 0)}`;
   const fact = (label,value,extra='') => `<div class="pp-fact"><dt>${label}</dt><dd><b>${value}</b>${extra}</dd></div>`;
   return `<dl class="pp-facts">
-    ${fact('任务',`${st.tasks_done || 0}/${st.tasks || 0}`,`${taskBar}${st.tasks_late ? `<span class="wait stall">逾期 ${st.tasks_late}</span>` : ''}`)}
+    ${fact('进度',`${projectPercent(p)}%`,`${pctBar(projectPercent(p))}<span class="pp-sub">任务 ${st.tasks_done || 0}/${st.tasks || 0}</span>${st.tasks_late ? `<span class="wait stall">逾期 ${st.tasks_late}</span>` : ''}`)}
     ${fact('图纸已盖章',`${counts.stamped}/${total}`,bar)}
     ${fact('在审',`${flight}`,flight && days ? `<span class="pp-stuck"><span>${FLOW_LABEL[st.waiting_status] || ''}</span><span class="wait${days >= STALL_DAYS ? ' stall' : ''}">等待 ${days} 天</span></span>` : '')}
     <div class="pp-fact"><dt>项目截止日期</dt><dd class="pp-due">${dueFact(p.due_at,p.status==='closed')}</dd></div>
@@ -61,16 +61,17 @@ function projectPage(){
   const tasks = state.tasks.filter(t=>t.project_id===p.id);
   const units = flowUnits().filter(e=>e.project_id===p.id);
   const people = allocationRows(p);
-  const tab = ['dash','tasks','drawings','people'].includes(viewState.ptab) ? viewState.ptab : 'dash';
-  const tabs = [['dash','概览',null],['tasks','任务',tasks.length],['drawings','图纸',units.length],['people','分工',people.length]];
+  const tab = ['dash','tasks','drawings','people','stats'].includes(viewState.ptab) ? viewState.ptab : 'dash';
+  const tabs = [['dash','概览',null],['tasks','任务',tasks.length],['drawings','图纸',units.length],['people','分工',people.length],['stats','统计',null]];
   const tabsHtml = `<div class="pp-tabs" role="tablist" aria-label="项目内容" data-tabs="project">${(typeof tabOrder==='function' ? tabOrder('project',tabs) : tabs).map(([id,label,count])=>`<button type="button" role="tab" draggable="true" data-action="view-ptab" data-id="${id}" aria-selected="${tab===id}"><span>${label}</span>${count==null ? '' : `<b>${count}</b>`}</button>`).join('')}</div>`;
   let body;
   if(tab==='dash') body = projectDash(p);
+  else if(tab==='stats') body = projectCharts(p);
   else if(tab==='people') body = `<section class="work" aria-label="分工">${allocationView(people)}</section>`;
   else {
     const page = tab==='tasks' ? 'ptasks' : 'pdrawings';
     const tools = tab==='tasks' ? searchBar(page,'搜索任务名称、项目、负责人',taskStatus,false) : searchBar(page,'搜索图纸包名称、图号、名称、项目',drawingStatus,false);
-    body = `<section class="work" aria-label="${tab==='tasks' ? '任务' : '图纸'}">${viewTabs(page)}<div class="view-tools">${tab==='tasks' ? peopleFilter(page) : ''}${tools}</div>${tab==='drawings' ? conversionBanner() : ''}<div id="results-${page}" class="view-body view-${viewOf(page)}">${results(page).html}</div></section>${countInit(page)}`;
+    body = `<section class="work" aria-label="${tab==='tasks' ? '任务' : '图纸'}">${viewTabs(page)}<div class="view-tools">${tab==='tasks' ? `${taskQuick(page)}${peopleFilter(page)}` : ''}${tools}</div>${tab==='drawings' ? conversionBanner() : ''}<div id="results-${page}" class="view-body view-${viewOf(page)}">${results(page).html}</div></section>${countInit(page)}`;
   }
   return `<div class="pp"><nav class="crumb" aria-label="当前位置"><a href="#projects">项目</a><span aria-hidden="true">/</span><span class="mono">${esc(p.code)}</span></nav>
     ${coverBox(p,'pp-cover',canCover(p) ? `<span class="cv-tools"><button type="button" class="cv-btn" data-action="view-cover-open" data-id="${p.id}">${icon('image')}<span>更换封面</span></button></span>` : '')}
@@ -88,7 +89,7 @@ function projectViewSwitch(){
   const now = projectsView();
   return `<div class="seg pj-view" role="group" aria-label="显示方式">${[['cards','卡片','grid'],['list','表格','table']].map(([key,label,symbol])=>`<button type="button" data-action="view-projects-view" data-id="${key}" aria-pressed="${now===key}">${icon(symbol)}<span>${label}</span></button>`).join('')}</div>`;
 }
-function projectListTable(items){
+function projectListBody(items){
   if(projectsView()==='cards' && typeof projectCard==='function') return `<ul class="pjg">${items.map(projectCard).join('')}</ul>`;
   const html = table(['项目',['成员','pl-h'],['任务','pl-h'],['图纸','pl-h'],['在审','pl-h'],'状态','截止日期',['','action-col']],items.map(p=>{
     const st = p.stats || {}, counts = sheetCounts(p), total = SHEET_ORDER.reduce((sum,key)=>sum+counts[key],0);
@@ -404,7 +405,8 @@ function subQuickAdd(t){
 }
 function subtaskSection(t,kids){
   const can = Boolean(t.can_delegate) && t.status!=='done';
-  if(!kids.length && t.status==='done') return '';
+  // 没有子任务、自己又不能加的人，不摆一个空栏。
+  if(!kids.length && (t.status==='done' || !can) && !(state.dispatch_requests || []).some(r=>r.parent_id===t.id && r.status==='pending')) return '';
   const done = kids.filter(k=>k.status==='done').length;
   /* 一行里的每一格，能改的人直接点那一格就改（Asana 子任务的做法），不用先找「编辑」：
      · 名称：点一下变成输入框，回车保存，Esc 取消。
@@ -771,19 +773,22 @@ document.addEventListener('keydown',event=>{
    · 「项目」下面要不要列出进行中的项目，也是这里的一个开关（以前是侧栏里的一个小箭头）。
    隐藏只是不在侧栏里占地方，页面还在：搜索、首页上的链接照样能到。 */
 function sidePrefs(){
-  try{return JSON.parse(localStorage.getItem(`desk.nav.${state.user.id}`)) || {};}catch{return {};}
+  return uiPref('nav') || {};
 }
 function sidePrefsSave(prefs){
-  try{localStorage.setItem(`desk.nav.${state.user.id}`,JSON.stringify(prefs));}catch{/* 存不了就只在这一次有效 */}
+  uiPrefSet('nav',prefs);
 }
 function sideAvailable(){
   return ['overview','tasks','drawings','projects',...(canViewDirectory() ? ['members'] : []),...(canSearchGeneral() || typeof libView==='function' ? ['general'] : []),'contracts'];
 }
 // 全部入口按自己排的顺序（新出现的入口排在最后）；hidden 是被隐藏的那些。
 function sideOrder(available=sideAvailable()){
-  const prefs = sidePrefs(), saved = (prefs.order || []).filter(key=>available.includes(key));
-  const order = [...saved,...available.filter(key=>!saved.includes(key))];
-  const hidden = new Set((prefs.hidden || []).filter(key=>key!=='overview' && available.includes(key)));
+  // 默认排法（第四十版把任务挪到项目前面）：首页、任务、项目三个最常用的在上面，一条分隔线（'-'），其余的在下面；图纸库默认不放（在这里可以加回来）。
+  const all = [...available,'-'];
+  const prefs = sidePrefs(), saved = (prefs.order || []).filter(key=>all.includes(key));
+  const main = ['overview','tasks','projects'].filter(key=>available.includes(key));
+  const order = saved.length ? [...saved,...all.filter(key=>!saved.includes(key))] : [...main,'-',...available.filter(key=>!main.includes(key))];
+  const hidden = new Set((prefs.hidden || ['drawings']).filter(key=>key!=='overview' && all.includes(key)));
   return {order,hidden};
 }
 function sideProjectsOpen(){
@@ -797,19 +802,21 @@ function sideNavHtml(link,available){
   const flush = () => {if(run.length){html += `<nav class="lk-nav" aria-label="导航">${run.map(link).join('')}</nav>`;run = [];}};
   for(const key of order){
     if(hidden.has(key)) continue;
-    if(key==='projects'){flush();html += sideProjects();}
+    if(key==='-'){flush();if(html && !html.endsWith('<hr class="lk-div">')) html += '<hr class="lk-div">';}
+    else if(key==='projects'){flush();html += sideProjects();}
     else run.push(key);
   }
   flush();
+  if(html.endsWith('<hr class="lk-div">')) html = html.slice(0,-'<hr class="lk-div">'.length);
   return `${html}<button type="button" class="lk-link lk-act lk-custom" data-action="view-side-custom" title="自定义侧栏">${icon('settings')}<span>自定义侧栏</span></button>`;
 }
 function sideCustomizeHtml(){
   const {order,hidden} = sideOrder();
   const rows = order.map((key,i)=>{
-    const on = !hidden.has(key), fixed = key==='overview';
-    return `<li class="sn-row${on ? '' : ' is-off'}" draggable="true" data-key="${key}"><span class="sn-grip" aria-hidden="true" title="拖动调整顺序">${icon('grip')}</span><span class="sn-ico">${icon(nav[key][1])}</span><span class="sn-name">${nav[key][0]}</span><span class="sn-move"><button type="button" class="button icon compact" data-action="view-side-move" data-id="${key}" data-dir="-1" aria-label="上移" title="上移"${i ? '' : ' disabled'}>${icon('down')}</button><button type="button" class="button icon compact" data-action="view-side-move" data-id="${key}" data-dir="1" aria-label="下移" title="下移"${i < order.length-1 ? '' : ' disabled'}>${icon('down')}</button></span><label class="sn-switch" title="${fixed ? '首页一直显示' : on ? '在侧栏里显示' : '已隐藏'}"><input type="checkbox" data-side-show="${key}"${on ? ' checked' : ''}${fixed ? ' disabled' : ''}><span>显示</span></label></li>`;
+    const on = !hidden.has(key), fixed = key==='overview', line = key==='-';
+    return `<li class="sn-row${on ? '' : ' is-off'}${line ? ' is-line' : ''}" draggable="true" data-key="${key}"><span class="sn-grip" aria-hidden="true" title="拖动调整顺序">${icon('grip')}</span>${line ? '<span class="sn-rule" aria-hidden="true"></span><span class="sn-name">分隔线</span>' : `<span class="sn-ico">${icon(nav[key][1])}</span><span class="sn-name">${nav[key][0]}</span>`}<span class="sn-move"><button type="button" class="button icon compact" data-action="view-side-move" data-id="${key}" data-dir="-1" aria-label="上移" title="上移"${i ? '' : ' disabled'}>${icon('down')}</button><button type="button" class="button icon compact" data-action="view-side-move" data-id="${key}" data-dir="1" aria-label="下移" title="下移"${i < order.length-1 ? '' : ' disabled'}>${icon('down')}</button></span><label class="sn-switch" title="${fixed ? '首页一直显示' : on ? '在侧栏里显示' : '已隐藏'}"><input type="checkbox" data-side-show="${key}"${on ? ' checked' : ''}${fixed ? ' disabled' : ''}><span>显示</span></label></li>`;
   }).join('');
-  return `<div class="sn"><p class="sn-hint">拖动或用箭头调整顺序，用开关隐藏不常用的入口。只在这台电脑上对你生效。</p><ul class="sn-list">${rows}</ul><label class="sn-opt"><input type="checkbox" data-side-projects${sideProjectsOpen() ? ' checked' : ''}><span>在「项目」下面列出进行中的项目</span></label></div>`;
+  return `<div class="sn"><p class="sn-hint">拖动调整顺序，用开关隐藏不常用的入口。分隔线上面放最常用的。设置跟着你的账号走。</p><ul class="sn-list">${rows}</ul><label class="sn-opt"><input type="checkbox" data-side-projects${sideProjectsOpen() ? ' checked' : ''}><span>在「项目」下面列出进行中的项目</span></label></div>`;
 }
 function sideCustomize(){
   openDialog('自定义侧栏',sideCustomizeHtml(),{footer:`<button type="button" class="button" data-action="view-side-reset">恢复默认</button>${btn('关闭','close',{primary:true})}`});
@@ -879,7 +886,7 @@ function sideProjects(){
   const current = here && !list.some(p=>String(p.id)===here) ? fromId(state.projects,here) : null;
   if(current) list.push(current);
   const row = p => `<div class="lk-row"><a class="lk-link lk-proj" href="#projects/project/${p.id}" data-project="${p.id}" aria-label="${esc(p.name)}"${String(p.id)===here ? ' aria-current="page"' : ''}>${projectTile(p,'sm')}<span>${esc(p.name)}</span></a>${canRootTask() ? `<button type="button" class="lk-add" data-action="new-task" data-project="${p.id}" title="派发任务" aria-label="在 ${esc(p.name)} 派发任务">${icon('plus')}</button>` : ''}</div>`;
-  return `<nav class="lk-nav lk-projects${shown ? '' : ' is-folded'}" aria-label="项目"><div class="lk-sec"><a class="lk-link" href="#projects" title="项目"${onList ? ' aria-current="page"' : ''}>${icon('folder')}<span>项目</span><b class="lk-count">${open.length}</b></a>${canProject() ? `<button type="button" class="lk-secbtn" data-action="new-project" aria-label="新建项目" title="新建项目">${icon('plus')}</button>` : ''}</div>${list.map(row).join('')}${shown && open.length > list.length ? `<a class="lk-link lk-all" href="#projects"><span>全部 ${open.length} 个项目</span></a>` : ''}${shown && !open.length ? '<p class="lk-none">暂无项目</p>' : ''}</nav>`;
+  return `<nav class="lk-nav lk-projects${shown ? '' : ' is-folded'}" aria-label="项目"><div class="lk-sec"><a class="lk-link" href="#projects" title="项目"${onList ? ' aria-current="page"' : here ? ' data-within="1"' : ''}>${icon('folder')}<span>项目</span><b class="lk-count">${open.length}</b></a>${canProject() ? `<button type="button" class="lk-secbtn" data-action="new-project" aria-label="新建项目" title="新建项目">${icon('plus')}</button>` : ''}</div>${list.map(row).join('')}${shown && open.length > list.length ? `<a class="lk-link lk-all" href="#projects"><span>全部 ${open.length} 个项目</span></a>` : ''}${shown && !open.length ? '<p class="lk-none">暂无项目</p>' : ''}</nav>`;
 }
 
 /* ---------- 项目弹窗：点项目先看概况，要细看再点右上角的展开按钮进项目页 ----------
@@ -897,9 +904,9 @@ function projectPeek(p){
   const unit = e => `<li><button type="button" class="pk-unit" data-action="${e.pack ? 'package' : 'drawing'}" data-id="${e.id}"><i class="ty ${e.pack ? 'pack' : 'sheet'}" aria-hidden="true"></i><span class="ht-text"><span class="ht-title">${esc(e.title)}</span><span class="ht-sub">${FLOW_LABEL[e.status]} · ${esc(holdersOf(e).filter(id=>id != null).map(memberName).join('、') || '—')}</span></span>${waitChip(e)}</button></li>`;
   const person = r => `<li class="pk-person"><button type="button" class="pk-who" data-action="view-person" data-id="${r.id}" data-project="${p.id}" title="看这个人的任务"${member(r.id) ? '' : ' disabled'}>${who(r.id)}</button><span class="pk-nums"><span>进行中 <b>${r.pending+r.progress}</b></span>${r.late ? `<span class="wait stall">逾期 ${r.late}</span>` : ''}${r.held ? `<span>在手图纸 <b>${r.held}</b></span>` : ''}</span></li>`;
   const block = (title,count,body,none) => `<section class="pk-block"><h3><span>${title}</span>${count ? `<b>${count}</b>` : ''}</h3>${body || `<p class="pk-none">${none}</p>`}</section>`;
-  const html = `${p.description ? `<p class="pp-desc">${esc(p.description)}</p>` : ''}${projectFacts(p)}<div class="pk">
-    ${block('近期任务',open.length,open.length ? `<ul class="pk-list">${open.slice(0,7).map(taskRowHtml).join('')}</ul>` : '','暂无未完成的任务')}
-    <div class="pk-col">${block('在审图纸',stuck.length,stuck.length ? `<ul class="pk-list">${stuck.slice(0,4).map(unit).join('')}</ul>` : '','无在审图纸')}${block('分工',people.length,people.length ? `<ul class="pk-people">${people.slice(0,5).map(person).join('')}</ul>` : '','尚未派发')}</div></div>`;
+  const html = `${p.description ? `<p class="pp-desc">${esc(p.description)}</p>` : ''}${projectFacts(p)}${p.stats?.tasks ? `<section class="pk-pipe"><h3><span>工作流</span></h3>${workPipe(p)}</section>` : ''}<div class="pk">
+    ${block('近期任务',open.length,open.length ? `<ul class="pk-list">${open.slice(0,5).map(taskRowHtml).join('')}</ul>` : '','暂无未完成的任务')}
+    <div class="pk-col">${block('在审图纸',stuck.length,stuck.length ? `<ul class="pk-list">${stuck.slice(0,5).map(unit).join('')}</ul>` : '','无在审图纸')}</div></div>`;
   const footer = `${active && canRootTask() ? `<button type="button" class="button" data-action="new-task" data-project="${p.id}">${icon('plus')}派发任务</button>` : ''}${active && canDraw() ? `<button type="button" class="button" data-action="drawing-batch" data-project="${p.id}">${icon('upload')}上传图纸包</button>` : ''}<button type="button" class="button primary" data-action="view-project-open" data-id="${p.id}">${icon('expand')}打开项目页</button>`;
   openDialog(p.name,html,{wide:true,footer});
   dialog.classList.add('peek');

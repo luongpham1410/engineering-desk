@@ -122,6 +122,8 @@ jobs:
           $covers = (Invoke-WebRequest "$base/covers.css" -UseBasicParsing).StatusCode
           $thread = (Invoke-WebRequest "$base/thread.js" -UseBasicParsing).StatusCode
           if ($thread -ne 200 -or $page -notmatch 'thread\.js') { throw 'The task comments and attachments script (thread.js) is not served or not loaded by the page.' }
+          $custom = (Invoke-WebRequest "$base/custom.js" -UseBasicParsing).StatusCode
+          if ($custom -ne 200 -or $page -notmatch 'custom\.js') { throw 'The task type, workflow board and personal layout script (custom.js) is not served or not loaded by the page.' }
           if ($cover -ne 200 -or $hover -ne 200 -or $covers -ne 200 -or $page -notmatch 'cover\.js' -or $page -notmatch 'hover\.js' -or $page -notmatch 'covers\.css') { throw 'The project cover and hover card files (cover.js, hover.js, covers.css) are not served or not loaded by the page.' }
           if ($views -ne 200 -or $style -ne 200 -or $project -ne 200) { throw 'The view script, the project page script or the style sheet of the redesigned interface is not served.' }
           if ($app -notmatch 'lk-top' -or $page -notmatch 'views\.js' -or $page -notmatch 'project\.js') { throw 'The pages are not the redesigned interface.' }

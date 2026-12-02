@@ -406,6 +406,15 @@ def build(path):
             done = min(datetime.fromisoformat(row['due_at'][:10]) + timedelta(days=row['id'] % 4 - 2, hours=15), latest)
             db.execute('UPDATE tasks SET updated_at=? WHERE id=?', (done.isoformat(timespec='seconds'), row['id']))
         db.execute("UPDATE projects SET status='closed' WHERE code IN ('PC-2025-044','PC-2025-039')")
+        # 任务类型：按名称里的词归到五类里的一类，认不出来的留空（未分类）；子任务没有自己的词就跟上级任务走。
+        words = (('output', ('竣工', '交付', '出厂', '发货', '归档', '输出')), ('bill_of_materials', ('清单', 'BOM', '物料', '点表')),
+                 ('purchase_requisition', ('采购', '选型', '询价', '订货')), ('input', ('确认', '核对', '条件', '输入', '校核', '复核', '周会', '方案')),
+                 ('drawing', ('图', '布置', '设计')))
+        for row in db.execute('SELECT id,parent_id,title FROM tasks ORDER BY id').fetchall():
+            kind = next((key for key, keys in words if any(w in row['title'] for w in keys)), '')
+            if not kind and row['parent_id']:
+                kind = db.execute('SELECT task_type FROM tasks WHERE id=?', (row['parent_id'],)).fetchone()[0]
+            db.execute('UPDATE tasks SET task_type=? WHERE id=?', (kind, row['id']))
         db.execute("INSERT INTO meta VALUES ('playground','1')")
     counts = {}
     with wf.database(path) as db:
