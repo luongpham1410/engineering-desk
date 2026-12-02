@@ -197,7 +197,8 @@ jobs:
           $open = Start-Command 'Open Engineering Desk Playground.cmd' '' $log
           $session = Wait-Playground $log
           Get-Content $log -Encoding utf8 -ErrorAction SilentlyContinue
-          $state = (Invoke-WebRequest "$base/api/state" -UseBasicParsing).Content | ConvertFrom-Json
+          # -AsHashtable: the statistics use an empty key for tasks without a type, which the default conversion refuses.
+          $state = (Invoke-WebRequest "$base/api/state" -UseBasicParsing).Content | ConvertFrom-Json -AsHashtable
           $people = @($session.demoUsers).Count
           $projects = @($state.projects).Count
           $tasks = @($state.tasks).Count
