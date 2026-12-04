@@ -42,6 +42,11 @@ const icons = {
   edit:'<path d="m16 5 3 3m-12 8 3-.5L20 5a2.12 2.12 0 0 0-3-3L6.5 12.5 6 16Zm5 4H4V8"/>',
   logout:'<path d="M10 17l5-5-5-5m5 5H3m11-8h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5"/>',
   refresh:'<path d="M20 7v5h-5M4 17v-5h5m10.4-1a7.5 7.5 0 0 0-12.6-4M4.6 13a7.5 7.5 0 0 0 12.6 4"/>',
+  undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  bold:'<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z"/>',
+  italic:'<path d="M19 4h-9M14 20H5M15 4 9 20"/>',
+  underline:'<path d="M7 4v7a5 5 0 0 0 10 0V4M5 20h14"/>',
+  olist:'<path d="M10 6h11M10 12h11M10 18h11M3.5 4.5H5V8M3.5 8h3M3.5 15a1.4 1.4 0 1 1 2.5 1l-2.5 2.5h3"/>',
   list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
   board:'<rect x="3" y="3" width="5" height="18" rx="1"/><rect x="9.5" y="3" width="5" height="11" rx="1"/><rect x="16" y="3" width="5" height="15" rx="1"/>',
   gantt:'<path d="M3 5h9M7 10h11M5 15h8M11 20h10"/>',
@@ -64,7 +69,7 @@ const icons = {
   book:'<path d="M5 4.5A1.5 1.5 0 0 1 6.500 3H19v15H6.500A1.500 1.500 0 0 0 5 19.500Z"/><path d="M5 19.500A1.500 1.500 0 0 0 6.500 21H19"/><path d="M9 7.500h6M9 11h4"/>'
 };
 const nav = {
-  overview:['首页','home'], tasks:['任务','task'], drawings:['图纸库','file'], projects:['项目','folder'], members:['成员','users'],
+  overview:['首页','home'], plan:['计划','gantt'], tasks:['任务','task'], drawings:['图纸库','file'], projects:['项目','folder'], members:['成员','users'],
   general:['标准图库','book'],
   attendance:['考勤','clock'], contracts:['技术协议','contract'], bom:['BOM','package']
 };
@@ -310,7 +315,7 @@ function notifyNew(entries){
   }
   while(box.children.length > 3) box.firstElementChild.remove();
 }
-function signature(value){return JSON.stringify([value.projects,value.tasks,value.personal_tasks,value.drawings,value.members,value.org,value.sets,value.dispatch_requests,value.overview_prefs]);}
+function signature(value){return JSON.stringify([value.projects,value.tasks,value.personal_tasks,value.drawings,value.members,value.org,value.sets,value.dispatch_requests,value.overview_prefs,value.plan_cards,value.plan_blockers,value.plan_flows,value.plan_standard,value.plan_feed]);}
 let refreshing = false;
 async function refreshData(quiet=true, force=false){
   if(refreshing || !state?.user) return;
@@ -411,6 +416,34 @@ function auth(){
     : `<form data-form="login"><p class="form-error" role="alert" hidden></p>${field('username','用户名','',{required:true,attrs:'autocomplete="username" maxlength="80"'})}${field('password','密码','',{type:'password',required:true,attrs:'autocomplete="current-password"'})}<button type="submit" class="button primary">登录</button></form>`;
   return `<main class="auth" id="main" tabindex="-1"><section class="auth-card" aria-labelledby="auth-title">${window.I18N ? `<div class="lang-row" style="display:flex;justify-content:flex-end;margin-bottom:-6px"><button type="button" class="button compact" data-lang-switch></button></div>` : ''}${brand()}<h1 id="auth-title">${session.passwordless ? '进入工作台' : '登录工作台'}</h1>${initialError ? `<p class="notice" role="alert">${esc(initialError)}</p>${btn('重新连接','reload',{icon:'refresh'})}` : `${form}${session.demo && session.demoUsers?.length ? `<details open><summary>使用演示身份</summary>${accountList()}</details>` : ''}`}</section></main>`;
 }
+/* 第五十五版：窄窗口（900px 以下）侧栏收成顶栏左上角的一个按钮。
+   指针移到按钮上（或点一下、或用键盘按它）侧栏浮出来盖在内容上面；指针离开按钮和侧栏就收回去。点一下是「钉住」，再点、按 Esc 或点别处收起。
+   内容因此总是占满整个窗口的宽度。 */
+const sideFly = {open:false,pinned:false,timer:0};
+function sideNarrow(){return window.matchMedia('(max-width:899px)').matches;}
+function sideFlySet(open,pinned=false){
+  clearTimeout(sideFly.timer);
+  sideFly.open = Boolean(open);sideFly.pinned = sideFly.open && pinned;
+  const shell = document.querySelector('.shell.lk'), toggle = document.querySelector('.lk-lead .lk-toggle');
+  shell?.classList.toggle('is-side-open',sideFly.open && sideNarrow());
+  if(toggle && sideNarrow()) toggle.setAttribute('aria-expanded',String(sideFly.open));
+}
+document.addEventListener('pointerover',event=>{
+  if(event.pointerType==='touch' || !sideNarrow()) return;
+  const inside = event.target.closest?.('.lk-lead .lk-toggle,.lk-side');
+  clearTimeout(sideFly.timer);
+  if(inside){if(!sideFly.open) sideFly.timer = setTimeout(()=>sideFlySet(true),80);}
+  else if(sideFly.open && !sideFly.pinned && !event.target.closest?.('dialog,.menu-list')) sideFly.timer = setTimeout(()=>sideFlySet(false),240);
+});
+document.documentElement.addEventListener('pointerleave',()=>{if(sideFly.open && !sideFly.pinned){clearTimeout(sideFly.timer);sideFly.timer = setTimeout(()=>sideFlySet(false),240);}});
+document.addEventListener('click',event=>{
+  if(!sideFly.open || !sideNarrow()) return;
+  const target = event.target;
+  if(target.closest?.('.lk-side a[href]')) return sideFlySet(false);          // 选了去处就收起，让出页面
+  if(!target.closest?.('.lk-side,.lk-lead .lk-toggle,dialog,.menu-list')) sideFlySet(false);
+});
+document.addEventListener('keydown',event=>{if(event.key==='Escape' && sideFly.open && sideNarrow() && !document.querySelector('dialog[open]')){sideFlySet(false);document.querySelector('.lk-lead .lk-toggle')?.focus({preventScroll:true});}});
+window.matchMedia('(max-width:899px)').addEventListener('change',()=>{sideFlySet(false);if(typeof state!=='undefined' && state?.user) render();});
 function render(){
   syncAppearance();
   if(!state?.user){ root.innerHTML = auth(); document.title = '登录 · 工程协同台'; return; }
@@ -420,9 +453,11 @@ function render(){
   const todoCount = typeof actionCount==='function' ? actionCount() : todoMap(state).size;
   let rail = false;
   try{rail = localStorage.getItem('desk.side') === 'rail';}catch{/* 读不到就按展开处理 */}
-  const link = name => `<a class="lk-link tone-${name}" href="#${name}" title="${nav[name][0]}"${page === name ? ' aria-current="page"' : ''}>${icon(nav[name][1])}<span>${nav[name][0]}</span>${name === 'overview' && todoCount ? `<b class="nav-badge" aria-label="待我处理 ${todoCount}">${todoCount}</b>` : ''}</a>`;
+  const narrow = sideNarrow();
+  if(narrow) rail = false;      // 窄窗口里侧栏是浮出来的整栏，不用图标栏
+  const link = name => `<a class="lk-link tone-${name}" href="#${name}" title="${nav[name][0]}"${page === name || (name==='projects' && page==='plan') ? ' aria-current="page"' : ''}>${icon(nav[name][1])}<span>${nav[name][0]}</span>${name === 'overview' && todoCount ? `<b class="nav-badge" aria-label="待我处理 ${todoCount}">${todoCount}</b>` : ''}</a>`;
   let content;
-  try { content = page === 'overview' ? (typeof overview==='function' && state.overview_prefs ? overview() : empty('首页等待后台升级','请在主机重启工作台后台，再刷新此页。','<a href="#projects">进入项目页</a>')) : page === 'projects' && typeof projectCtx==='function' && projectCtx() ? projectPage() : page === 'general' ? generalPage() : page === 'contracts' ? agreementsPage() : ['tasks','drawings'].includes(page) && typeof workPage==='function' ? workPage(page) : ['projects','members','tasks','drawings'].includes(page) ? listPage(page) : extension(page); }
+  try { content = page === 'plan' && typeof planPage==='function' ? planPage() : page === 'overview' ? (typeof overview==='function' && state.overview_prefs ? overview() : empty('首页等待后台升级','请在主机重启工作台后台，再刷新此页。','<a href="#projects">进入项目页</a>')) : page === 'projects' && typeof projectCtx==='function' && projectCtx() ? projectPage() : page === 'general' ? generalPage() : page === 'contracts' ? agreementsPage() : ['tasks','drawings'].includes(page) && typeof workPage==='function' ? workPage(page) : ['projects','members','tasks','drawings'].includes(page) ? listPage(page) : extension(page); }
   catch(error){ content=empty('此页面暂时不可用',error.message,'<a href="#overview">返回首页</a>'); }
   const workNav = ['overview','tasks','drawings'];
   const moreNav = [...(canViewDirectory() ? ['members'] : []),...(canSearchGeneral() || typeof libView==='function' ? ['general'] : []),'contracts'];
@@ -433,15 +468,15 @@ function render(){
   // 快捷操作只有这一个按钮：点开是全部新建动作。「连续翻图」没人用，第三十七版从这里去掉了（图纸包和项目里仍然可以翻图）。
   const menuItem = ([text,action,symbol]) => `<button type="button" class="menu-item" role="menuitem" data-action="${action}">${icon(symbol)}<span>${text}</span></button>`;
   const createMenu = `<details class="menu lk-create"><summary class="button primary" title="新建和快捷操作">${icon('plus')}<span>新建</span></summary><div class="menu-list" role="menu">${create.map(menuItem).join('')}</div></details>`;
-  root.innerHTML = `<div class="shell lk jr${rail ? ' is-rail' : ''}"><header class="lk-top">
-    <div class="lk-lead"><button type="button" class="lk-toggle" data-action="view-side-toggle" aria-label="收起或展开导航" title="收起或展开导航" aria-pressed="${!rail}">${icon('sidebar')}</button><a class="lk-brand" href="#overview" title="首页"><span class="lk-brand-text"><strong><span>工程协同台</span>${session.demo ? '<em class="lk-demo" title="演示环境：这里是样例数据">演示</em>' : ''}</strong><small><span>国际技术部</span></small></span></a></div>
+  root.innerHTML = `<div class="shell lk jr${rail ? ' is-rail' : ''}${narrow && sideFly.open ? ' is-side-open' : ''}"><header class="lk-top">
+    <div class="lk-lead"><button type="button" class="lk-toggle" data-action="view-side-toggle" ${narrow ? `aria-label="导航" aria-haspopup="true" aria-expanded="${sideFly.open}"` : `aria-label="收起或展开导航" title="收起或展开导航" aria-pressed="${!rail}"`}>${icon('sidebar')}</button><a class="lk-brand" href="#overview" title="首页"><span class="lk-brand-text"><strong><span>工程协同台</span>${session.demo ? '<em class="lk-demo" title="演示环境：这里是样例数据">演示</em>' : ''}</strong><small><span>国际技术部</span></small></span></a></div>
     <div class="lk-mid"><label class="search lk-find-box">${icon('search')}<input type="search" data-quick-find autocomplete="off" aria-label="搜索项目、任务、图纸" placeholder="搜索"><kbd aria-hidden="true">/</kbd></label>${createMenu}</div>
-    <div class="lk-tools">${window.I18N ? `<button type="button" class="button compact" data-lang-switch></button>` : ''}${typeof notifBell==='function' ? notifBell() : ''}<button type="button" class="button icon lk-help" data-action="view-help" aria-label="使用帮助" title="使用帮助" aria-haspopup="dialog">${icon('help')}</button><button type="button" class="button icon" data-action="refresh" aria-label="同步最新数据" title="同步最新数据">${icon('refresh')}</button><button type="button" class="button icon" data-action="settings" aria-label="设置" title="设置" aria-haspopup="dialog">${icon('settings')}</button><button type="button" class="identity" data-action="account" title="当前账号" aria-haspopup="dialog">${avatar(user)}<span><strong>${esc(user.name)}</strong><small>${roles[user.role][0]}</small></span>${icon('down')}</button></div>
+    <div class="lk-tools">${window.I18N ? `<button type="button" class="button compact" data-lang-switch></button>` : ''}${typeof notifBell==='function' ? notifBell() : ''}<button type="button" class="button icon lk-help" data-action="view-help" aria-label="使用帮助" title="使用帮助" aria-haspopup="dialog">${icon('help')}</button>${typeof wkUndoButton==='function' ? wkUndoButton() : ''}<button type="button" class="button icon" data-action="refresh" aria-label="同步最新数据" title="同步最新数据">${icon('refresh')}</button><button type="button" class="button icon" data-action="settings" aria-label="设置" title="设置" aria-haspopup="dialog">${icon('settings')}</button><button type="button" class="identity" data-action="account" title="当前账号" aria-haspopup="dialog">${avatar(user)}<span><strong>${esc(user.name)}</strong><small>${roles[user.role][0]}</small></span>${icon('down')}</button></div>
   </header><aside class="lk-side">${typeof sideNavHtml==='function' ? sideNavHtml(link,[...workNav,'projects',...moreNav]) : `<nav class="lk-nav" aria-label="主导航">${[...workNav,'projects',...moreNav].map(link).join('')}</nav>`}</aside><main class="main" id="main" tabindex="-1">${content}</main></div>`;
   const side = root.querySelector('.lk-side');
   if(side) side.scrollTop = previousSide;
   const openProject = page === 'projects' && typeof projectCtx==='function' && projectCtx() ? fromId(state.projects,projectCtx()) : null;
-  document.title = `${openProject ? openProject.name : nav[page][0]} · 工程协同台`;
+  document.title = `${openProject ? openProject.name : nav[page==='plan' ? 'projects' : page][0]} · 工程协同台`;
   if(page === 'projects' && typeof openProjectRoute==='function') openProjectRoute();
   if(page === 'overview' && typeof tickOverviewClock==='function') tickOverviewClock();
   if(page === 'overview' && typeof maybeTour==='function') maybeTour();
@@ -595,8 +630,14 @@ async function loadLocalProjects(){
   }
   if(localPageActive()) render();
 }
+/* 「项目」页的页签（第五十五版）。所有项目的事都在这一页，每个页签回答一个问题：
+   全部项目＝有哪些项目（封面卡片，点进去）；进度表＝每个项目每一步哪天做完、谁负责；人员＝每个人手上有哪些步骤；卡点＝哪里卡住了；
+   本地项目流程＝桌面客户端里的本地文件夹。以前「计划」是侧栏里另一页，和这一页各列一遍项目。 */
 function localTabs(){
-  return `<div class="tabs project-lines" aria-label="项目流程">${[['dispatch','任务派发'],['local','本地项目流程']].map(([id,name])=>`<button type="button" data-action="local-tab" data-id="${id}" aria-pressed="${localDesk.tab===id}">${name}</button>`).join('')}</div>`;
+  const onPlan = navPage()==='plan' && typeof planView==='function', current = onPlan ? planView() : localDesk.tab==='local' ? 'local' : 'dispatch';
+  const blockers = typeof planView==='function' ? (state.plan_blockers || []).length : 0;
+  const items = [['dispatch','全部项目','local-tab'],...(typeof planView==='function' ? [['grid','进度表','view-plan-view'],['people','人员','view-plan-view'],['hours','工时','view-plan-view'],['blockers','卡点','view-plan-view']] : []),['local','本地项目流程','local-tab']];
+  return `<div class="tabs project-lines" aria-label="项目的看法">${items.map(([id,name,action])=>`<button type="button" data-action="${action}" data-id="${id}" aria-pressed="${current===id}"><span>${name}</span>${id==='blockers' && blockers ? `<b class="pl-n">${blockers}</b>` : ''}</button>`).join('')}</div>`;
 }
 function localProjectsPage(){
   if(localDesk.bridgeState!=='ready'){scheduleBrowserFallback();return localBridgeMessage();}
@@ -676,6 +717,7 @@ async function localAction(button,action,id){
   try{
     if(action==='tab'){
       localDesk.tab=id;
+      if(navPage()==='plan'){location.hash = '#projects';if(id!=='local') return;}
       if(id!=='local'){localDesk.info=null;localDesk.error='';localDesk.bridgeState='unknown';}
       render();
       if(id==='local') await loadLocalProjects();
@@ -1107,8 +1149,8 @@ function results(page, includeHtml=true){
     none = '暂无任务';
   }else if(page === 'drawings'){
     // 图纸包先列出来：一个包＝一次审核，打开详情即可整包审签、整包盖章。
-    const packs = packages().filter(s => (!f.status || s.status === f.status) && (!f.project || String(s.project_id) === f.project) && (f.scope === 'all' || (f.scope === 'loose' ? !s.task_id : packageMine(s))) && matches(f.q,s.name,projectName(s.project_id))).sort(byRecent);
-    items = state.drawings.filter(d => !d.set_id && (!f.status || d.status === f.status) && (!f.project || String(d.project_id) === f.project) && (f.scope === 'all' || (f.scope === 'loose' ? !d.task_id : drawingMine(d))) && matches(f.q,d.code,d.title,projectName(d.project_id),d.description)).sort(byRecent);
+    const packs = packages().filter(s => (!f.status || s.status === f.status) && (!f.project || String(s.project_id) === f.project) && (f.scope === 'all' || (f.scope === 'loose' ? !s.task_id && !s.plan_card_id : packageMine(s))) && matches(f.q,s.name,projectName(s.project_id))).sort(byRecent);
+    items = state.drawings.filter(d => !d.set_id && (!f.status || d.status === f.status) && (!f.project || String(d.project_id) === f.project) && (f.scope === 'all' || (f.scope === 'loose' ? !d.task_id && !d.plan_card_id : drawingMine(d))) && matches(f.q,d.code,d.title,projectName(d.project_id),d.description)).sort(byRecent);
     renderTable = drawingTable;
     none = '暂无图纸';
     total = packs.length + items.length;
@@ -1189,7 +1231,7 @@ function openDialog(title, content, {wide=false, footer='', form='', id=null, pr
   cancelClosing();
   const leaving = typeof dialogLeaving==='function' ? dialogLeaving() : null;
   dialog.classList.toggle('wide',wide);
-  dialog.classList.remove('viewer-dialog','review-dialog','review-expanded','peek','person-dialog');
+  dialog.classList.remove('viewer-dialog','review-dialog','review-expanded','peek','person-dialog','fp-dialog','fp-flow-dialog');
   dialog.innerHTML = form ? `<form data-form="${form}" data-id="${esc(id)}" data-project="${esc(projectId)}" data-version="${esc(version)}" data-stage="${esc(stage)}">${heading}${body}${actions}</form>` : heading+body+actions;
   if(!dialog.open) dialog.showModal();
   document.body.classList.add('modal-open');
@@ -1419,7 +1461,9 @@ function showProject(p){
   location.hash = `#projects/project/${p.id}`;
 }
 function projectForm(p){
-  dialogForm(p ? '编辑项目' : '新建项目',`<div class="form-grid">${field('code','项目编号',p?.code,{required:true,attrs:'maxlength="40"'})}${field('name','项目名称',p?.name,{required:true,attrs:'maxlength="120"'})}${selectField('status','状态',mapOptions(projectStatus,p?.status || 'active'),true)}${field('due_at','项目截止日期',p?.due_at,{type:'date'})}</div>${area('description','项目说明',p?.description)}`,{form:'project',id:p?.id,returnTo:p ? 'project' : '',commit:p ? '保存修改' : '新建项目'});
+  // 新建项目走三步的向导（work.js）：选计划模板、填交底日期、定负责人。编辑还是这一张表。
+  if(!p && typeof wkProjectWizard==='function' && state.plan_templates) return wkProjectWizard();
+  dialogForm(p ? '编辑项目' : '新建项目',`<div class="form-grid">${field('code','项目编号',p?.code,{required:true,attrs:'maxlength="40"'})}${field('name','项目名称',p?.name,{required:true,attrs:'maxlength="120"'})}${selectField('status','状态',mapOptions(projectStatus,p?.status || 'active'),true)}${field('due_at','项目截止日期',p?.due_at,{type:'date'})}${state.plan_templates ? field('kickoff_at','交底日期',p?.kickoff_at,{type:'date'}) : ''}</div>${area('description','项目说明',p?.description)}`,{form:'project',id:p?.id,returnTo:p ? 'project' : '',commit:p ? '保存修改' : '新建项目'});
 }
 function projectDeleteForm(p){
   dialogForm('删除项目',`<p class="notice">删除后，这个项目的任务、图纸、图纸包和协议数据都会一起清掉，无法恢复。<br>只是收尾的项目，用「编辑项目 → 状态改成已关闭」更稳妥。</p>
@@ -2534,7 +2578,7 @@ function syncAppearance(){
   const theme=appearanceMode==='system'?(systemDark.matches?'dark':'light'):appearanceMode;
   document.documentElement.dataset.theme=theme;
   if(typeof applyAccent==='function') applyAccent();
-  document.documentElement.dataset.material=materialLevel===100?'opaque':'glass';
+  document.documentElement.dataset.material='opaque';   // 第五十五版：不再有玻璃质感，所有面都不透明
   document.documentElement.style.setProperty('--glass-alpha',String(.55+.0045*materialLevel));
   document.documentElement.style.setProperty('--card-alpha',String(.47+.0042*materialLevel));
   document.querySelector('meta[name="theme-color"]').content=theme==='dark'?'#0b1220':'#101b2d';
@@ -2941,6 +2985,7 @@ async function submitForm(form, submitter){
         return;
       case 'project':
         body = bodyText('code','name','description','status','due_at');
+        if(data.has('kickoff_at')) body.kickoff_at = String(data.get('kickoff_at') || '');
         if(body.due_at && !state.overview_prefs) throw new Error('设置项目截止日期前，请先重启工作台后台。');
         for(const key of ['reviewer_id','approver_id','stamper_id'])body[key]=Number(data.get(key))||null;
         body.co_reviewers=data.getAll('co_reviewers').map(Number);
@@ -2979,6 +3024,8 @@ async function submitForm(form, submitter){
         if(data.get('dispatch_mode')==='individual'){
           body.assignments=assignee_ids.map(id=>({assignee_id:id,title:data.get(`title_${id}`),description:data.get(`description_${id}`),due_at:data.get(`due_at_${id}`)}));
         }else Object.assign(body,bodyText('title','description','due_at'),{assignee_ids});
+        // 第五十六版：归到哪个计划步骤、参考哪些图纸、带格式的说明。
+        if(typeof wkTaskBody==='function') Object.assign(body,wkTaskBody(data));
         path = 'tasks';
         break;
       }

@@ -34,7 +34,7 @@ function resetViews(){
 }
 function viewOf(page){return page==='tasks' && filters.tasks.scope==='dispatch' ? 'list' : viewState[page];}
 function viewScopes(page){
-  if(page==='drawings') return [['all','全部'],['mine','与我有关'],['loose','未关联任务']];
+  if(page==='drawings') return [['all','全部'],['mine','与我有关'],['loose','未关联']];
   const waiting = (state.dispatch_requests || []).filter(r=>r.status==='pending').length;
   // 范围只有三个：我负责、我派发、全部。「待我处理」并进「我负责」（做完的在已完成一列里）；跨组申请只在有申请的时候出现。
   if(page==='tasks') return [['all','全部'],['mine','我负责'],...(state.tasks.some(t=>t.created_by===state.user.id) ? [['assigned','我派发']] : []),...((state.dispatch_requests || []).length ? [['dispatch',`跨组申请 ${waiting}`]] : [])];
@@ -90,9 +90,9 @@ function shownPersonal(page){
 }
 function shownDrawings(page='drawings'){
   const f = viewFilter(page);
-  const packs = packages().filter(s => (!f.status || s.status===f.status) && (!f.project || String(s.project_id)===f.project) && (f.scope==='all' || (f.scope==='loose' ? !s.task_id : packageMine(s))) && matches(f.q,s.name,projectName(s.project_id)))
+  const packs = packages().filter(s => (!f.status || s.status===f.status) && (!f.project || String(s.project_id)===f.project) && (f.scope==='all' || (f.scope==='loose' ? !s.task_id && !s.plan_card_id : packageMine(s))) && matches(f.q,s.name,projectName(s.project_id)))
     .map(s=>({...s,pack:true,title:s.name}));
-  const sheets = state.drawings.filter(d => !d.set_id && (!f.status || d.status===f.status) && (!f.project || String(d.project_id)===f.project) && (f.scope==='all' || (f.scope==='loose' ? !d.task_id : drawingMine(d))) && matches(f.q,d.code,d.title,projectName(d.project_id),d.description));
+  const sheets = state.drawings.filter(d => !d.set_id && (!f.status || d.status===f.status) && (!f.project || String(d.project_id)===f.project) && (f.scope==='all' || (f.scope==='loose' ? !d.task_id && !d.plan_card_id : drawingMine(d))) && matches(f.q,d.code,d.title,projectName(d.project_id),d.description));
   return [...packs,...sheets].sort(byRecent);
 }
 function viewResults(page, includeHtml=true){
@@ -438,12 +438,14 @@ function calendarView(items,page='tasks'){
     const add = key < today || !(dispatch || personal) ? '' : `<button type="button" class="cal-add" data-action="${dispatch ? 'new-task' : 'new-personal'}" data-due="${key}"${dispatch ? addAttrs(page) : ''} aria-label="${dispatch ? '派发任务' : '新建个人任务'} ${key}" title="${dispatch ? '派发任务' : '新建个人任务'}">${icon('plus')}</button>`;
     cells += `<div class="cal-cell${d.getMonth()!==month ? ' out' : ''}${key===today ? ' today' : ''}"><span class="cal-num">${d.getDate()}</span>${add}${shown.map(item).join('')}${list.length > shown.length ? `<button type="button" class="cal-more" data-action="view-cal-day" data-id="${key}">+${list.length-shown.length}</button>` : ''}</div>`;
   }
-  const legend = `<div class="gt-legend" aria-label="颜色说明">${[['plan','待开始'],['run','进行中'],['done','已完成'],['late','已逾期'],...(showMile ? [['mile','项目截止']] : []),...(showOwn ? [['own','个人任务']] : [])].map(([tone,label])=>`<span><i class="${tone}"></i>${label}</span>`).join('')}</div>`;
+  const legend = `<div class="gt-legend is-dots" aria-label="颜色说明">${[['plan','待开始'],['run','进行中'],['done','已完成'],['late','已逾期']].map(([tone,label])=>`<span><i class="${tone}"></i>${label}</span>`).join('')}${[...(showMile ? [['folder','项目截止']] : []),...(showOwn ? [['clock','个人任务']] : [])].map(([symbol,label])=>`<span class="lg-kind">${icon(symbol)}${label}</span>`).join('')}</div>`;
   return `<div class="cal"><header class="cal-head"><h2>${year} 年 ${month+1} 月</h2><button type="button" class="button compact" data-action="view-cal-month" data-id="0">今天</button><button type="button" class="button icon compact cal-prev" data-action="view-cal-month" data-id="-1" aria-label="上个月" title="上个月">${icon('chevron')}</button><button type="button" class="button icon compact" data-action="view-cal-month" data-id="1" aria-label="下个月" title="下个月">${icon('chevron')}</button>${legend}</header><div class="cal-week${showRest ? '' : ' no-rest'}" aria-hidden="true">${[...'一二三四五六日'].slice(0,showRest ? 7 : 5).map(d=>`<span>${d}</span>`).join('')}</div><div class="cal-grid${showRest ? '' : ' no-rest'}">${cells}</div></div>`;
 }
 
 /* ---------- 视图内的操作 ---------- */
 function viewAction(button,action,id){
+  if(typeof wkAction==='function' && wkAction(button,action,id)) return;
+  if(typeof planAction==='function' && planAction(button,action,id)) return;
   const page = button.dataset.page || navPage();
   const tasksPage = typeof projectCtx==='function' && projectCtx() ? 'ptasks' : 'tasks';
   if(typeof pageAction==='function' && pageAction(button,action,id)) return;
@@ -477,7 +479,7 @@ function viewAction(button,action,id){
   }
   if(action==='cal-day'){
     const list = viewState.calDays.get(id) || [];
-    return openDialog(id,`<ul class="cal-daylist">${list.map(e=>`<li><button type="button" class="cal-item ${e.tone}" data-action="${e.action}" data-id="${e.id}">${e.symbol ? icon(e.symbol) : ''}<span>${esc(e.title)}</span></button></li>`).join('')}</ul>`,{footer:btn('关闭','close')});
+    return openDialog(id,`<ul class="cal-daylist">${list.map(e=>`<li>${typeof calItem==='function' ? calItem(e) : `<button type="button" class="cal-item ${e.tone}" data-action="${e.action}" data-id="${e.id}">${e.symbol ? icon(e.symbol) : ''}<span>${esc(e.title)}</span></button>`}</li>`).join('')}</ul>`,{footer:btn('关闭','close')});
   }
 }
 

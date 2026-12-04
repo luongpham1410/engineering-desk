@@ -80,12 +80,14 @@ jobs:
           $tasklink = $LASTEXITCODE
           & $python -E -s -B -X utf8 test_taskflow.py 2>&1 | ForEach-Object { "$_" }
           $taskflow = $LASTEXITCODE
+          & $python -E -s -B -X utf8 test_plan.py 2>&1 | ForEach-Object { "$_" } | Where-Object { $_ -notmatch "^PASS " }
+          $plan = $LASTEXITCODE
           if (-not $hadData -and (Test-Path -LiteralPath data)) { Remove-Item -LiteralPath data -Recurse -Force }
           Get-ChildItem -Recurse -Directory -Filter '__pycache__' | Remove-Item -Recurse -Force
           $after = (Get-ChildItem -Recurse -File | Measure-Object).Count
           Pop-Location
-          "## Server tests on Windows`n- Workflow regression suite: exit code $suite`n- Co-signing checks: exit code $cosign`n- Task-link checks: exit code $tasklink`n- Task status, project overview and activity feed checks: exit code $taskflow" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          if ($suite -ne 0 -or $cosign -ne 0 -or $tasklink -ne 0 -or $taskflow -ne 0) { throw 'The server tests failed. Nothing is published.' }
+          "## Server tests on Windows`n- Workflow regression suite: exit code $suite`n- Co-signing checks: exit code $cosign`n- Task-link checks: exit code $tasklink`n- Task status, project overview and activity feed checks: exit code $taskflow`n- Design plan and workflow library checks: exit code $plan" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          if ($suite -ne 0 -or $cosign -ne 0 -or $tasklink -ne 0 -or $taskflow -ne 0 -or $plan -ne 0) { throw 'The server tests failed. Nothing is published.' }
           if ($after -ne $before) { throw "The tests left $($after - $before) file(s) in the source folder." }
           $global:LASTEXITCODE = 0
 
@@ -127,6 +129,11 @@ jobs:
           $fun = (Invoke-WebRequest "$base/fun.js" -UseBasicParsing).StatusCode
           $funCss = (Invoke-WebRequest "$base/fun.css" -UseBasicParsing).StatusCode
           if ($fun -ne 200 -or $funCss -ne 200 -or $page -notmatch 'fun\.js' -or $page -notmatch 'fun\.css') { throw 'The interface style files (fun.js, fun.css) are not served or not loaded by the page.' }
+          $planJs = (Invoke-WebRequest "$base/plan.js" -UseBasicParsing).StatusCode
+          $planCss = (Invoke-WebRequest "$base/plan.css" -UseBasicParsing).StatusCode
+          $workJs = (Invoke-WebRequest "$base/work.js" -UseBasicParsing).StatusCode
+          $workCss = (Invoke-WebRequest "$base/work.css" -UseBasicParsing).StatusCode
+          if ($planJs -ne 200 -or $planCss -ne 200 -or $workJs -ne 200 -or $workCss -ne 200 -or $page -notmatch 'plan\.js' -or $page -notmatch 'plan\.css' -or $page -notmatch 'work\.js' -or $page -notmatch 'work\.css') { throw 'The design plan and plan workspace files (plan.js, plan.css, work.js, work.css) are not served or not loaded by the page.' }
           if ($cover -ne 200 -or $hover -ne 200 -or $covers -ne 200 -or $page -notmatch 'cover\.js' -or $page -notmatch 'hover\.js' -or $page -notmatch 'covers\.css') { throw 'The project cover and hover card files (cover.js, hover.js, covers.css) are not served or not loaded by the page.' }
           if ($views -ne 200 -or $style -ne 200 -or $project -ne 200) { throw 'The view script, the project page script or the style sheet of the redesigned interface is not served.' }
           if ($app -notmatch 'lk-top' -or $page -notmatch 'views\.js' -or $page -notmatch 'project\.js') { throw 'The pages are not the redesigned interface.' }

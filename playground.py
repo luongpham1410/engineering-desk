@@ -246,6 +246,174 @@ PACKAGES = [
 ]
 
 
+# ---- 设计计划（第五十四版）----
+# 每个项目一份：steps 是流程里的步骤，sheets 是两个图纸集下面的图纸卡片。日期都是相对今天的天数，None 表示还没有。
+#   steps:  (步骤, 负责人, 计划开始, 计划完成, 实际开始, 实际完成)
+#   sheets: (属于哪个步骤, 图纸类型, 单元, 专业, 负责人, 计划开始, 计划完成, 实际开始, 实际完成)
+#   approval: (步骤, 提交人, 校对人, 审核人, 走到哪：check 等校对 / review 等审核 / done 通过 / returned 被退回)
+#   notes:  (卡片, 写的人, 内容, 是不是卡点, 几天前写的)；卡片写成「步骤」或「步骤/图纸类型/单元」
+#   replan: (卡片, 原定完成, 改期原因)——先按原定日期排，开始以后再改到上面写的日期，这样卡片上有一次改期记录
+#   skip:   (步骤, 谁标的, 原因)；body: (步骤, 写的人, 共用草稿的内容)
+M, E, H = '机械设计', '电气设计', '暖通设计'
+PLANS = {
+    # 进行到一半：准备阶段快收尾（请购清单等审核），生产阶段刚开始，有一个卡点、一次改期、一张逾期的提资图。
+    'PC-2026-018': {
+        'steps': [('briefing', 2, -40, -36, -40, -36), ('dfmea', 3, -36, -30, -35, -28), ('cost', 22, -34, -27, -34, -29),
+                  ('longlead', 4, -30, -8, -29, None), ('requisition', 16, -6, 5, -5, None), ('bom', 4, 12, 30, None, None), ('output', 21, 34, 50, None, None)],
+        'sheets': [('input', 'GA 图', '', M, 5, -28, -20, -28, -21), ('input', '结构详图', '', M, 18, -26, -14, -26, -15), ('input', '接地图', '', E, 15, -20, -4, -18, None),
+                   ('input', '基础载荷图', '', M, 19, -16, 3, -12, None), ('input', '暖通计算书', '', H, 13, -10, 6, None, None),
+                   ('drawings', '底座', '1# 舱', M, 18, -8, 6, -7, None), ('drawings', '框架', '1# 舱', M, 19, -4, 12, -3, None), ('drawings', '门板', '1# 舱', M, 20, 4, 18, None, None),
+                   ('drawings', '底座', '2# 舱', M, 18, 8, 20, None, None), ('drawings', '框架', '2# 舱', M, 19, 14, 26, None, None),
+                   ('drawings', '一次图', '', E, 15, -5, 10, -5, None), ('drawings', '二次图', '', E, 16, 2, 22, None, None), ('drawings', '暖通图', '', H, 13, 6, 24, None, None)],
+        'approval': [('longlead', 4, 2, 6, 'review')],
+        'notes': [('drawings/框架/1# 舱', 19, '等客户确认消防接口位置，框架开孔暂时定不了。', True, -4), ('requisition', 16, '电缆和断路器已询价，等报价回来。', False, -2),
+                  ('input/接地图/', 15, '客户改了接地方案，按新方案重画。', False, -9)],
+        'replan': [('input/接地图/', -8, '客户接地方案改了一次')],
+        'body': [('briefing', 2, '范围：40 尺储能预制舱 2 台，含暖通与消防接口。\n标准：IEC 62933，客户技术规格书 V3。\n交付物：GA 图、结构详图、一次和二次图、暖通计算书、物料清单。\n待澄清：消防接口位置；舱体吊装方式。')],
+    },
+    # 交期紧：准备阶段拖了，DFMEA 标为不需要，请购清单被组长退回，有等客户返资的卡点。
+    'PC-2026-021': {
+        'steps': [('briefing', 2, -24, -21, -24, -20), ('dfmea', 3, None, None, None, None), ('cost', 23, -20, -14, -19, -12), ('longlead', 17, -18, -6, -16, None),
+                  ('requisition', 16, -2, 6, None, None), ('bom', 24, 8, 16, None, None), ('output', 9, 14, 20, None, None)],
+        'sheets': [('input', '一次系统图', '', E, 4, -16, -5, -15, None), ('input', '二次原理图', '', E, 17, -14, 2, -10, None), ('input', 'GA 图', '', M, 7, -15, -9, -15, -9),
+                   ('drawings', '一次图', '', E, 4, 0, 10, None, None), ('drawings', '二次图', '', E, 24, 2, 12, None, None), ('drawings', '底座', '', M, 7, -3, 7, -2, None), ('drawings', '框架', '', M, 8, 1, 11, None, None)],
+        'approval': [('longlead', 17, 2, 15, 'returned')],
+        'skip': [('dfmea', 3, '和去年交付的同型号电力模块设计一致，沿用那一次的 DFMEA。')],
+        'notes': [('input/一次系统图/', 4, '等客户返回主变参数，一次系统图定不了稿。', True, -6)],
+    },
+    # 现场等图：准备阶段做完了，图纸和物料清单逾期，卡点挂了几天。
+    'PC-2026-009': {
+        'steps': [('briefing', 2, -60, -57, -60, -57), ('dfmea', 3, -57, -50, -57, -51), ('cost', 22, -55, -48, -54, -48), ('longlead', 15, -50, -40, -50, None),
+                  ('requisition', 16, -38, -30, -38, -28), ('bom', 17, -14, -6, -10, None), ('output', 21, -6, -2, None, None)],
+        'sheets': [('input', 'GA 图', '', M, 5, -48, -40, -48, -41), ('input', '一次系统图', '', E, 15, -48, -38, -47, -38), ('input', '基础载荷图', '', M, 8, -44, -36, -44, -33),
+                   ('drawings', '底座', '', M, 5, -34, -24, -34, -25), ('drawings', '框架', '', M, 8, -30, -18, -30, -16), ('drawings', '门板', '', M, 7, -24, -12, -22, -9),
+                   ('drawings', '顶盖', '', M, 8, -18, -8, -15, None), ('drawings', '一次图', '', E, 15, -30, -16, -30, -16), ('drawings', '二次图', '', E, 17, -24, -7, -22, None)],
+        'approval': [('longlead', 15, 2, 6, 'done')],
+        'notes': [('drawings/二次图/', 17, '保护定值单客户还没给，二次图的端子排没法收口。', True, -5), ('bom', 17, '二次图定稿以后一天内出清单。', False, -3)],
+        'replan': [('drawings/顶盖/', -12, '顶盖开孔等暖通确认'), ('drawings/二次图/', -12, '等保护定值单')],
+    },
+    # 接近收尾：只剩输出资料。
+    'PC-2026-036': {
+        'steps': [('briefing', 2, -70, -67, -70, -67), ('dfmea', 3, -66, -60, -66, -60), ('cost', 22, -64, -58, -64, -59), ('longlead', 6, -60, -50, -60, None),
+                  ('requisition', 16, -48, -40, -48, -41), ('bom', 4, -20, -10, -19, -11), ('output', 21, -8, 4, -6, None)],
+        'sheets': [('input', 'GA 图', '', M, 5, -58, -50, -58, -50), ('input', '一次系统图', '', E, 6, -58, -48, -57, -49),
+                   ('drawings', '底座', '', M, 5, -46, -36, -46, -37), ('drawings', '框架', '', M, 18, -42, -30, -42, -30), ('drawings', '门板', '', M, 19, -36, -24, -35, -25),
+                   ('drawings', '一次图', '', E, 6, -44, -30, -44, -31), ('drawings', '二次图', '', E, 16, -38, -22, -38, -20)],
+        'approval': [('longlead', 6, 2, 15, 'done')],
+    },
+    # 排好了还没开始：人和日期都有，都是待开始；请购清单已经提交，等组长校对。
+    'PC-2026-025': {
+        'steps': [('briefing', 3, 2, 5, None, None), ('dfmea', 3, 5, 12, None, None), ('cost', 23, 6, 14, None, None), ('longlead', 20, -3, 16, -3, None),
+                  ('requisition', 16, 30, 40, None, None), ('bom', 24, 60, 72, None, None), ('output', 21, 78, 90, None, None)],
+        'sheets': [('input', 'GA 图', '', M, 18, 10, 20, None, None), ('input', '接地图', '', E, 24, 12, 24, None, None), ('input', '暖通计算书', '', H, 14, 12, 26, None, None)],
+        'approval': [('longlead', 20, 3, 18, 'check')],
+    },
+    # 刚启动：交底在写，后面的步骤有的还没指定负责人、有的还没排期。
+    'PC-2026-038': {
+        'steps': [('briefing', 3, -3, 4, -2, None), ('dfmea', 3, 4, 12, None, None), ('cost', 22, None, None, None, None), ('longlead', 19, 6, 20, None, None), ('bom', None, 50, 62, None, None)],
+        'sheets': [('input', 'GA 图', '', M, 25, 8, 18, None, None), ('input', '一次系统图', '', E, None, 10, 22, None, None)],
+        'body': [('briefing', 3, '范围：光伏箱变 6 台。\n标准：IEC 62271-202。\n待澄清：低压侧出线方式；防护等级是 IP54 还是 IP55。')],
+    },
+    # 暖通方案在比选：请购清单已过组长校对，等王总审核。
+    'PC-2026-041': {
+        'steps': [('briefing', 2, -18, -15, -18, -15), ('dfmea', 12, -14, -6, -13, None), ('cost', 22, -12, -5, -12, -6), ('longlead', 16, -10, 2, -9, None)],
+        'sheets': [('input', 'GA 图', '', M, 20, -8, 4, -6, None), ('input', '暖通计算书', '', H, 26, -8, 1, -7, None)],
+        'approval': [('longlead', 16, 2, 1, 'review')],
+        'notes': [('dfmea', 12, '两个暖通方案的失效模式都要过一遍，周五评审。', False, -1)],
+    },
+    # 标准流程以外加了一步「客户技术澄清」（自定义流程），进行中。
+    'PC-2026-040': {
+        'custom': True,
+        'steps': [('briefing', 2, -20, -17, -20, -17), ('客户技术澄清', 10, -17, -10, -16, -11), ('dfmea', 3, -12, -5, -11, -5), ('cost', 23, -10, -3, -9, None), ('longlead', 6, -8, 6, -6, None),
+                  ('requisition', 16, 8, 16, None, None), ('bom', 4, 26, 36, None, None), ('output', 21, 36, 44, None, None)],
+        'sheets': [('input', 'GA 图', '', M, 7, -6, 3, -5, None), ('input', '一次系统图', '', E, 6, -6, 5, -4, None),
+                   ('drawings', '底座', '', M, 7, 6, 18, None, None), ('drawings', '框架', '', M, 8, 10, 22, None, None), ('drawings', '一次图', '', E, 6, 8, 20, None, None)],
+    },
+    # 自带的三个演示项目：让张三（成员）和袁组长（组长）各有几张自己的卡片。
+    'PRJ-2026-001': {
+        'steps': [('briefing', 2, -12, -9, -12, -9), ('dfmea', 3, -9, -2, -8, None), ('cost', 4, -8, 2, -6, None), ('longlead', 4, 0, 12, None, None), ('requisition', 6, 14, 22, None, None)],
+        'sheets': [('input', '一次系统图', '', E, 4, -6, -1, -5, None), ('input', 'GA 图', '', M, 5, -6, 4, -4, None)],
+    },
+    'PRJ-2026-002': {
+        'steps': [('briefing', 2, -5, -2, -5, -3), ('dfmea', 3, 0, 6, None, None), ('cost', 4, 1, 9, None, None), ('longlead', 6, 3, 15, None, None)],
+    },
+}
+
+
+def plan_samples(db, project_id, person):
+    """按 PLANS 造设计计划的样例：都走后台自己的规则，只把备注的时间往前拨。"""
+    owner = person(1)
+    for code, plan in PLANS.items():
+        pid = project_id[code]
+        top = lambda: {c['kind'] or c['title']: c for c in wf.rows(db, 'SELECT * FROM plan_cards WHERE project_id=? AND parent_id IS NULL', (pid,))}
+        if plan.get('custom'):
+            phases = [{**ph, 'steps': [{'id': c['id'], 'title': c['title'], 'weight': c['weight'], 'mode': c['mode'], 'optional': c['optional'], 'guide': c['guide']}
+                                       for c in wf.rows(db, 'SELECT * FROM plan_cards WHERE project_id=? AND parent_id IS NULL AND phase=? ORDER BY seq', (pid, ph['key']))]}
+                      for ph in wf.plan_flow(db, pid)]
+            phases[0]['steps'].insert(1, {'title': '客户技术澄清', 'weight': 10, 'mode': 'plain', 'optional': 0, 'guide': '整理澄清问题清单\n和客户开澄清会\n会议纪要双方确认'})
+            phases[0]['steps'][-1]['weight'] -= 10
+            base = db.execute('SELECT updated_at FROM plan_flows WHERE project_id=?', (pid,)).fetchone()[0]
+            wf.plan_flow_save(db, owner, pid, {'phases': phases, 'base': base})
+        replans = {key: (due0, reason) for key, due0, reason in plan.get('replan', [])}
+        cards = {}
+
+        def run(key, card_id, who, start, due, begun, ended):
+            due0, reason = replans.get(key, (None, ''))
+            change = {'start_at': day(start) if start is not None else '', 'due_at': day(due0 if due0 is not None else due) if due is not None else ''}
+            if who is not None:
+                change['owner_id'] = who
+            wf.plan_update(db, owner, card_id, change)
+            actor = person(who) if who is not None else owner
+            if begun is not None:
+                wf.plan_action(db, actor, card_id, {'action': 'start', 'on': day(begun)})
+            if due0 is not None:
+                wf.plan_update(db, actor, card_id, {'due_at': day(due), 'reason': reason})
+            if ended is not None:
+                wf.plan_action(db, actor, card_id, {'action': 'done', 'on': day(ended)})
+            cards[key] = card_id
+
+        approvals = {row[0]: row for row in plan.get('approval', [])}
+        for kind, who, start, due, begun, ended in plan.get('steps', []):
+            card = top()[kind]
+            # 要审批的步骤不能直接点开始和完成：实际日期由提交和审核通过带出来。
+            run(kind, card['id'], who, start, due, None if kind in approvals else begun, ended)
+        for parent, title, unit, discipline, who, start, due, begun, ended in plan.get('sheets', []):
+            made = wf.plan_add(db, owner, {'parent_id': top()[parent]['id'], 'titles': [title], 'unit': unit, 'discipline': discipline})
+            run(f'{parent}/{title}/{unit}', made['ids'][0], who, start, due, begun, ended)
+        for kind, sender, checker, reviewer, stage in approvals.values():
+            card_id = cards[kind]
+            wf.plan_file_add(db, person(sender), card_id, '长周期物料请购清单.xlsx', b'PK sample requisition list')
+            wf.plan_action(db, person(sender), card_id, {'action': 'submit', 'checker_id': checker, 'reviewer_id': reviewer})
+            if stage == 'returned':
+                wf.plan_action(db, person(checker), card_id, {'action': 'return', 'note': '断路器的型号和技术协议不一致，请核对后重新提交。'})
+            if stage in ('review', 'done'):
+                wf.plan_action(db, person(checker), card_id, {'action': 'check'})
+            if stage == 'done':
+                wf.plan_action(db, person(reviewer), card_id, {'action': 'approve'})
+        for kind, who, reason in plan.get('skip', []):
+            wf.plan_action(db, person(who), top()[kind]['id'], {'action': 'skip', 'note': reason})
+        for kind, who, body in plan.get('body', []):
+            wf.plan_body(db, person(who), cards[kind], {'body': body, 'base': ''})
+        for key, who, body, blocker, ago in plan.get('notes', []):
+            note = wf.plan_note_add(db, person(who), cards[key], {'body': body, 'blocker': blocker})
+            db.execute('UPDATE plan_notes SET created_at=? WHERE id=?', (stamp(ago, 15), note['id']))
+    # 记录里的时间跟着事情走：排期记在计划开始前一周，改期记在原定完成那天。
+    for row in db.execute("SELECT e.id,e.action,e.detail,c.start_at,c.due_at FROM plan_events e JOIN plan_cards c ON c.id=e.card_id WHERE e.action IN ('update','replan')").fetchall():
+        if row['action'] == 'replan':
+            found = wf.re.search(r'至 (\d{4}-\d{2}-\d{2}) 改为', row['detail'])
+            when = found[1] if found else None
+        else:
+            base = row['start_at'] or row['due_at']
+            when = (datetime.fromisoformat(base) - timedelta(days=7)).date().isoformat() if base else None
+        if when and when < day(0):
+            db.execute('UPDATE plan_events SET created_at=? WHERE id=?', (when + 'T10:00:00', row['id']))
+    # 记录里的时间跟着实际日期走：开始、完成的那一条记在当天下午。
+    for row in db.execute("SELECT id,detail FROM plan_events WHERE action IN ('start','done')").fetchall():
+        found = wf.re.search(r'（(\d{4}-\d{2}-\d{2})）', row['detail'])
+        if found:
+            db.execute('UPDATE plan_events SET created_at=? WHERE id=?', (found[1] + 'T16:30:00', row['id']))
+
+
 def build(path):
     path = Path(path)
     wf.initialize(path, True)
@@ -392,6 +560,9 @@ def build(path):
                 db.execute('UPDATE drawing_sets SET updated_at=? WHERE id=?', (moment, set_id))
                 db.execute('UPDATE drawing_events SET created_at=? WHERE drawing_id IN (SELECT id FROM drawings WHERE set_id=?)', (moment, set_id))
 
+        # ---- 设计计划 ----
+        plan_samples(db, project_id, person)
+
         # ---- 收尾：PDF 样张本身就是 PDF，直接可以预览；派发时间往前拨，甘特图才有长短；归档项目关掉 ----
         db.execute("UPDATE drawing_versions SET pdf=contents,pdf_state='ready',pdf_pages=1 WHERE filename LIKE '%.pdf' AND pdf_state<>'ready'")
         for row in db.execute('SELECT id,due_at FROM tasks WHERE id>9').fetchall():
@@ -418,7 +589,7 @@ def build(path):
         db.execute("INSERT INTO meta VALUES ('playground','1')")
     counts = {}
     with wf.database(path) as db:
-        for table in ('members', 'projects', 'tasks', 'dispatch_requests', 'personal_tasks', 'drawings', 'drawing_sets'):
+        for table in ('members', 'projects', 'tasks', 'dispatch_requests', 'personal_tasks', 'drawings', 'drawing_sets', 'plan_cards', 'plan_notes'):
             counts[table] = db.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0]
     return counts
 

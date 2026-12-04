@@ -339,6 +339,42 @@ function notifItems(){
     if(r.status==='pending' && r.approver_id===uid) list.push({id:`r-ask-${r.id}`, at:r.created_at, actor:r.requester_id, phrase:'申请跨组派发，等你审批', title:r.title, pid:r.project_id, open:['dispatch',r.id], symbol:'users', need:true});
     if(r.requester_id===uid && r.decided_at && ['approved','rejected'].includes(r.status)) list.push({id:`r-${r.status}-${r.id}`, at:r.decided_at, actor:r.approver_id, phrase:r.status==='approved' ? '同意了你的跨组派发' : '退回了你的跨组派发', note:r.status==='rejected' ? r.note : '', title:r.title, pid:r.project_id, open:['dispatch',r.id], symbol:'users', tone:r.status==='approved' ? 'good' : 'bad', need:Boolean(r.needs_ack)});
   }
+  // 7 计划（第五十五版）：步骤交给我、清单送我审批或被退回、上一步做完轮到我、有人提了卡点、我的步骤快到期或已逾期。
+  if(typeof planOf==='function' && Array.isArray(state.plan_cards)){
+    const told = new Set(), once = n => {if(told.has(n.id)) return;told.add(n.id);list.push(n);};
+    const base = (c,e) => ({at:e.created_at, actor:e.actor_id, title:planTitle(c), pid:c.project_id, open:['plan',c.id], symbol:'gantt'});
+    for(const e of state.plan_feed || []){
+      const c = planOf(e.card_id);
+      if(!c || !project(c.project_id) || project(c.project_id).status==='closed') continue;
+      // 上一步做完（自己点的、图纸盖章自动完成的都算）：下一步是我的、还没开始，就告诉我可以动手了。
+      if(['done','approve'].includes(e.action)){
+        const top = c.parent_id != null ? planOf(c.parent_id) : c;
+        if(top && planClosed(top)){
+          const tops = planTop(c.project_id), next = tops.slice(tops.indexOf(top)+1).find(x=>!planClosed(x));
+          const mine = next ? [next,...planKids(next.id)].find(x=>planLeaf(x) && x.owner_id===uid && x.status==='todo') : null;
+          if(mine) once({...base(mine,e), id:`p-next-${mine.id}-${top.id}`, phrase:'上一步已完成，轮到你的步骤', system:true, need:true});
+        }
+      }
+      if(e.actor_id===uid) continue;
+      if(e.action==='submit' && c.checker_id===uid) once({...base(c,e), id:`p-check-${e.id}`, phrase:'送来请购清单，等你校对', need:c.status==='check'});
+      else if(e.action==='check' && c.reviewer_id===uid) once({...base(c,e), id:`p-review-${e.id}`, phrase:'校对通过了清单，等你审核', need:c.status==='review'});
+      else if(e.action==='return' && c.owner_id===uid) once({...base(c,e), id:`p-back-${e.id}`, phrase:'退回了你的清单', note:c.flow_note, tone:'bad', need:c.status==='active' && Boolean(c.flow_note)});
+      else if(e.action==='approve' && c.owner_id===uid) once({...base(c,e), id:`p-ok-${e.id}`, phrase:'审核通过了你的清单', tone:'good', symbol:'check'});
+      else if(['update','replan'].includes(e.action) && c.owner_id===uid && e.detail.includes('负责人')) once({...base(c,e), id:`p-own-${c.id}`, phrase:'把计划步骤交给了你', need:c.status==='todo'});
+      else if(['update','replan'].includes(e.action) && c.owner_id===uid && e.detail.includes('计划')) once({...base(c,e), id:`p-date-${e.id}`, phrase:'改了你的步骤的计划日期', note:e.detail});
+    }
+    for(const b of state.plan_blockers || []){
+      const c = planOf(b.card_id);
+      if(c && b.author_id!==uid && b.created_at >= cutoff && (c.owner_id===uid || c.can_lead)) once({id:`p-block-${b.id}`, at:b.created_at, actor:b.author_id, phrase:'提了一个卡点', note:b.body, title:planTitle(c), pid:c.project_id, open:['plan',c.id], symbol:'alert', tone:'bad', need:true});
+    }
+    for(const c of planScope()){
+      if(c.owner_id!==uid || !planOpen(c) || !planLeaf(c) || !c.due_at || ['check','review'].includes(c.status)) continue;
+      const due = dayOf(c.due_at), left = daysLeft(c.due_at), lateAt = localIso(addDays(due,1)), soonAt = localIso(new Date(due.getFullYear(),due.getMonth(),due.getDate()-1,9));
+      const row = {title:planTitle(c), pid:c.project_id, open:['plan',c.id], system:true, need:true};
+      if(left < 0 && lateAt >= cutoff) once({...row, id:`p-late-${c.id}-${c.due_at}`, at:lateAt, phrase:'计划步骤已逾期', days:-left, symbol:'alert', tone:'bad'});
+      else if(left >= 0 && left <= 1 && soonAt <= localIso(new Date())) once({...row, id:`p-soon-${c.id}-${c.due_at}`, at:soonAt, phrase:left ? '计划步骤明天到期' : '计划步骤今天到期', symbol:'clock'});
+    }
+  }
   // 5 提醒：别人点了「提醒」。记录还在等我处理时算待处理。
   // 6 评论：有人在评论里 @ 了我，或者在我负责、我派发的任务上写了评论。
   for(const c of state.comment_notices || []){
@@ -712,6 +748,7 @@ function dialogReopen(view){
   if(kind==='package') return showPackage(existing(packages(),id));
   if(kind==='dispatch') return showDispatch(id);
   if(kind==='person') return showPerson(id);
+  if(kind==='plan') return planCardOpen(id);
   if(kind==='cover') return coverPicker(id);
   if(kind==='sidenav') return sideCustomize();
   if(kind==='settings') return showSettings();
@@ -859,14 +896,19 @@ function docLinkBar(kind,id){
   // 图纸包里的单张图纸：关联的是图纸包，这里只读显示。
   const parent = !pack && e.set_id ? packages().find(s=>s.id===e.set_id) : null, owner = parent || e;
   const t = docTask(owner), uid = state.user.id, tasks = parent ? [] : linkableTasks(e.project_id);
-  const insider = isAdmin() || e.author_id===uid || Boolean(t && !t.hidden && [t.assignee_id,t.created_by].includes(uid));
+  // 第五十五版：也可以归到计划里的一个图纸步骤。任务和步骤只归一处，这一条写的是它现在归在哪。
+  const card = owner.plan_card_id && typeof planOf==='function' ? planOf(owner.plan_card_id) : null;
+  const steps = parent || typeof planLinkable!=='function' ? [] : planLinkable(e.project_id);
+  const insider = isAdmin() || e.author_id===uid || Boolean(t && !t.hidden && [t.assignee_id,t.created_by].includes(uid)) || Boolean(card?.can_update);
   const open = project(e.project_id)?.status!=='closed';
-  const value = t ? (t.hidden ? `<span class="tl-task is-plain" title="这个任务不是派给你的，所以只显示名称"><span class="mono">T-${t.id}</span><span class="tl-title">${esc(t.title || '任务')}</span></span>` : `<button type="button" class="tl-task" data-action="task" data-id="${t.id}" title="打开任务"><span class="mono">T-${t.id}</span><span class="tl-title">${esc(t.title)}</span>${taskTag(t)}</button>`)
-    : `<span class="tl-none">${parent ? '所在的图纸包没有关联任务' : '未关联。挂到任务名下后，审签进度记在那个任务里。'}</span>`;
+  const value = card ? `<button type="button" class="tl-task" data-action="view-plan-card" data-id="${card.id}" title="打开计划步骤">${icon('gantt')}<span class="tl-title">${esc(planTitle(card))}</span>${planTag(card)}</button>` : t ? (t.hidden ? `<span class="tl-task is-plain" title="这个任务不是派给你的，所以只显示名称"><span class="mono">T-${t.id}</span><span class="tl-title">${esc(t.title || '任务')}</span></span>` : `<button type="button" class="tl-task" data-action="task" data-id="${t.id}" title="打开任务"><span class="mono">T-${t.id}</span><span class="tl-title">${esc(t.title)}</span>${taskTag(t)}</button>`)
+    : `<span class="tl-none">${parent ? '所在的图纸包没有归到任务或计划步骤' : '未关联。归到计划步骤或任务后，图纸全部盖章，它就自动完成。'}</span>`;
+  const stepItem = x => `<button type="button" class="menu-item" role="menuitem" data-action="view-doc-link" data-kind="${pack ? 'sets' : 'drawings'}" data-id="${e.id}" data-task="s:${x.id}"${x.id===e.plan_card_id ? ' disabled' : ''}>${icon('gantt')}<span>${esc(planTitle(x))}</span></button>`;
+  const head = label => steps.length && tasks.length ? `<p class="tl-group">${label}</p>` : '';
   const item = x => `<button type="button" class="menu-item" role="menuitem" data-action="view-doc-link" data-kind="${pack ? 'sets' : 'drawings'}" data-id="${e.id}" data-task="${x.id}"${x.id===e.task_id ? ' disabled' : ''}><span class="mono tl-code">T-${x.id}</span><span>${esc(x.title)}</span></button>`;
-  const off = t && insider ? `<button type="button" class="menu-item" role="menuitem" data-tone="danger" data-action="view-doc-link" data-kind="${pack ? 'sets' : 'drawings'}" data-id="${e.id}" data-task="">${icon('close')}<span>取消关联</span></button>` : '';
-  const menu = !parent && open && (tasks.length || off) ? `<details class="menu tl-menu"><summary class="button compact">${t ? '更改' : '关联到任务'}</summary><div class="menu-list" role="menu">${tasks.map(item).join('') || '<p class="tl-empty">这个项目里没有你负责或派发的未完成任务</p>'}${off}</div></details>` : '';
-  body.insertAdjacentHTML('afterbegin',`<div class="tl-bar"><span class="tl-k">${icon('task')}<span>关联任务</span></span>${value}${parent ? '<span class="tl-note">跟随图纸包</span>' : ''}${menu}</div>`);
+  const off = (t || card) && insider ? `<button type="button" class="menu-item" role="menuitem" data-tone="danger" data-action="view-doc-link" data-kind="${pack ? 'sets' : 'drawings'}" data-id="${e.id}" data-task="">${icon('close')}<span>取消关联</span></button>` : '';
+  const menu = !parent && open && (tasks.length || steps.length || off) ? `<details class="menu tl-menu"><summary class="button compact">${t || card ? '更改' : '选择'}</summary><div class="menu-list" role="menu">${steps.length ? head('计划步骤')+steps.map(stepItem).join('') : ''}${tasks.length ? head('我的任务')+tasks.map(item).join('') : ''}${tasks.length || steps.length ? '' : '<p class="tl-empty">这个项目里没有你能归过去的计划步骤或任务</p>'}${off}</div></details>` : '';
+  body.insertAdjacentHTML('afterbegin',`<div class="tl-bar"><span class="tl-k">${icon('link')}<span>归到</span></span>${value}${parent ? '<span class="tl-note">跟随图纸包</span>' : ''}${menu}</div>`);
 }
 async function docLink(button,kind,id,task){
   button.disabled = true;
@@ -877,7 +919,7 @@ async function docLink(button,kind,id,task){
     const shown = dialog.open && dialog.dataset.view;
     render();
     if(shown) dialogReopen(shown);
-    showToast(task ? '已关联到任务，审签进度会记在任务里' : '已取消关联');
+    showToast(!task ? '已取消关联' : String(task).startsWith('s:') ? '已归到计划步骤，图纸全部盖章后它自动完成' : '已关联到任务，审签进度会记在任务里');
   }catch(error){
     if(button.isConnected) button.disabled = false;
     showToast(error.message,true);

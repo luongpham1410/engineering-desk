@@ -100,6 +100,14 @@
       const rest = translate(lead[2], depth + 1);
       if (rest != null) return `${lead[1]} ${/^[A-Z][a-z][^A-Z]*$/.test(rest) ? rest[0].toLowerCase() + rest.slice(1) : rest}`;
     }
+    // 「机械、电气、暖通」这类并列的短名词：逐个翻译，用逗号连接；整句话不拆。
+    if (text.includes('、')) {
+      const items = text.split('、').map(item => item.trim());
+      if (items.every(item => item && item.length <= 12)) {
+        const done = items.map(item => translate(item, depth + 1));
+        if (done.some(value => value != null)) return items.map((item, index) => done[index] ?? item).join(', ');
+      }
+    }
     for (const [mark, joiner, strict] of JOINERS) {
       if (!text.includes(mark)) continue;
       const pieces = text.split(mark);

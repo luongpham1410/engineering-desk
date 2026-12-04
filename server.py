@@ -92,6 +92,10 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'),
           '/overview.css': ('overview.css', 'text/css; charset=utf-8'),
           # 界面细化：对比度、字号、表格、概览布局等，在原有样式之上生效。
           '/refine.css': ('refine.css', 'text/css; charset=utf-8'),
+          '/plan.css': ('plan.css', 'text/css; charset=utf-8'),
+          '/plan.js': ('plan.js', 'text/javascript; charset=utf-8'),
+          '/work.css': ('work.css', 'text/css; charset=utf-8'),
+          '/work.js': ('work.js', 'text/javascript; charset=utf-8'),
           '/review': ('review.html', 'text/html; charset=utf-8'),
           '/review.js': ('review.js', 'text/javascript; charset=utf-8'),
           '/review.css': ('review.css', 'text/css; charset=utf-8'),
@@ -665,6 +669,18 @@ class Handler(BaseHTTPRequestHandler):
             with wf.database(location, write=True) as db:
                 result = (wf.delete_task_comment if thread[2] == 'comments' else wf.delete_task_file)(db, user, int(thread[1]), int(thread[3]))
             return self.respond(result)
+        plan_files = re.fullmatch(r'/api/plan/([1-9][0-9]{0,14})/files(?:/([1-9][0-9]{0,14}))?', path)
+        if plan_files and method == 'POST' and not plan_files[2]:
+            with wf.database(location) as db:
+                wf.plan_card(db, user, int(plan_files[1]), write=True)
+            with self.uploaded() as (filename, contents, _note, _path):
+                with wf.database(location, write=True) as db:
+                    result = wf.plan_file_add(db, user, int(plan_files[1]), filename, contents)
+            return self.respond(result)
+        if plan_files and method == 'DELETE' and plan_files[2]:
+            with wf.database(location, write=True) as db:
+                result = wf.plan_file_delete(db, user, int(plan_files[1]), int(plan_files[2]))
+            return self.respond(result)
         match = MATCH.fullmatch(path)
         if method == 'POST' and match and match[1] == 'drawings' and match[3] in ('submit', 'revise'):
             drawing_id = int(match[2])
@@ -778,6 +794,38 @@ class Handler(BaseHTTPRequestHandler):
                 result = {'id': wf.create_drawing(db, user, data)}
             elif method == 'POST' and path == '/api/sets/prepare':
                 result = wf.prepare_folder(db, user, data)
+            elif method == 'POST' and path == '/api/plan':
+                result = wf.plan_add(db, user, data)
+            elif method == 'POST' and (plan_match := re.fullmatch(r'/api/projects/([1-9][0-9]{0,14})/plan', path)):
+                result = wf.plan_setup(db, user, int(plan_match[1]), data)
+            elif method == 'POST' and (plan_match := re.fullmatch(r'/api/projects/([1-9][0-9]{0,14})/flow', path)):
+                result = wf.plan_flow_save(db, user, int(plan_match[1]), data)
+            elif method == 'POST' and (plan_match := re.fullmatch(r'/api/projects/([1-9][0-9]{0,14})/plan-(tasks|layout)', path)):
+                result = (wf.plan_tasks_make if plan_match[2] == 'tasks' else wf.plan_layout)(db, user, int(plan_match[1]), data)
+            elif method == 'POST' and (plan_match := re.fullmatch(r'/api/plan/([1-9][0-9]{0,14})/restore', path)):
+                result = wf.plan_restore(db, user, int(plan_match[1]), data)
+            elif method == 'POST' and (plan_match := re.fullmatch(r'/api/plan-notes/([1-9][0-9]{0,14})/reopen', path)):
+                result = wf.plan_note_reopen(db, user, int(plan_match[1]))
+            elif method == 'POST' and path == '/api/plan-standard':
+                result = wf.plan_standard_save(db, user, data)
+            elif method == 'POST' and path == '/api/plan-templates':
+                result = wf.plan_template_create(db, user, data)
+            elif method == 'PATCH' and (plan_match := re.fullmatch(r'/api/plan-templates/([a-z][a-z0-9]{0,15})', path)):
+                result = wf.plan_template_patch(db, user, plan_match[1], data)
+            elif method == 'DELETE' and (plan_match := re.fullmatch(r'/api/plan-templates/([a-z][a-z0-9]{0,15})', path)):
+                result = wf.plan_template_delete(db, user, plan_match[1], data)
+            elif method == 'POST' and (plan_match := re.fullmatch(r'/api/plan-templates/([a-z][a-z0-9]{0,15})/restore', path)):
+                result = wf.plan_template_restore(db, user, plan_match[1])
+            elif method in ('PATCH', 'DELETE') and (plan_match := re.fullmatch(r'/api/plan/([1-9][0-9]{0,14})', path)):
+                result = wf.plan_delete(db, user, int(plan_match[1])) if method == 'DELETE' else wf.plan_update_card(db, user, int(plan_match[1]), data)
+            elif method == 'POST' and (plan_match := re.fullmatch(r'/api/plan/([1-9][0-9]{0,14})/(action|body|notes)', path)):
+                handler = {'action': wf.plan_action, 'body': wf.plan_body, 'notes': wf.plan_note_add}[plan_match[2]]
+                result = handler(db, user, int(plan_match[1]), data)
+                result = result if isinstance(result, dict) else {'id': result}
+            elif method == 'POST' and (plan_match := re.fullmatch(r'/api/plan-notes/([1-9][0-9]{0,14})/close', path)):
+                result = wf.plan_note_close(db, user, int(plan_match[1]), data)
+            elif method == 'DELETE' and (plan_match := re.fullmatch(r'/api/plan-notes/([1-9][0-9]{0,14})', path)):
+                result = wf.plan_note_delete(db, user, int(plan_match[1]))
             elif match:
                 kind, item, action, _ = match.groups()
                 record_id = int(item)
@@ -1130,6 +1178,12 @@ class Handler(BaseHTTPRequestHandler):
             name, blob = wf.task_file(db, user, int(thread[1]), int(thread[3]))
             # 附件一律按下载处理，不在本站页面里直接打开，免得别人传来的网页文件在这里运行。
             return blob, [('Content-Disposition', Handler.disposition('attachment', name))], 'application/octet-stream'
+        plan_read = re.fullmatch(r'/api/plan/([1-9][0-9]{0,14})(?:/files/([1-9][0-9]{0,14}))?', path)
+        if plan_read and plan_read[2]:
+            name, blob = wf.plan_file(db, user, int(plan_read[1]), int(plan_read[2]))
+            return blob, [('Content-Disposition', Handler.disposition('attachment', name))], 'application/octet-stream'
+        if plan_read:
+            return wf.plan_detail(db, user, int(plan_read[1])), ()
         if path == '/api/library':
             return library.listing(), ()
         if path == '/api/library/file':

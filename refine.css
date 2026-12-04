@@ -4625,15 +4625,9 @@ body.is-lifting,body.is-lifting *{cursor:grabbing !important;-webkit-user-select
 }
 .home-flow:not(.is-editing) .hs[data-home],.dash:not(.is-editing) [data-pm]{-webkit-touch-callout:none}
 
-/* 玻璃：浮在内容上面的那几层（顶栏、菜单、弹出的小面板、提示、编辑时的提示条）是半透明的磨砂玻璃，
-   下面的内容滚过去时隐约看得见。只用在标准和白板两种风格里；纸、手绘、终端是不透明的纸面。弹窗后面的页面虚化。 */
-@supports ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
-  :root[data-theme]:is(:not([data-skin]),[data-skin=board]) .jr .lk-top{background:color-mix(in srgb,var(--bg-FFF) 72%,transparent);-webkit-backdrop-filter:saturate(1.8) blur(18px);backdrop-filter:saturate(1.8) blur(18px)}
-  :root[data-theme]:is(:not([data-skin]),[data-skin=board]) :is(.menu-list,.combo-pop,.nt,.hc,.tt-float,.he-bar){background:color-mix(in srgb,var(--bg-FFF) 80%,transparent);-webkit-backdrop-filter:saturate(1.7) blur(20px);backdrop-filter:saturate(1.7) blur(20px)}
-  :root[data-theme]:is(:not([data-skin]),[data-skin=board]) .toast:not(.error),:root[data-theme]:is(:not([data-skin]),[data-skin=board]) .toast.error{background:color-mix(in srgb,var(--bg-FFF) 82%,transparent);-webkit-backdrop-filter:saturate(1.7) blur(20px);backdrop-filter:saturate(1.7) blur(20px)}
-  :root[data-theme] dialog::backdrop,:root[data-theme] dialog:has(.tk-head)::backdrop{background:#10162B47;-webkit-backdrop-filter:blur(7px) saturate(1.15);backdrop-filter:blur(7px) saturate(1.15)}
-  :root[data-theme]:is(:not([data-skin]),[data-skin=board]) .kb-ghost{background:color-mix(in srgb,var(--bg-FFF) 88%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
-}
+/* 第五十五版：去掉玻璃质感。浮在内容上面的层（顶栏、菜单、小面板、提示）都是不透明的面，靠边线和投影分层；弹窗后面的页面只压暗，不虚化。 */
+:root[data-theme] :is(.lk-top,.menu-list,.combo-pop,.nt,.hc,.tt-float,.he-bar,.toast,.kb-ghost){-webkit-backdrop-filter:none;backdrop-filter:none}
+:root[data-theme] dialog::backdrop,:root[data-theme] dialog:has(.tk-head)::backdrop{background:#10162B66;-webkit-backdrop-filter:none;backdrop-filter:none}
 /* 进度条的底在浅色的列里要看得见 */
 :root[data-theme] :is(.fn-col,.wb-col) .pg{background:var(--bg-E4E5E7)}
 
@@ -4690,3 +4684,100 @@ body.is-lifting,body.is-lifting *{cursor:grabbing !important;-webkit-user-select
 :root[data-theme] #home-calendar{overflow:visible}
 :root[data-theme] #home-calendar>.hw-grid{border-radius:0 0 7px 7px;overflow:hidden}
 :root[data-theme] #home-calendar>.home-head{position:relative;z-index:3}
+
+
+/* ===== 62 第五十五版：窄窗口（900px 以下）侧栏收成一个按钮 =====
+   窗口窄的时候内容最要紧：侧栏不再占一列，收成顶栏左上角的按钮。指针移上去（或点一下）侧栏浮出来盖在内容上面，移开就收回去。 */
+@media (max-width:899px){
+  :root[data-theme] .shell.lk.jr,:root[data-theme] .shell.lk.jr.is-rail{grid-template-columns:minmax(0,1fr);grid-template-rows:48px auto}
+  :root[data-theme] .jr .lk-lead .lk-toggle{display:grid;width:36px;height:36px;border:1px solid var(--ln-D3D5D9);border-radius:8px;background:var(--bg-FFF);color:var(--fg-292A2E)}
+  :root[data-theme] .jr .lk-lead .lk-toggle:hover,:root[data-theme] .jr.is-side-open .lk-lead .lk-toggle{background:var(--bg-E9F2FE);border-color:var(--ln-1868DB);color:var(--fg-1868DB)}
+  :root[data-theme] .jr .lk-side{position:fixed;left:0;top:48px;bottom:0;z-index:19;width:min(264px,84vw);height:auto;padding:12px 10px;border-right:1px solid var(--ln-D3D5D9);background:var(--bg-FFF);box-shadow:10px 0 28px #10162B29;overflow-y:auto;visibility:hidden;opacity:0;transform:translateX(-14px);transition:opacity .14s ease,transform .18s cubic-bezier(.2,.8,.2,1),visibility 0s .18s}
+  :root[data-theme] .jr.is-side-open .lk-side{visibility:visible;opacity:1;transform:none;transition:opacity .14s ease,transform .18s cubic-bezier(.2,.8,.2,1)}
+  :root[data-theme] .jr .lk-link{gap:10px;padding-left:10px;padding-right:8px;font-size:14px}
+  :root[data-theme] .jr .lk-proj{padding-left:20px}
+  :root[data-theme] .lk .main{grid-column:1}
+}
+@media (max-width:899px) and (prefers-reduced-motion:reduce){:root[data-theme] .jr .lk-side{transition:none}}
+
+/* 63 日历上的一条和显示选项（第五十五版）
+   一条不再整条铺色：前面一个状态点，名称用正文颜色，负责人是右边的小头像。只有逾期的整条带底色，一眼先看到它。
+   显示选项一种写法：每项一行，选一个的用分段按钮，开或关的用开关。 */
+:root[data-theme] .cal-item,:root[data-theme] .cal-item.has-more{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;height:24px !important;min-height:0;padding:0 4px 0 6px;border:0;border-radius:4px;background:transparent;box-shadow:none;color:var(--text);font-size:12px;font-weight:400;filter:none;white-space:nowrap}
+:root[data-theme] .cal-item.has-more{flex-wrap:wrap;height:auto !important;padding-top:3px;padding-bottom:4px;row-gap:0}
+:root[data-theme] .cal-item:not(:has(>svg))::before{content:"";flex:none;width:8px;height:8px;margin:0 2px 0 1px;border-radius:50%;background:var(--edge)}
+:root[data-theme] .cal-item.plan:not(:has(>svg))::before{background:transparent;box-shadow:inset 0 0 0 1.5px var(--edge)}
+:root[data-theme] .cal-item>svg{flex:none;width:13px;height:13px;color:var(--edge)}
+:root[data-theme] .cal-item>.ci-t,:root[data-theme] .cal-item>span:not(.ci-who):not(.ci-more){flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root[data-theme] .cal-item.cal-item>span.ci-who{flex:none;display:inline-flex;overflow:visible}
+:root[data-theme] .cal-item>.ci-who .avatar{width:16px;height:16px;font-size:9px;line-height:16px}
+:root[data-theme] .cal-item>.ci-more{flex:0 0 100%;display:flex;gap:6px;min-width:0;padding-left:15px;overflow:hidden;font-size:11px;line-height:14px;color:var(--muted);opacity:1;font-weight:400}
+:root[data-theme] .cal-item:hover{background:var(--hover);box-shadow:none;filter:none}
+:root[data-theme] .cal-item:active{background:var(--gray-light);filter:none}
+:root[data-theme] .cal-item.late{background:var(--red-light);color:var(--red);font-weight:500}
+:root[data-theme] .cal-item.late:hover{background:var(--red-light);box-shadow:inset 0 0 0 1px var(--danger)}
+:root[data-theme] .cal-item.late>.ci-more{color:var(--red)}
+:root[data-theme] .cal-daylist .cal-item{height:32px !important;font-size:14px}
+:root[data-theme] .gt-legend.is-dots i{width:8px;height:8px;border-radius:50%;background:var(--edge);box-shadow:none}
+:root[data-theme] .gt-legend.is-dots i.plan{background:transparent;box-shadow:inset 0 0 0 1.5px var(--edge)}
+.gt-legend .lg-kind svg{width:13px;height:13px;color:var(--muted)}
+:root[data-theme] .menu-list.dp.dp-rows{display:block;width:360px;max-width:calc(100vw - 24px);padding:4px 0}
+.dp-row .seg{min-width:0}
+.dp-row .seg button{padding:0 9px}
+.dp-row>span{flex:none;white-space:nowrap}
+.dp-rows>section{padding:6px 0;border-top:1px solid var(--hair)}
+.dp-rows>section:first-child{border-top:0}
+.dp-rows h4{margin:0;padding:4px 14px 2px}
+.dp-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;padding:0 14px;font-size:13px;color:var(--text)}
+.dp-sw{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:34px;padding:0 14px;border:0;border-radius:0;background:none;color:var(--text);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.dp-sw:hover{background:var(--hover)}
+.dp-sw>i{flex:none;position:relative;width:30px;height:18px;border-radius:9px;background:var(--ln-B7B9BE,#B7B9BE);transition:background .12s}
+.dp-sw>i::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0000004D;transition:transform .12s}
+.dp-sw[aria-checked=true]>i{background:var(--action)}
+.dp-sw[aria-checked=true]>i::after{transform:translateX(12px)}
+.dp-swlist{display:grid}
+.dp-swlist .dp-sw{padding:0}
+.dp-swlist .dp-sw:hover{background:none}
+@media (prefers-reduced-motion:reduce){.dp-sw>i,.dp-sw>i::after{transition:none}}
+.hw>.home-head>.grow{flex:1}
+.hw-foot{display:flex;justify-content:flex-end;padding:8px 16px;border-top:1px solid var(--hair)}
+:root[data-theme] .hw-foot .gt-legend{margin-left:0;gap:14px}
+:root[data-theme] .cal-item.own{box-shadow:none}
+:root[data-theme] .cal-daylist .cal-item.has-more{height:auto !important}
+:root[data-theme] .cal-daylist .cal-item>.ci-who .avatar{width:20px;height:20px;font-size:10px;line-height:20px}
+
+/* 第五十五版：「归到」菜单里的分组标题，以及计划卡片上「等盖章」的一句。 */
+.tl-menu .menu-list .tl-group{margin:0;padding:8px 12px 4px;font-size:12px;line-height:16px;font-weight:600;color:var(--muted)}
+.tl-menu .menu-list .tl-group:not(:first-child){margin-top:4px;border-top:1px solid var(--ln-D3D5D9)}
+.fp-acts .fp-wait{display:inline-flex;align-items:center;gap:6px;font-size:13px;line-height:20px}
+.fp-acts .fp-wait svg{flex:none;width:14px;height:14px}
+/* 「关联已有图纸」排在一行按钮的左边，菜单从按钮左边缘往右开，不然会伸出对话框左边被裁掉。 */
+.doc-add .tl-menu .menu-list{left:0;right:auto}
+/* 深色模式：日历条目已经没有浅色底，字要用正文色（旧规则给浅色底配的是深色字，在深色面板上看不见）。 */
+:root:root[data-theme=dark] .cal-item.cal-item:not(.late){color:var(--text)}
+
+/* ==== 64 第五十六版：日历条目打开「项目」「类型」以后是一张小卡片 ====
+   原来把类型、项目挤在第二行，七列的格子里各截一半，什么都读不出来。现在一行只写一件事：名称（最多两行）、项目、负责人和类型。 */
+:root[data-theme] .cal-item.is-card.is-card{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;height:auto !important;padding:6px 8px 7px;border-radius:6px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--ln-E4E5E7);white-space:normal;text-align:left}
+:root[data-theme] .cal-item.is-card.is-card::before{content:none}
+:root[data-theme] .cal-item.is-card.is-card>span{flex:none;min-width:0;white-space:nowrap;overflow:hidden}
+:root[data-theme] .cal-item.is-card>.ci-head{display:flex;align-items:flex-start;gap:6px}
+:root[data-theme] .cal-item.is-card .ci-head>svg{flex:none;width:13px;height:13px;margin-top:2px;color:var(--edge)}
+.cal-item.is-card .ci-dot{flex:none;width:8px;height:8px;margin:4px 2px 0 1px;border-radius:50%;background:var(--edge)}
+.cal-item.is-card.plan .ci-dot{background:transparent;box-shadow:inset 0 0 0 1.5px var(--edge)}
+:root[data-theme] .cal-item.is-card .ci-t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;font-size:12px;line-height:16px;font-weight:600;color:var(--text)}
+:root[data-theme] .cal-item.is-card>.ci-l{display:flex;align-items:center;gap:5px;padding-left:17px;font-size:11px;line-height:15px;font-weight:400;color:var(--muted)}
+.cal-item.is-card .ci-l>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cal-item.is-card .ci-l>span:first-of-type{flex:0 1 auto}
+.cal-item.is-card .ci-meta>span:first-of-type:not(.ci-kind){flex:0 1 auto;min-width:2.5em}
+.cal-item.is-card .ci-meta>.ci-kind{flex:0 4 auto;min-width:0}
+:root[data-theme] .cal-item.is-card .ci-meta .avatar{flex:none;width:15px;height:15px;font-size:8px;line-height:15px;margin-left:-17px;margin-right:1px}
+.cal-item.is-card .ci-meta>span+.ci-kind::before{content:"·";margin-right:5px}
+:root[data-theme] .cal-item.is-card.is-card:hover{background:var(--panel);box-shadow:inset 0 0 0 1px var(--ln-B7B9BE,var(--line))}
+:root[data-theme] .cal-item.is-card.late{background:var(--red-light);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--danger) 28%,transparent)}
+:root[data-theme] .cal-item.is-card.late .ci-t{color:var(--red)}
+:root[data-theme] .cal-item.is-card.late:hover{background:var(--red-light);box-shadow:inset 0 0 0 1px var(--danger)}
+:root[data-theme] .cal-daylist .cal-item.is-card{height:auto !important;padding:8px 10px}
+:root[data-theme] .cal-daylist .cal-item.is-card .ci-t{font-size:14px;line-height:20px}
+:root[data-theme] .cal-daylist .cal-item.is-card>.ci-l{font-size:12px;line-height:18px}
+:root[data-theme] .hw-cell:has(.is-card),:root[data-theme] .cal-cell:has(.is-card){gap:5px}

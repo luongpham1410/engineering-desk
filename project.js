@@ -31,7 +31,7 @@ function projectFacts(p,lean=false){
   const sign = signers.length ? `<span class="pp-sign">${signers.map(([role,m])=>`<span class="pp-signer" role="button" tabindex="-1" data-action="view-person" data-id="${m.id}" title="${role}"><span class="pp-role">${role}</span>${avatar(m)}<span>${esc(m.name)}</span></span>`).join('')}</span>` : '';
   const item = (label,value) => value ? `<div class="pi"><dt>${label}</dt><dd>${value}</dd></div>` : '';
   const info = `<dl class="pp-info">${item('截止日期',`<span class="pp-due">${dueFact(p.due_at,p.status==='closed')}</span>`)}${p.client ? item('客户',esc(p.client)) : ''}${item('参与小组',teams.length ? `<span>${esc(teams.join('、'))}</span>` : '')}${item('项目成员',faces)}${lean ? '' : item('审签人',sign)}</dl>`;
-  return `<section class="pp-sum${lean ? ' is-lean' : ''}" aria-label="项目信息">${info}<div class="pp-prog" title="项目进度：按一级任务平均，子任务计入。任务 ${st.tasks_done || 0}/${st.tasks || 0}"><span class="pp-pct"><b>${percent}</b><i>%</i></span>${pctBar(percent,'pp-bar')}</div></section>`;
+  return `<section class="pp-sum${lean ? ' is-lean' : ''}" aria-label="项目信息">${info}${typeof planPercentOf==='function' && planPercentOf(p.id) != null ? planFacts(p) : `<div class="pp-prog" title="项目进度：按一级任务平均，子任务计入。任务 ${st.tasks_done || 0}/${st.tasks || 0}"><span class="pp-pct"><b>${percent}</b><i>%</i></span>${pctBar(percent,'pp-bar')}</div>`}</section>`;
 }
 function projectMenu(p){
   const all = state.drawings.filter(d => d.project_id===p.id && d.version > 0);
@@ -55,21 +55,32 @@ function projectPage(){
   if(!p) return `${pageHead('项目')}${empty('项目不可见','','<a class="button" href="#projects">返回项目</a>')}`;
   if(viewState.pid!==pid){
     // 换了一个项目：页签、筛选条件和甘特图的位置都从头开始。
-    Object.assign(viewState,{pid,ptab:'dash',ganttLeft:null,plEdit:false});
+    Object.assign(viewState,{pid,ptab:viewState.ptabNext || 'dash',ganttLeft:null,plEdit:false});
     Object.assign(filters.ptasks,{q:'',status:''});
     Object.assign(filters.pdrawings,{q:'',status:''});
   }
   const tasks = state.tasks.filter(t=>t.project_id===p.id);
   const units = flowUnits().filter(e=>e.project_id===p.id);
   const people = allocationRows(p);
-  const tab = ['dash','tasks','drawings','people'].includes(viewState.ptab) ? viewState.ptab : 'dash';
-  const tabs = [['dash','概览',null],['tasks','任务',tasks.length],['drawings','图纸',units.length],['people','分工',people.length]];
-  const tabsHtml = `<div class="pp-tabs" role="tablist" aria-label="项目内容" data-tabs="project">${(typeof tabOrder==='function' ? tabOrder('project',tabs) : tabs).map(([id,label,count])=>`<button type="button" role="tab" data-action="view-ptab" data-id="${id}" aria-selected="${tab===id}"><span>${label}</span>${count==null ? '' : `<b>${count}</b>`}</button>`).join('')}</div>`;
+  viewState.ptabNext = null;
+  const hasPlan = typeof projectPlanTab==='function' && Array.isArray(state.plan_cards);
+  const tab = ['dash','tasks','drawings','people',...(hasPlan ? ['plan'] : [])].includes(viewState.ptab) ? viewState.ptab : 'dash';
+  // 「计划」页签上的数字是还没结束的步骤数。
+  const tabs = [['dash','概览',null],...(hasPlan ? [['plan','计划',planHas(p.id) ? planTop(p.id).filter(planOpen).length : null]] : []),['tasks','任务',tasks.length],['drawings','图纸',units.length],['people','分工',people.length]];
+  let ordered = typeof tabOrder==='function' ? tabOrder('project',tabs) : tabs;
+  if(hasPlan && typeof tabSaved==='function' && tabSaved('project').length && !tabSaved('project').includes('plan')){
+    // 以前排过页签顺序的人：新的「计划」放在概览后面。
+    const plan = ordered.find(item=>item[0]==='plan');
+    ordered = ordered.filter(item=>item!==plan);
+    ordered.splice(ordered.findIndex(item=>item[0]==='dash')+1,0,plan);
+  }
+  const tabsHtml = `<div class="pp-tabs" role="tablist" aria-label="项目内容" data-tabs="project">${ordered.map(([id,label,count])=>`<button type="button" role="tab" data-action="view-ptab" data-id="${id}" aria-selected="${tab===id}"><span>${label}</span>${count==null ? '' : `<b>${count}</b>`}</button>`).join('')}</div>`;
   // 概览里放什么由自己定：入口在页签这一行的右边，只在概览页签出现。
   const custom = tab!=='dash' || !(p.stats?.tasks || units.length) || viewState.plEdit ? '' : `<button type="button" class="button compact pp-custom" data-action="view-project-layout" data-id="${p.id}" title="选择概览里放哪些内容和图表">${icon('settings')}<span>自定义概览</span></button>`;
   const tabRow = `<div class="pp-tabrow">${tabsHtml}${custom}</div>`;
   let body;
   if(tab==='dash') body = projectDash(p);
+  else if(tab==='plan') body = projectPlanTab(p);
   else if(tab==='people') body = `<section class="work" aria-label="分工">${allocationView(people)}</section>`;
   else {
     const page = tab==='tasks' ? 'ptasks' : 'pdrawings';
@@ -659,28 +670,37 @@ function docLatest(e){
   if(!last) return '';
   return `<p class="dx-last">${typeof personName==='function' ? personName(last.actor_id,'b') : `<b>${esc(memberName(last.actor_id))}</b>`}<span>${typeof feedVerb==='function' ? feedVerb(last) : ''}</span>${typeof ago==='function' ? ago(last.created_at) : ''}${last.note && last.action==='returned' ? `<q class="fd-note">${esc(last.note)}</q>` : ''}</p>`;
 }
+// 一份图纸一块：任务里和计划步骤里用的是同一块。
+function docBlock(e){
+  const uid = state.user.id, mine = holdersOf(e).includes(uid) && e.status!=='stamped';
+  const open = `data-action="${e.pack ? 'package' : 'drawing'}" data-id="${e.id}"`;
+  const act = mine ? `<button type="button" class="button primary compact" ${open}>${e.status==='draft' ? '去提交' : e.status==='returned' ? '去修改' : `去${FLOW_LABEL[e.status]}`}</button>` : canNudgeDoc(e) ? nudgeButton(e.pack ? 'sets' : 'drawings',e.id,'提醒') : '';
+  return `<li class="dx${e.status==='returned' ? ' is-back' : ''}"><div class="dx-head"><button type="button" class="dx-open" ${open}><span class="type ${e.pack ? 'pack' : 'sheet'}">${icon(e.pack ? 'folder' : 'file')}</span><span class="doc-title">${esc(e.title)}</span><span class="mono doc-key">${e.pack ? `${e.count} 张` : esc(e.code)}</span></button><span class="doc-state">${docState(e)}</span>${['stamped','draft'].includes(e.status) ? '' : waitChip(e)}${act}</div>${docSteps(e)}${docLatest(e)}</li>`;
+}
+function docMeter(docs){
+  const sealed = docs.filter(e=>e.status==='stamped').length;
+  return docs.length ? `<span class="sub-meter"><b>${sealed}/${docs.length}</b><span class="dv-bar" aria-hidden="true">${sealed ? `<i class="f-stamped" style="flex:${sealed}"></i>` : ''}${docs.length > sealed ? `<i class="f-rest" style="flex:${docs.length-sealed}"></i>` : ''}</span></span>` : '';
+}
+// 还没归到任何任务或计划步骤的图纸。
+function docLoose(e){return !e.task_id && !e.plan_card_id;}
 function taskDocsSection(t){
   const docs = taskDocs(t).sort(byWait), p = project(t.project_id), uid = state.user.id;
   const can = canDraw() && p?.status!=='closed' && t.status!=='done' && (isAdmin() || [t.assignee_id,t.created_by].includes(uid));
   if(!docs.length && !can) return '';
-  const sealed = docs.filter(e=>e.status==='stamped').length;
-  const block = e => {
-    const mine = holdersOf(e).includes(uid) && e.status!=='stamped';
-    const open = `data-action="${e.pack ? 'package' : 'drawing'}" data-id="${e.id}"`;
-    const act = mine ? `<button type="button" class="button primary compact" ${open}>${e.status==='draft' ? '去提交' : e.status==='returned' ? '去修改' : `去${FLOW_LABEL[e.status]}`}</button>` : canNudgeDoc(e) ? nudgeButton(e.pack ? 'sets' : 'drawings',e.id,'提醒') : '';
-    return `<li class="dx${e.status==='returned' ? ' is-back' : ''}"><div class="dx-head"><button type="button" class="dx-open" ${open}><span class="type ${e.pack ? 'pack' : 'sheet'}">${icon(e.pack ? 'folder' : 'file')}</span><span class="doc-title">${esc(e.title)}</span><span class="mono doc-key">${e.pack ? `${e.count} 张` : esc(e.code)}</span></button><span class="doc-state">${docState(e)}</span>${['stamped','draft'].includes(e.status) ? '' : waitChip(e)}${act}</div>${docSteps(e)}${docLatest(e)}</li>`;
-  };
+  const block = docBlock;
   // 第三个入口：项目里已经有、还没挂到任何任务名下的图纸，可以直接关联过来。
-  const loose = can ? flowUnits().filter(e=>e.project_id===t.project_id && !e.task_id).sort((a,b)=>String(a.title).localeCompare(String(b.title),'zh-CN')) : [];
+  const loose = can ? flowUnits().filter(e=>e.project_id===t.project_id && docLoose(e)).sort((a,b)=>String(a.title).localeCompare(String(b.title),'zh-CN')) : [];
   const attach = loose.length ? `<details class="menu tl-menu"><summary class="button compact" title="把项目里已有的图纸挂到这个任务名下">${icon('link')}<span>关联已有图纸</span></summary><div class="menu-list" role="menu">${loose.slice(0,40).map(e=>`<button type="button" class="menu-item" role="menuitem" data-action="view-doc-link" data-kind="${e.pack ? 'sets' : 'drawings'}" data-id="${e.id}" data-task="${t.id}"><i class="ty ${e.pack ? 'pack' : 'sheet'}" aria-hidden="true"></i><span>${esc(e.title)}</span><span class="mono tl-code">${e.pack ? `${e.count} 张` : esc(e.code)}</span></button>`).join('')}</div></details>` : '';
   const add = can ? `<div class="doc-add"><button type="button" class="button compact" data-action="drawing-batch" data-project="${t.project_id}" data-task="${t.id}">${icon('upload')}上传图纸包</button><button type="button" class="button compact" data-action="new-drawing" data-project="${t.project_id}" data-task="${t.id}">${icon('file')}新建单张图纸</button>${attach}</div>` : '';
   const lead = docs.length ? '' : `<p class="dx-none">传到这个任务名下的图纸，审签进度记在这里。全部盖章后任务自动完成。</p>`;
-  return `<section class="detail-section dx-section"><h3><span>图纸审签</span>${docs.length ? `<span class="sub-meter"><b>${sealed}/${docs.length}</b><span class="dv-bar" aria-hidden="true">${sealed ? `<i class="f-stamped" style="flex:${sealed}"></i>` : ''}${docs.length > sealed ? `<i class="f-rest" style="flex:${docs.length-sealed}"></i>` : ''}</span></span>` : ''}</h3>${lead}${docs.length ? `<ul class="dx-list">${docs.map(block).join('')}</ul>` : ''}${add}</section>`;
+  return `<section class="detail-section dx-section"><h3><span>图纸审签</span>${docMeter(docs)}</h3>${lead}${docs.length ? `<ul class="dx-list">${docs.map(block).join('')}</ul>` : ''}${add}</section>`;
 }
-/* 上传图纸包、新建单张图纸的表单里的「关联任务」：只列所选项目里自己负责或派发、还没完成的任务。 */
+/* 上传图纸包、新建单张图纸的表单里的「归到」：这份图纸算哪项工作的。
+   可以归到计划里的一个图纸步骤，也可以归到一个任务，只归一处。归过去以后，图纸全部盖章，那项工作自动完成。
+   计划步骤只列所选项目里自己能推进、还没完成的；任务只列自己负责或派发、还没完成的。 */
 let linkedTask = '';
 function setTaskLink(id){linkedTask = id ? String(id) : '';}
-function taskLinkField(){return selectField('task_id','关联任务',option('','不关联'));}
+function taskLinkField(){return selectField('task_id','归到',option('','不关联'));}
 function bindTaskLink(){
   const form = dialog.querySelector('form'), select = form?.elements.task_id, proj = form?.elements.project_id;
   if(!select || !proj) return;
@@ -689,11 +709,15 @@ function bindTaskLink(){
     const list = proj.value ? state.tasks.filter(t=>String(t.project_id)===String(proj.value) && (String(t.id)===linkedTask || t.status!=='done' && (isAdmin() || t.assignee_id===uid || t.created_by===uid))).sort(byDue) : [];
     // 没有指定任务时：这个项目里派给我的未完成任务只有一条，就先选上（多半就是为它出的图），可以改成不关联。
     const mine = list.filter(t=>t.assignee_id===uid && t.status!=='done');
-    const pick = linkedTask || (mine.length===1 ? String(mine[0].id) : '');
-    select.replaceChildren(new Option('不关联',''),...list.map(t=>new Option(`${t.title} · ${memberName(t.assignee_id)}`,t.id,false,String(t.id)===pick)));
+    const steps = proj.value && typeof planLinkable==='function' ? planLinkable(Number(proj.value),linkedTask) : [];
+    const pick = linkedTask || (mine.length===1 && !steps.length ? String(mine[0].id) : '');
+    const group = (label,items) => {const g = document.createElement('optgroup');g.label = typeof planT==='function' ? planT(label) : label;g.append(...items);return g;};
+    select.replaceChildren(new Option('不关联',''),
+      ...(steps.length ? [group('计划步骤',steps.map(c=>new Option(`${planTitle(c)}${c.owner_id != null ? ` · ${memberName(c.owner_id)}` : ''}`,`s:${c.id}`,false,`s:${c.id}`===pick)))] : []),
+      ...(list.length ? [group('我的任务',list.map(t=>new Option(`${t.title} · ${memberName(t.assignee_id)}`,t.id,false,String(t.id)===pick)))] : []));
     const box = select.closest('.field');
-    box.hidden = !list.length;
-    if(!box.querySelector('small')) box.insertAdjacentHTML('beforeend','<small>关联后，审签进度记在任务里；图纸全部盖章，任务自动完成。</small>');
+    box.hidden = !list.length && !steps.length;
+    if(!box.querySelector('small')) box.insertAdjacentHTML('beforeend','<small>归到计划步骤或任务后，图纸全部盖章，它就自动完成。</small>');
   };
   proj.addEventListener('change',fill);
   fill();
@@ -793,6 +817,7 @@ function sideOrder(available=sideAvailable()){
   // 默认排法（第四十版把任务挪到项目前面）：首页、任务、项目三个最常用的在上面，一条分隔线（'-'），其余的在下面；图纸库默认不放（在这里可以加回来）。
   const all = [...available,'-'];
   const prefs = sidePrefs(), saved = (prefs.order || []).filter(key=>all.includes(key));
+  // 第五十五版：「计划」不再是侧栏里单独的一项，它是「项目」页上的进度表、人员、卡点三个页签。
   const main = ['overview','tasks','projects'].filter(key=>available.includes(key));
   const order = saved.length ? [...saved,...all.filter(key=>!saved.includes(key))] : [...main,'-',...available.filter(key=>!main.includes(key))];
   const hidden = new Set((prefs.hidden || ['drawings']).filter(key=>key!=='overview' && all.includes(key)));
@@ -854,7 +879,7 @@ document.addEventListener('change',event=>{
 });
 function sideProjects(){
   const open = state.projects.filter(p=>p.status!=='closed');
-  const here = projectCtx(), onList = navPage()==='projects' && !here;
+  const here = projectCtx(), onList = (navPage()==='projects' && !here) || navPage()==='plan';
   const rank = p => typeof projectUrgency==='function' ? projectUrgency(p) : 0;
   const shown = sideProjectsOpen();
   // 要不要在「项目」下面列出进行中的项目，在「自定义侧栏」里定。不列的时候只留「项目」这一行；正在看某个项目时，这个项目那一行还留着，知道自己在哪。
@@ -877,10 +902,12 @@ function projectPeek(p){
   const stuck = flowUnits().filter(e=>e.project_id===p.id && inFlight(e)).sort(byWait);
   const people = allocationRows(p);
   const active = p.status!=='closed';
+  // 和项目卡片一样讲计划：走到哪一步、谁负责、哪天到期。按任务类型数的那一行和计划的步骤重复，不再放。
+  const strip = typeof planStrip==='function' && planReady(p.id) ? planStrip(p) : null;
   const unit = e => `<li><button type="button" class="pk-unit" data-action="${e.pack ? 'package' : 'drawing'}" data-id="${e.id}"><i class="ty ${e.pack ? 'pack' : 'sheet'}" aria-hidden="true"></i><span class="ht-text"><span class="ht-title">${esc(e.title)}</span><span class="ht-sub">${FLOW_LABEL[e.status]} · ${esc(holdersOf(e).filter(id=>id != null).map(memberName).join('、') || '—')}</span></span>${waitChip(e)}</button></li>`;
   const person = r => `<li class="pk-person"><button type="button" class="pk-who" data-action="view-person" data-id="${r.id}" data-project="${p.id}" title="看这个人的任务"${member(r.id) ? '' : ' disabled'}>${who(r.id)}</button><span class="pk-nums"><span>进行中 <b>${r.pending+r.progress}</b></span>${r.late ? `<span class="wait stall">逾期 ${r.late}</span>` : ''}${r.held ? `<span>在手图纸 <b>${r.held}</b></span>` : ''}</span></li>`;
   const block = (title,count,body,none) => `<section class="pk-block"><h3><span>${title}</span>${count ? `<b>${count}</b>` : ''}</h3>${body || `<p class="pk-none">${none}</p>`}</section>`;
-  const html = `${p.description ? `<p class="pp-desc">${esc(p.description)}</p>` : ''}${projectFacts(p,true)}${p.stats?.tasks ? `<section class="pk-pipe"><h3><span>工作流</span></h3>${workPipe(p)}</section>` : ''}<div class="pk">
+  const html = `${p.description ? `<p class="pp-desc">${esc(p.description)}</p>` : ''}${projectFacts(p,true)}${strip ? `<section class="pk-pipe pk-plan"><h3><span>设计计划</span></h3>${strip.bar}${strip.now}</section>` : ''}<div class="pk">
     ${block('近期任务',open.length,open.length ? `<ul class="pk-list">${open.slice(0,5).map(taskRowHtml).join('')}</ul>` : '','暂无未完成的任务')}
     <div class="pk-col">${block('在审图纸',stuck.length,stuck.length ? `<ul class="pk-list">${stuck.slice(0,5).map(unit).join('')}</ul>` : '','无在审图纸')}</div></div>`;
   const footer = `${active && canRootTask() ? `<button type="button" class="button" data-action="new-task" data-project="${p.id}">${icon('plus')}派发任务</button>` : ''}${active && canDraw() ? `<button type="button" class="button" data-action="drawing-batch" data-project="${p.id}">${icon('upload')}上传图纸包</button>` : ''}<button type="button" class="button primary" data-action="view-project-open" data-id="${p.id}">${icon('expand')}打开项目页</button>`;
@@ -931,6 +958,8 @@ function pageAction(button,action,id){
     case 'side-move': {const {order} = sideOrder();sideMove(id,order.indexOf(id)+Number(button.dataset.dir));dialog.querySelector(`.sn-row[data-key="${id}"] [data-dir="${button.dataset.dir}"]:not(:disabled), .sn-row[data-key="${id}"] [data-dir]:not(:disabled)`)?.focus({preventScroll:true});return true;}
     case 'side-reset': sidePrefsSave({});try{localStorage.removeItem('desk.sideProjects');}catch{/* 同上 */}render();{const box = dialog.querySelector('.sn');if(box) box.outerHTML = sideCustomizeHtml();}return true;
     case 'side-toggle': {
+      // 窄窗口里这个按钮是侧栏的开关：点一下钉住，再点收起。
+      if(typeof sideNarrow==='function' && sideNarrow()){sideFlySet(!(sideFly.open && sideFly.pinned),true);return true;}
       // 收起后只留一列图标；记在本机，下次打开还是这个状态。
       const shell = document.querySelector('.shell.lk'), rail = !shell?.classList.contains('is-rail');
       shell?.classList.toggle('is-rail',rail);
@@ -965,7 +994,7 @@ function pageAction(button,action,id){
     case 'home-weeks': board.week = Number(id) ? (board.week || 0)+Number(id) : 0;renderHomeWeeks();return true;
     case 'home-day': {
       const list = board.days.get(id) || [];
-      openDialog(id,`<ul class="cal-daylist">${list.map(e=>`<li><button type="button" class="cal-item ${e.tone}" data-action="${e.action}" data-id="${e.id}">${e.symbol ? icon(e.symbol) : ''}<span>${esc(e.title)}</span></button></li>`).join('')}</ul>`,{footer:btn('关闭','close')});
+      openDialog(id,`<ul class="cal-daylist">${list.map(e=>`<li>${typeof calItem==='function' ? calItem(e) : `<button type="button" class="cal-item ${e.tone}" data-action="${e.action}" data-id="${e.id}">${e.symbol ? icon(e.symbol) : ''}<span>${esc(e.title)}</span></button>`}</li>`).join('')}</ul>`,{footer:btn('关闭','close')});
       return true;
     }
   }

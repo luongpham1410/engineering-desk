@@ -47,7 +47,9 @@ function actionItems(){
   // 任务这一栏的「状态」位置放下一步的动作：签收、开始或完成，点一下就办了。
   const tasks = [...state.tasks.filter(t=>taskMine(t) && t.status!=='done').sort((x,y)=>order(x)-order(y) || byDue(x,y)).map(t=>({type:'task',id:t.id,title:t.title,project:projectName(t.project_id),pid:t.project_id,state:stepButton(t) || taskTag(t),...dueOf(t)})),
     ...myPersonalTasks().filter(t=>t.status==='progress').map(t=>({type:'personal',id:t.id,title:t.title,project:'个人任务',state:`<button type="button" class="mini-act" data-action="view-check" data-id="p${t.id}" data-done="0">完成</button>`,...dueOf(t)}))];
-  return {drawings,requests,tasks,all:[...drawings,...requests,...tasks]};
+  // 设计计划里归我的步骤也算在侧栏首页的数字里（和「待我处理」里列出来的一致）。
+  const plans = typeof planScope==='function' && Array.isArray(state.plan_cards) ? planScope().filter(c=>c.can_decide || (planMine(c) && planOpen(c) && planLeaf(c) && c.status!=='check' && c.status!=='review')).map(c=>({type:'plan',id:c.id,title:c.title})) : [];
+  return {drawings,requests,tasks,plans,all:[...drawings,...requests,...tasks,...plans]};
 }
 function actionCount(){return state?.user ? actionItems().all.length : 0;}
 // 在审图纸：不在我手里、但我看得到的，按等待时间从长到短。
@@ -82,13 +84,15 @@ function workGroups(){
   const personal = myPersonalTasks().filter(t=>t.status==='progress').map(t=>({t,late:Boolean(t.due_at) && isLate(t),week:Boolean(t.due_at) && !isLate(t) && String(t.due_at).slice(0,10) <= soon,
     html:row('personal',t.id,type('personal','clock'),t.title,'<span>个人任务</span>',t.due_at ? dueLabel(t) : '',`<button type="button" class="mini-act" data-action="view-check" data-id="p${t.id}" data-done="0">完成</button>`)}));
   const got = mine.filter(t=>t.received_at), week = t => t.due_at && !isLate(t) && String(t.due_at).slice(0,10) <= soon;
+  // 设计计划里归我的：等我校对、审核的清单，和我负责的步骤。
+  const plan = typeof planHome==='function' && Array.isArray(state.plan_cards) ? planHome(row,type,soon) : {approve:[],late:[],week:[],later:[]};
   return [
-    ['approve','待审批',[...approve,...returned]],
+    ['approve','待审批',[...approve,...returned,...plan.approve]],
     ['sign','待审签',sign],
     ['ack','待签收',mine.filter(t=>!t.received_at).map(taskRow)],
-    ['late','已逾期',[...got.filter(isLate).map(taskRow),...personal.filter(e=>e.late).map(e=>e.html)]],
-    ['week','7 天内截止',[...got.filter(week).map(taskRow),...personal.filter(e=>e.week).map(e=>e.html)]],
-    ['later','之后',[...got.filter(t=>!isLate(t) && !week(t)).map(taskRow),...personal.filter(e=>!e.late && !e.week).map(e=>e.html)]],
+    ['late','已逾期',[...got.filter(isLate).map(taskRow),...plan.late,...personal.filter(e=>e.late).map(e=>e.html)]],
+    ['week','7 天内截止',[...got.filter(week).map(taskRow),...plan.week,...personal.filter(e=>e.week).map(e=>e.html)]],
+    ['later','之后',[...got.filter(t=>!isLate(t) && !week(t)).map(taskRow),...plan.later,...personal.filter(e=>!e.late && !e.week).map(e=>e.html)]],
   ].filter(([,,rows])=>rows.length);
 }
 function dueText(due){return due ? `<span class="due">${esc(String(due).slice(5,10))}</span>` : '';}
@@ -265,7 +269,7 @@ function homeFresh(){
 /* ---------- 截止日历：横向铺满一整行的两周（本周和下周），每天一格，格子里是当天到期的任务、项目和个人任务 ---------- */
 function homeWeeksContents(){
   // 第五十二版：显示几周、看谁的任务、要不要项目截止和个人任务、要不要周末，都可以在这一栏右上角的「显示选项」里定（记在账号上）。默认还是两周、全部任务。
-  const opt = typeof homeCalPrefs==='function' ? homeCalPrefs() : {weeks:2,scope:'all',personal:true,deadlines:true,rest:true};
+  const opt = typeof homeCalPrefs==='function' ? homeCalPrefs() : {weeks:2,scope:'all',personal:true,deadlines:true,rest:true,steps:true};
   const span = opt.weeks*7;
   const today = dayOf(todayDate()), monday = addDays(today,-((today.getDay()+6)%7)), start = addDays(monday,(board.week || 0)*span);
   const dispatch = canRootTask() && state.projects.some(p=>p.status!=='closed'), personal = !dispatch && Array.isArray(state.personal_tasks);
@@ -273,8 +277,13 @@ function homeWeeksContents(){
   days.clear();
   const push = (due,entry)=>{const key = String(due).slice(0,10);if(!days.has(key)) days.set(key,[]);days.get(key).push(entry);};
   for(const t of state.tasks) if(t.due_at && t.status!=='done' && (opt.scope!=='mine' || taskMine(t))) push(t.due_at,{action:'task',id:t.id,title:t.title,tone:taskTone(t),symbol:''});
+  // 第五十五版：计划里排了日期、还没做完的步骤也是截止日期，和任务放在同一张日历上（显示选项里可以关）。
+  const steps = opt.steps && typeof planScope==='function' && Array.isArray(state.plan_cards);
+  if(steps) for(const c of planScope()) if(planLeaf(c) && planOpen(c) && planDue(c) && (opt.scope!=='mine' || planMine(c))) push(planDue(c),{action:'view-plan-card',id:c.id,title:planTitle(c),tail:projectName(c.project_id),tone:planLate(c) ? 'late' : c.status==='todo' ? 'plan' : 'run',symbol:'gantt',who:c.owner_id,pid:c.project_id});
   if(opt.deadlines) for(const p of state.projects) if(p.due_at && p.status!=='closed') push(p.due_at,{action:'project',id:p.id,title:p.name,tone:'mile',symbol:'folder'});
   if(opt.personal) for(const t of myPersonalTasks()) if(t.due_at && t.status==='progress') push(t.due_at,{action:'personal',id:t.id,title:t.title,tone:'own',symbol:'clock'});
+  // 一天里逾期的排在最前面：格子只放得下两三条，先让人看到要紧的。
+  for(const list of days.values()) list.sort((a,b)=>Number(b.tone==='late')-Number(a.tone==='late'));
   board.weekMonth = new Date(start.getFullYear(),start.getMonth(),1);
   const todayKey = todayDate();
   const item = e => calItem(e);
@@ -288,11 +297,12 @@ function homeWeeksContents(){
     const add = key < todayKey || !(dispatch || personal) ? '' : `<button type="button" class="cal-add" data-action="${dispatch ? 'new-task' : 'new-personal'}" data-due="${key}" aria-label="${dispatch ? '派发任务' : '新建个人任务'} ${key}" title="${dispatch ? '派发任务' : '新建个人任务'}">${icon('plus')}</button>`;
     cells += `<div class="hw-cell${key===todayKey ? ' today' : ''}${key < todayKey ? ' past' : ''}${i % 7 > 4 ? ' rest' : ''}"><span class="cal-num">${label}</span>${add}${shown.map(item).join('')}${list.length > shown.length ? `<button type="button" class="cal-more" data-action="view-home-day" data-id="${key}">+${list.length-shown.length}</button>` : ''}</div>`;
   }
-  const tones = [['plan','待开始'],['run','进行中'],['late','已逾期'],...(opt.deadlines ? [['mile','项目截止']] : []),...(opt.personal ? [['own','个人任务']] : [])];
-  const legend = `<div class="gt-legend" aria-label="颜色说明">${tones.map(([tone,label])=>`<span><i class="${tone}"></i>${label}</span>`).join('')}</div>`;
+  const tones = [['plan','待开始'],['run','进行中'],['late','已逾期']];
+  const kinds = [...(steps ? [['gantt','计划步骤']] : []),...(opt.deadlines ? [['folder','项目截止']] : []),...(opt.personal ? [['clock','个人任务']] : [])];
+  const legend = `<div class="gt-legend is-dots" aria-label="颜色说明">${tones.map(([tone,label])=>`<span><i class="${tone}"></i>${label}</span>`).join('')}${kinds.map(([symbol,label])=>`<span class="lg-kind">${icon(symbol)}${label}</span>`).join('')}</div>`;
   const two = opt.weeks===2, week = [...'一二三四五六日'].slice(0,opt.rest ? 7 : 5);
-  return `<header class="home-head"><h2>截止日历</h2><span class="mc-nav"><button type="button" class="button icon compact cal-prev" data-action="view-home-weeks" data-id="-1" aria-label="${two ? '前两周' : '往前'}" title="${two ? '前两周' : '往前'}">${icon('chevron')}</button><button type="button" class="button compact" data-action="view-home-weeks" data-id="0">今天</button><button type="button" class="button icon compact" data-action="view-home-weeks" data-id="1" aria-label="${two ? '后两周' : '往后'}" title="${two ? '后两周' : '往后'}">${icon('chevron')}</button></span>${legend}${typeof homeCalMenu==='function' ? homeCalMenu() : ''}<button type="button" class="text-button" data-action="view-open-cal">日历</button></header>
-    <div class="hw-week${opt.rest ? '' : ' no-rest'}" aria-hidden="true">${week.map(d=>`<span>${d}</span>`).join('')}</div><div class="hw-grid${opt.rest ? '' : ' no-rest'}">${cells}</div>`;
+  return `<header class="home-head"><h2>截止日历</h2><span class="mc-nav"><button type="button" class="button icon compact cal-prev" data-action="view-home-weeks" data-id="-1" aria-label="${two ? '前两周' : '往前'}" title="${two ? '前两周' : '往前'}">${icon('chevron')}</button><button type="button" class="button compact" data-action="view-home-weeks" data-id="0">今天</button><button type="button" class="button icon compact" data-action="view-home-weeks" data-id="1" aria-label="${two ? '后两周' : '往后'}" title="${two ? '后两周' : '往后'}">${icon('chevron')}</button></span><span class="grow"></span>${typeof homeCalMenu==='function' ? homeCalMenu() : ''}<button type="button" class="text-button" data-action="view-open-cal">日历</button></header>
+    <div class="hw-week${opt.rest ? '' : ' no-rest'}" aria-hidden="true">${week.map(d=>`<span>${d}</span>`).join('')}</div><div class="hw-grid${opt.rest ? '' : ' no-rest'}">${cells}</div><footer class="hw-foot">${legend}</footer>`;
 }
 function homeCalendar(){return `<section class="home-panel hw" id="home-calendar" aria-label="截止日历">${homeWeeksContents()}</section>`;}
 function renderHomeWeeks(){const box = document.getElementById('home-calendar');if(box) box.innerHTML = homeWeeksContents();}
