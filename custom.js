@@ -241,10 +241,14 @@ function projectCard(p){
   const mine = state.tasks.filter(t=>t.project_id===p.id && taskMine(t) && t.status!=='done').length;
   // 排过计划的项目，卡片讲计划：走到哪一步、谁负责、哪天到期。没排过的只说一句「尚未排计划」。
   const planned = typeof planStrip==='function' && planReady(p.id), lateSteps = planned ? planLateCount(p.id) : 0, strip = planned ? planStrip(p) : null;
+  // 第五十七版：卡片上是六样东西——哪个项目、整体进度（一条，不分阶段）、现在做到哪一步和谁负责、下一个里程碑、逾期几项、哪天截止。
+  const mile = !closed && typeof wkMiles==='function' ? wkMiles(p.id).find(m=>!m.done_at) : null;
+  const mileRow = mile ? `<span class="pc-mile${mile.due_at < todayDate() ? ' is-late' : ''}" title="下一个里程碑"><i class="xm-d is-${wkMileTone(mile)}" aria-hidden="true"></i><span class="pc-mile-t">${esc(mile.title)}</span><em>${shortDay(mile.due_at)}</em></span>` : '';
+  const dueLabel0 = p.due_at && (closed || daysLeft(p.due_at) >= 0) ? '<small>截止</small>' : '';
   return `<li><div class="pc has-cover is-lean${closed ? ' is-closed' : ''}" role="button" tabindex="0" data-action="project" data-id="${p.id}">${coverBox(p,'pc-cover',`${closed ? '<span class="cp-tag">已关闭</span>' : ''}${projectQuick(p)}`)}<span class="pc-head"><span class="pc-titles"><strong class="pc-name" title="${esc(p.name)}">${esc(p.name)}</strong><span class="mono pc-code">${esc(p.code)}</span></span></span>
-    <span class="pc-prog" title="${planned ? '设计进度按各步骤的比重计算。' : '项目进度：按一级任务平均，子任务计入'}"><span class="pc-pct"><b>${percent}</b><i>%</i></span>${strip ? strip.bar : pctBar(percent,'is-big')}</span>
-    ${strip ? strip.now : `<span class="pc-none">${closed ? (st.tasks ? `任务 ${st.tasks_done || 0}/${st.tasks}` : '尚未派发任务') : '尚未排计划'}</span>`}
-    <span class="pc-foot">${lateSteps ? `<span class="wait stall">逾期 ${lateSteps} 项</span>` : st.tasks_late ? `<span class="wait stall">${st.tasks_late} 条任务逾期</span>` : ''}${mine ? `<span class="pc-mine">我的任务 <b>${mine}</b></span>` : ''}<span class="pc-due">${dueFact(p.due_at,closed)}</span></span></div></li>`;
+    <span class="pc-prog" title="${planned ? '设计进度按各步骤的比重计算。' : '项目进度：按一级任务平均，子任务计入'}"><span class="pc-pct"><b>${percent}</b><i>%</i></span>${pctBar(percent,'is-big')}</span>
+    ${strip ? strip.now : `<span class="pc-none">${closed ? (st.tasks ? `任务 ${st.tasks_done || 0}/${st.tasks}` : '尚未派发任务') : '尚未排计划'}</span>`}${mileRow}
+    <span class="pc-foot">${lateSteps ? `<span class="wait stall">逾期 ${lateSteps} 项</span>` : st.tasks_late ? `<span class="wait stall">${st.tasks_late} 条任务逾期</span>` : ''}${mine ? `<span class="pc-mine">我的任务 <b>${mine}</b></span>` : ''}<span class="pc-due">${dueLabel0}${dueFact(p.due_at,closed)}</span></span></div></li>`;
 }
 
 /* ---------- 首页：直接在页面上编辑 ----------
@@ -437,11 +441,14 @@ const CARD_FIELDS = [['project','项目'],['type','类型'],['parent','父任务
 function tasksPrefs(){
   const saved = uiPref('tasks') || {};
   return {view:saved.view || '',group:saved.group==='type' ? 'type' : 'status',card:{project:true,type:true,parent:true,receipt:true,subs:true,docs:true,key:true,tick:true,own:true,...(saved.card || {})},order:Array.isArray(saved.order) ? saved.order.map(String) : [],
-    personal:saved.personal || 'with',tint:saved.tint===true,sections:saved.sections===true,colors:saved.colors || {},cal:{who:false,project:false,type:false,deadlines:true,rest:true,...(saved.cal || {})}};
+    personal:saved.personal || 'with',tint:saved.tint===true,sections:saved.split!==false,colors:saved.colors || {},cal:{who:false,project:false,type:false,deadlines:true,rest:true,...(saved.cal || {})}};
 }
 function tasksPrefSet(change){
   const now = tasksPrefs();
-  uiPrefSet('tasks',{...now,...change,card:{...now.card,...(change.card || {})},cal:{...now.cal,...(change.cal || {})},colors:{...now.colors,...(change.colors || {})}});
+  const next = {...now,...change,card:{...now.card,...(change.card || {})},cal:{...now.cal,...(change.cal || {})},colors:{...now.colors,...(change.colors || {})}};
+  // 第五十七版：「按项目分段」默认打开。存的时候换一个名字（split），以前存下来的 sections:false 是旧默认值，不算数。
+  next.split = next.sections;delete next.sections;
+  uiPrefSet('tasks',next);
 }
 function cardShow(key){return tasksPrefs().card[key]!==false;}
 function taskGroup(){return tasksPrefs().group;}
@@ -476,11 +483,14 @@ function taskDisplayMenu(page='tasks'){
   const toggle = (action,key,label,on) => `<button type="button" class="dp-chip" data-action="${action}" data-id="${key}" aria-pressed="${on}">${icon('check')}<span>${label}</span></button>`;
   const seg = `<div class="seg" role="group" aria-label="看板分列">${[['status','按状态'],['type','按类型']].map(([key,label])=>`<button type="button" data-action="view-tasks-group" data-id="${key}" aria-pressed="${prefs.group===key}">${label}</button>`).join('')}</div>`;
   const fields = CARD_FIELDS.filter(([key])=>isTasks || key!=='project').map(([key,label])=>toggle('view-tasks-card',key,label,prefs.card[key]!==false)).join('');
-  const more = `<section><h4>更多视图</h4><div class="dp-chips">${VIEWS[page].filter(([key])=>!main.includes(key)).map(([key,label,symbol])=>`<button type="button" class="dp-chip is-view" data-action="view-tab" data-page="${page}" data-id="${key}" aria-pressed="${view===key}">${icon(symbol)}<span>${label}</span></button>`).join('')}</div></section>`;
+  // 第五十七版：这里只列还没加到上面一排的视图。点一下就加上去并一直留着；在页签上点 × 移除，它再回到这里。
+  const kept = typeof wkKeptViews==='function' ? wkKeptViews(page) : [];
+  const rest = VIEWS[page].filter(([key])=>!main.includes(key) && !kept.includes(key) && key!==view);
+  const more = rest.length ? `<section><h4>更多视图</h4><div class="dp-chips">${rest.map(([key,label,symbol])=>`<button type="button" class="dp-chip is-view" data-action="view-wx-viewadd" data-page="${page}" data-id="${key}">${icon(symbol)}<span>${label}</span></button>`).join('')}</div><p class="dp-note">加上的视图一直留在上面一排，点它旁边的 × 移除。</p></section>` : '';
   // 面板只摆当前这种看法用得上的选项：看板时是分列和卡片，清单时是怎么分组，日历时是日历上显示什么。
   const boardPart = `<section><h4>看板分列</h4>${seg}${isTasks ? `<div class="dp-chips dp-gap">${toggle('view-tasks-opt','sections','按项目分段',prefs.sections)}${toggle('view-tasks-opt','tint','卡片按项目上色',prefs.tint)}</div>` : ''}</section>
     <section><h4>卡片上显示</h4><div class="dp-chips">${fields}</div><p class="dp-note">截止日期和负责人一直显示。</p></section>`;
-  const mode = CHECK_GROUPS.some(([id])=>id===viewState.group) ? viewState.group : 'due';
+  const mode = CHECK_GROUPS.some(([id])=>id===viewState.group) ? viewState.group : 'project';
   const checkPart = `<section><h4>清单分组</h4><div class="seg" role="group" aria-label="分组">${CHECK_GROUPS.map(([id,label])=>`<button type="button" data-action="view-group" data-id="${id}" aria-pressed="${mode===id}">${label}</button>`).join('')}</div></section>`;
   const calPart = `<section><h4>每条上显示</h4><div class="dp-swlist">${dpSwitch('view-tasks-cal','who','负责人',prefs.cal.who)}${dpSwitch('view-tasks-cal','project','项目',prefs.cal.project)}${dpSwitch('view-tasks-cal','type','类型',prefs.cal.type)}</div><p class="dp-note">默认只写任务名称，一格里放得下更多。首页的日历用同一个设置。</p></section>
     <section><h4>还显示</h4><div class="dp-swlist">${dpSwitch('view-tasks-cal','deadlines','项目截止日期',prefs.cal.deadlines)}${dpSwitch('view-tasks-cal','rest','周末',prefs.cal.rest)}</div><p class="dp-note">个人任务在「筛选」里选要不要一起显示。</p></section>`;

@@ -315,7 +315,7 @@ function notifyNew(entries){
   }
   while(box.children.length > 3) box.firstElementChild.remove();
 }
-function signature(value){return JSON.stringify([value.projects,value.tasks,value.personal_tasks,value.drawings,value.members,value.org,value.sets,value.dispatch_requests,value.overview_prefs,value.plan_cards,value.plan_blockers,value.plan_flows,value.plan_standard,value.plan_feed]);}
+function signature(value){return JSON.stringify([value.projects,value.tasks,value.personal_tasks,value.drawings,value.members,value.org,value.sets,value.dispatch_requests,value.overview_prefs,value.plan_cards,value.plan_blockers,value.plan_milestones,value.plan_flows,value.plan_standard,value.plan_feed]);}
 let refreshing = false;
 async function refreshData(quiet=true, force=false){
   if(refreshing || !state?.user) return;

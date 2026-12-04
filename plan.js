@@ -18,7 +18,7 @@ const PLAN_MODES = {
   approval:{name:'需要审批',tip:'上传清单，再经自审、组长校对、审核三步。'},
   group:{name:'图纸集',tip:'按图纸类型拆成卡片，各有负责人和日期，全部完成才算完成。'}
 };
-/* 标准流程里两个图纸步骤常用的图纸类型，添加图纸卡片时可以直接勾。 */
+/* 标准流程里两个图纸步骤常用的图纸类型，添加分支时可以直接勾。 */
 const PLAN_TYPES = {
   input:['GA 图','结构详图','辅控详图','接地图','基础载荷图','一次系统图','二次原理图','暖通计算书'],
   drawings:['底座','铺板','框架','门板','装修','顶盖','附件','一次图','二次图','电缆清册','暖通图']
@@ -57,10 +57,12 @@ function planPhaseTitle(c){return planPhases(c.project_id).find(ph=>ph.key===c.p
 function planCustom(pid){return Boolean(state?.plan_flows?.[pid]?.custom);}
 function planOpen(c){return ['todo','active','check','review'].includes(c.status);}
 function planClosed(c){return c.status==='done' || c.status==='skipped';}
-function planGrouped(c){return c.mode==='group' && planKids(c.id).length > 0;}
+// 第五十七版：普通步骤和图纸集是同一种步骤，下面都可以分出分支。
+function planBranchy(c){return c.mode==='group' || c.mode==='plain';}
+function planGrouped(c){return planBranchy(c) && planKids(c.id).length > 0;}
 // 一张卡片完成了多少（0 到 1）：做完和标为不需要都算完成；有图纸卡片的按张数算。只数能数出来的，不让人自己估百分比。
 function planValue(c){
-  const kids = c.mode==='group' ? planKids(c.id) : [];
+  const kids = planBranchy(c) ? planKids(c.id) : [];
   if(kids.length) return kids.filter(planClosed).length / kids.length;
   return planClosed(c) ? 1 : 0;
 }
@@ -80,7 +82,7 @@ function planPercent(pid){
 function planPercentOf(pid){return planReady(pid) ? planPercent(pid) : null;}
 // 有图纸卡片的步骤，日期取下面各张的最早开始和最晚完成。
 function planSpan(c){
-  const kids = c.mode==='group' ? planKids(c.id) : [];
+  const kids = planBranchy(c) ? planKids(c.id) : [];
   if(!kids.length) return {start:c.start_at,due:c.due_at};
   const starts = kids.map(k=>k.start_at).filter(Boolean).sort(), dues = kids.map(k=>k.due_at).filter(Boolean).sort();
   return {start:starts[0] || '',due:dues.at(-1) || ''};
@@ -142,7 +144,6 @@ function planCountdown(c){
 }
 function planBadges(c){
   const out = [];
-  if(c.blockers) out.push(`<span class="fp-flag" title="有 ${c.blockers} 个卡点没解决">${icon('alert')}<span>卡点 ${c.blockers}</span></span>`);
   if(c.changes) out.push(`<span class="fp-chg" title="开始以后调整过 ${c.changes} 次计划日期">改期 ${c.changes} 次</span>`);
   if(c.sheets) out.push(`<span class="fp-sheets" title="名下图纸：已盖章 ${c.sheets_done}，一共 ${c.sheets}">${icon('file')}<span>${c.sheets_done}/${c.sheets}</span></span>`);
   return out.join('');
@@ -170,10 +171,7 @@ function planNext(c){
   if(!planProjectOpen(c)) return '';
   if(c.can_decide) return `<button type="button" class="button compact primary" data-action="view-plan-card" data-id="${c.id}">${c.status==='check' ? '校对' : '审核'}</button>`;
   if(!c.can_update) return '';
-  if(c.mode==='group'){
-    if(planKids(c.id).length) return '';
-    return c.can_manage && planOpen(c) ? `<button type="button" class="button compact" data-action="view-plan-add" data-id="${c.id}">${icon('plus')}<span>图纸卡片</span></button>` : '';
-  }
+  if(planGrouped(c)) return '';
   // 还没人负责的卡片，排计划的人最该做的是先指定负责人，而不是替别人点「开始」。
   if(c.status==='todo' && c.owner_id==null && c.can_manage) return `<button type="button" class="button compact" data-action="view-plan-edit" data-id="${c.id}" title="指定负责人和日期">指定负责人</button>`;
   if(c.mode==='approval') return ['todo','active'].includes(c.status) ? `<button type="button" class="button compact" data-action="view-plan-submit" data-id="${c.id}" title="提交校对">提交</button>` : '';
@@ -191,7 +189,7 @@ function planMenu(c){
   const unowned = c.status==='todo' && c.owner_id==null && c.can_manage && c.mode!=='group';
   if(!grouped && !unowned) items.push(item(planEditLabel(c),'edit','edit'));
   if(!grouped && !approval && c.mode!=='group' && planOpen(c)) items.push(item('补记实际日期','actual','calendar'));
-  if(c.mode==='group' && c.can_manage && c.status!=='skipped') items.push(item('添加图纸卡片','add','plus'));
+  if(planBranchy(c) && c.parent_id==null && c.can_manage && c.status!=='skipped') items.push(item('添加分支','add','plus'));
   if(!grouped && ['todo','active'].includes(c.status) && (c.can_manage || c.optional)) items.push(item('本项目不需要','skip','minus'));
   if(!grouped && planClosed(c) && !(approval && c.status==='done' && !c.can_lead)) items.push(item('重新打开','reopen','refresh'));
   if(c.parent_id!=null && c.can_manage && c.status!=='done') items.push(item('删除这张卡片','delete','trash','danger'));
@@ -208,8 +206,8 @@ function planWaiting(c){
 
 /* ---------- 项目页的「计划」页签：清单 ---------- */
 function planRow(c,sub=false){
-  const span = planSpan(c), kids = c.mode==='group' ? planKids(c.id) : [];
-  const count = kids.length ? `<span class="fp-count" title="图纸卡片完成 ${kids.filter(planClosed).length}/${kids.length}">${kids.filter(planClosed).length}/${kids.length}</span>` : '';
+  const span = planSpan(c), kids = planBranchy(c) ? planKids(c.id) : [];
+  const count = kids.length ? `<span class="fp-count" title="分支完成 ${kids.filter(planClosed).length}/${kids.length}">${kids.filter(planClosed).length}/${kids.length}</span>` : '';
   // 还没做完的只写开始日期和一条开口的短线：「进行中」已经写在状态那一栏了。
   const actual = c.status==='skipped' || !(c.actual_start || c.actual_end) ? '' : c.actual_end ? planRange(c.actual_start,c.actual_end).replace(' 前</span>','</span>') : `<span class="fp-range" title="${esc(planT('实际开始'))} ${esc(c.actual_start)}"><span>${planDay(c.actual_start)}</span><i aria-hidden="true">–</i></span>`;
   const owner = kids.length ? planFaces(kids) : planWho(c.owner_id);
@@ -226,13 +224,13 @@ function planRow(c,sub=false){
   </li>`;
 }
 function planRows(c){
-  const kids = c.mode==='group' ? planKids(c.id) : [];
+  const kids = planBranchy(c) ? planKids(c.id) : [];
   let html = planRow(c), unit = null;
   for(const k of kids){
     if(k.unit!==unit && kids.some(x=>x.unit)){unit = k.unit;html += `<li class="fp-unit" aria-hidden="true"><span>${esc(unit || '未分单元')}</span></li>`;}
     html += planRow(k,true);
   }
-  if(c.mode==='group' && c.can_manage && planProjectOpen(c) && c.status!=='skipped') html += `<li class="fp-addrow"><button type="button" class="tb-add" data-action="view-plan-add" data-id="${c.id}">${icon('plus')}<span>添加图纸卡片</span></button></li>`;
+  if(planBranchy(c) && c.can_manage && planProjectOpen(c) && c.status!=='skipped') html += `<li class="fp-addrow"><button type="button" class="tb-add" data-action="view-plan-add" data-id="${c.id}">${icon('plus')}<span>添加分支</span></button></li>`;
   return html;
 }
 function planHead(){
@@ -267,18 +265,18 @@ function projectPlanTab(p){
 }
 
 /* ---------- 流程：步骤的先后，和项目走到哪了 ----------
-   一个阶段一条道，步骤从左到右排，连线表示先后；图纸集下面挂着它的图纸卡片（它们是并行做的）。
+   一个阶段一条道，步骤从左到右排，连线表示先后；步骤下面挂着它的分支（它们是并行做的）。
    前一步做完，通向下一步的连线变实；每个节点上是负责人、日期和早晚了几天。 */
 function planNode(c,reached){
-  const span = planSpan(c), kids = c.mode==='group' ? planKids(c.id) : [];
+  const span = planSpan(c), kids = planBranchy(c) ? planKids(c.id) : [];
   const owner = kids.length ? planFaces(kids) : planWho(c.owner_id,true);
   const date = c.status==='skipped' ? '<span class="fp-none">本项目不需要</span>' : c.status==='done' && c.actual_end ? `<span class="fp-range"><span>${planDay(c.actual_end)}</span><span>完成</span></span>` : planRange(span.start,span.due);
   const shown = kids.slice(0,6);
-  const sub = c.mode!=='group' ? '' : kids.length ? `<ul class="fp-node-kids">${shown.map(k=>`<li><button type="button" class="fp-kid is-${k.status}${planLate(k) ? ' is-late' : ''}" data-action="view-plan-card" data-id="${k.id}" title="${esc(planTitle(k))}">${planGlyph(k)}<span>${esc(k.title)}</span>${k.unit ? `<small>${esc(k.unit)}</small>` : ''}<em>${k.status==='done' ? planDay(k.actual_end) : planDay(k.due_at)}</em></button></li>`).join('')}${kids.length > shown.length ? `<li><button type="button" class="fp-kid fp-kid-more" data-action="view-plan-card" data-id="${c.id}"><span>还有 ${kids.length-shown.length} 张</span></button></li>` : ''}</ul>` : `<p class="fp-node-empty">${c.can_manage && planProjectOpen(c) && c.status!=='skipped' ? `<button type="button" class="tb-add" data-action="view-plan-add" data-id="${c.id}">${icon('plus')}<span>添加图纸卡片</span></button>` : '<span class="fp-none">还没有图纸卡片</span>'}</p>`;
+  const sub = c.mode!=='group' ? '' : kids.length ? `<ul class="fp-node-kids">${shown.map(k=>`<li><button type="button" class="fp-kid is-${k.status}${planLate(k) ? ' is-late' : ''}" data-action="view-plan-card" data-id="${k.id}" title="${esc(planTitle(k))}">${planGlyph(k)}<span>${esc(k.title)}</span>${k.unit ? `<small>${esc(k.unit)}</small>` : ''}<em>${k.status==='done' ? planDay(k.actual_end) : planDay(k.due_at)}</em></button></li>`).join('')}${kids.length > shown.length ? `<li><button type="button" class="fp-kid fp-kid-more" data-action="view-plan-card" data-id="${c.id}"><span>还有 ${kids.length-shown.length} 张</span></button></li>` : ''}</ul>` : `<p class="fp-node-empty">${c.can_manage && planProjectOpen(c) && c.status!=='skipped' ? `<button type="button" class="tb-add" data-action="view-plan-add" data-id="${c.id}">${icon('plus')}<span>添加分支</span></button>` : '<span class="fp-none">还没有分支</span>'}</p>`;
   const count = kids.length ? `<span class="fp-count">${kids.filter(planClosed).length}/${kids.length}</span>` : '';
   // 图标和边框已经说明了「待开始、已完成、不需要」，下面只在需要多说一句时才写状态：逾期、进行中、在谁手里审批。
   const quietState = ['todo','done','skipped'].includes(c.status) && !planLate(c);
-  return `<li class="fp-node is-${c.status}${planLate(c) ? ' is-late' : ''}${reached ? ' is-reached' : ''}${c.mode==='group' ? ' is-group' : ''}">
+  return `<li class="fp-node is-${c.status}${planLate(c) ? ' is-late' : ''}${reached ? ' is-reached' : ''}${planGrouped(c) ? ' is-group' : ''}">
     <div class="fp-node-card" role="button" tabindex="0" data-action="view-plan-card" data-id="${c.id}" aria-label="${esc(planTitle(c))}">
       <span class="fp-node-top">${planGlyph(c)}<strong>${esc(c.title)}</strong><span class="fp-node-w" title="占本阶段的比重">${c.weight}%</span></span>
       <span class="fp-node-who">${owner}${count}</span>
@@ -300,7 +298,7 @@ function planFlowView(p){
 
 /* ---------- 时间线：每个步骤两条——上面浅色的是计划，下面实色的是实际 ---------- */
 function planTimeline(p){
-  const rows = planTop(p.id).flatMap(c=>[{c,sub:false},...(c.mode==='group' ? planKids(c.id) : []).map(k=>({c:k,sub:true}))]);
+  const rows = planTop(p.id).flatMap(c=>[{c,sub:false},...(planBranchy(c) ? planKids(c.id) : []).map(k=>({c:k,sub:true}))]);
   const today = todayDate(), dates = [];
   for(const {c} of rows){const s = planSpan(c);dates.push(s.start,s.due,c.actual_start,c.actual_end);}
   const known = dates.filter(Boolean).sort();
@@ -435,7 +433,7 @@ function planToolbar(){
 function planCell(c,first){
   const lead = first ? ' is-first' : '';
   if(!c) return `<td class="fp-cell is-none${lead}" title="这个项目的流程里没有这一步"><span class="fp-cell-off" role="img" aria-label="这个项目的流程里没有这一步"></span></td>`;
-  const kids = c.mode==='group' ? planKids(c.id) : [], due = planDue(c), skipped = c.status==='skipped';
+  const kids = planBranchy(c) ? planKids(c.id) : [], due = planDue(c), skipped = c.status==='skipped';
   const hit = planHit(c) || kids.some(planHit);
   const date = skipped ? '' : String((c.status==='done' ? c.actual_end : due) || '').slice(5);
   const people = kids.length ? [...new Set(kids.map(k=>k.owner_id).filter(id=>id!=null))].map(member).filter(Boolean) : [member(c.owner_id)].filter(Boolean);
@@ -470,7 +468,7 @@ function planGrid(){
     const other = !extra ? '' : more.length ? `<td class="fp-cell fp-g-x is-first"><button type="button" class="fp-cell-b" data-action="view-plan-open" data-id="${p.id}" data-view="flow" title="${esc(more.map(c=>planT(c.title)).join('、'))}"><span class="fp-cell-d">${more.some(planLate) ? '<i class="st-ico red" aria-hidden="true"></i>' : more.every(planClosed) ? '<i class="st-ico green" aria-hidden="true"></i>' : more.some(c=>c.status!=='todo') ? '<i class="st-ico blue" aria-hidden="true"></i>' : '<i class="st-ico" aria-hidden="true"></i>'}<span>${more.filter(planClosed).length}/${more.length}</span></span></button></td>` : '<td class="fp-cell fp-g-x is-first is-none"></td>';
     return `<tr><th scope="row" class="fp-g-proj"><div class="fp-g-p" role="button" tabindex="0" data-action="view-plan-open" data-id="${p.id}">${projectTile(p)}<span class="fp-g-text"><span class="fp-g-name" title="${esc(p.name)} · ${esc(p.code)}">${esc(p.name)}</span><span class="fp-g-sub">${meta}${blockers ? `<span class="fp-g-flag" title="有 ${blockers} 个卡点没解决">${icon('alert')}<b>${blockers}</b></span>` : ''}${planCustom(p.id) ? `<span class="fp-g-custom" role="img" aria-label="自定义流程" title="这个项目的流程和部门的标准流程不一样">${icon('layers')}</span>` : ''}</span></span>${ready ? `<span class="fp-g-pct"><b>${planPercent(p.id)}%</b>${planBar(p.id)}</span>` : ''}</div></th>${ready ? cells+other : blank}</tr>`;
   }).join('');
-  const legend = `<p class="fp-legend"><span><i class="st-ico"></i>待开始，日期是计划完成日</span><span><i class="st-ico blue"></i>进行中</span><span><i class="st-ico green"></i>已完成，日期是实际完成日</span><span><i class="st-ico red"></i>逾期</span><span><i class="fp-skip">${icon('minus')}</i>本项目不需要</span><span><b>3/5</b>图纸卡片做完的张数</span></p>`;
+  const legend = `<p class="fp-legend"><span><i class="st-ico"></i>待开始，日期是计划完成日</span><span><i class="st-ico blue"></i>进行中</span><span><i class="st-ico green"></i>已完成，日期是实际完成日</span><span><i class="st-ico red"></i>逾期</span><span><i class="fp-skip">${icon('minus')}</i>本项目不需要</span><span><b>3/5</b>分支做完的个数</span></p>`;
   return `<div class="table-scroll fp-g-scroll" tabindex="0" role="region" aria-label="进度表"><table class="fp-g" aria-label="进度表" style="min-width:${220+std.reduce((sum,ph)=>sum+ph.steps.length,0)*74+(extra ? 64 : 0)}px"><colgroup><col class="fp-col-p">${std.map(ph=>ph.steps.map(()=>'<col>').join('')).join('')}${extra ? '<col class="fp-col-x">' : ''}</colgroup>${head}<tbody>${rows}</tbody></table></div>${legend}`;
 }
 /* 按人员：一个人名下的卡片排在一起，先看逾期的。原来的表是按人分行的，组长排活、看谁手上压得多就看这里。 */
@@ -674,7 +672,7 @@ function planExportSheets(){
     sheets.push({name:`${planT('进度表')}${flow ? ` ${planT(flow)}` : groups.size > 1 ? ` ${n}` : ''}`,cols:[18,36,9,10,12,...tops.map(()=>16)],rows:[head,...rows]});
   }
   const detail = [['项目编号','项目','阶段','步骤','图纸卡片','单元','专业','比重','负责人','计划开始','计划完成','实际开始','实际完成','状态','偏差天数','改期次数','图纸已盖章','图纸总数','未解决卡点'].map(planT)];
-  for(const p of projects) for(const c of planTop(p.id)) for(const row of [c,...(c.mode==='group' ? planKids(c.id) : [])]){
+  for(const p of projects) for(const c of planTop(p.id)) for(const row of [c,...(planBranchy(c) ? planKids(c.id) : [])]){
     const span = planSpan(row), late = row.actual_end && span.due ? dayGap(dayOf(span.due),dayOf(row.actual_end)) : planLate(row) && span.due ? dayGap(dayOf(span.due),dayOf(todayDate())) : '';
     detail.push([p.code,p.name,planT(planPhaseTitle(row)),planT(c.title),row.parent_id==null ? '' : planT(row.title),row.unit,planT(row.discipline),row.parent_id==null ? `${row.weight}%` : '',row.owner_id==null ? '' : memberName(row.owner_id),span.start,span.due,row.actual_start,row.actual_end,planT(planLate(row) ? '逾期' : PLAN_LABEL[row.status]),late===0 ? '' : late,row.changes || '',row.sheets ? row.sheets_done : '',row.sheets || '',row.blockers || '']);
   }
@@ -761,7 +759,7 @@ function planCardActions(c){
     }
     if(['todo','active'].includes(c.status) && c.optional) buttons.push(`<button type="button" class="button" data-action="view-plan-skip" data-id="${c.id}">本项目不需要</button>`);
   }
-  if(c.mode==='group' && c.can_manage && c.status!=='skipped') buttons.push(`<button type="button" class="button${planKids(c.id).length ? '' : ' primary'}" data-action="view-plan-add" data-id="${c.id}">${icon('plus')}<span>添加图纸卡片</span></button>`);
+  if(planBranchy(c) && c.parent_id==null && c.can_manage && c.status!=='skipped') buttons.push(`<button type="button" class="button${planKids(c.id).length ? '' : ' primary'}" data-action="view-plan-add" data-id="${c.id}">${icon('plus')}<span>添加分支</span></button>`);
   const left = ['todo','active'].includes(c.status) ? planSheetsLeft(c) : 0;
   const waiting = left ? `<span class="fp-wait">${icon('stamp')}<span>还有 ${left} 张图纸没盖章，全部盖章后自动完成</span></span>` : planWaiting(c), menu = planMenu(c);
   return buttons.length || waiting || menu ? `<div class="detail-actions fp-acts">${buttons.join('')}${waiting}${menu}</div>` : '';
@@ -804,7 +802,7 @@ function planBriefSection(c,d){
 /* ---------- 步骤名下的图纸（第五十五版） ----------
    图纸步骤的状态不再手填：图纸传到步骤名下，步骤开始；全部盖章，步骤完成，实际日期跟着记下。
    能挂图纸的是图纸卡片，或者还没有分出图纸卡片的图纸步骤本身。 */
-function planSheetCard(c){return c.parent_id != null || (c.mode==='group' && !planKids(c.id).length);}
+function planSheetCard(c){return c.parent_id != null || (planBranchy(c) && !planKids(c.id).length);}
 function planLinkable(pid,keep=''){
   return planCards(pid).filter(c=>planSheetCard(c) && (`s:${c.id}`===keep || (['todo','active'].includes(c.status) && c.can_update)));
 }
@@ -824,8 +822,8 @@ function planDocsSection(c){
 }
 function planKidsSection(c){
   const kids = planKids(c.id), types = PLAN_TYPES[c.kind] || [];
-  if(!kids.length) return `<section class="detail-section fp-kids"><h3><span>图纸卡片</span></h3><p class="th-none">${c.can_manage ? '还没有图纸卡片。按图纸类型拆开，每张指定负责人和日期。' : '还没有图纸卡片。项目负责人或组长可以按图纸类型添加。'}</p>${c.can_manage && types.length ? `<p class="fp-eg">${types.slice(0,6).map(t=>`<span class="chip">${t}</span>`).join('')}</p>` : ''}</section>`;
-  return `<section class="detail-section fp-kids"><h3><span>图纸卡片</span><b class="th-n">${kids.filter(planClosed).length}/${kids.length}</b></h3><ul class="fp-list fp-kidlist">${kids.map(k=>{
+  if(!kids.length) return `<section class="detail-section fp-kids"><h3><span>分支</span></h3><p class="th-none">${c.can_manage ? '还没有分支。按图纸类型或工作内容分开，每个分支指定负责人和日期。' : '还没有分支。项目负责人或组长可以添加。'}</p>${c.can_manage && types.length ? `<p class="fp-eg">${types.slice(0,6).map(t=>`<span class="chip">${t}</span>`).join('')}</p>` : ''}</section>`;
+  return `<section class="detail-section fp-kids"><h3><span>分支</span><b class="th-n">${kids.filter(planClosed).length}/${kids.length}</b></h3><ul class="fp-list fp-kidlist">${kids.map(k=>{
     const span = planSpan(k);
     return `<li class="fp-row fp-krow is-${k.status}${planLate(k) ? ' is-late' : ''}" role="button" tabindex="0" data-action="view-plan-card" data-id="${k.id}"><span class="fp-c fp-name">${planGlyph(k)}<span class="fp-text"><span class="fp-title"><strong>${esc(k.title)}</strong>${k.unit ? `<span class="fp-in">${esc(k.unit)}</span>` : ''}${planBadges(k)}</span></span></span><span class="fp-c fp-owner">${planWho(k.owner_id,true)}</span><span class="fp-c fp-plan">${planRange(span.start,span.due)}</span><span class="fp-c fp-state">${planTag(k)}</span><span class="fp-c fp-act">${planNext(k)}</span></li>`;
   }).join('')}</ul></section>`;
@@ -838,12 +836,12 @@ function planCardHtml(c){
   const d = planDetail(c.id), parent = c.parent_id!=null ? planOf(c.parent_id) : null;
   const span = planSpan(c), grouped = planGrouped(c);
   const tips = c.parent_id!=null ? [] : [c.mode!=='plain' ? PLAN_MODES[c.mode].tip : '',c.optional ? '本项目不需要时，负责人可以直接标为不需要。' : ''].filter(Boolean);
-  const rule = parent ? `<p class="fp-rule-line">${icon('layers')}<span>这张图纸卡片完成后，上面那个步骤的进度会跟着增加。</span></p>` : tips.length ? `<p class="fp-rule-line">${icon('book')}<span>${tips.map(t=>`<span>${t}</span>`).join(' ')}</span></p>` : '';
+  const rule = parent ? `<p class="fp-rule-line">${icon('layers')}<span>这个分支完成后，上面那个步骤的进度会跟着增加。</span></p>` : tips.length ? `<p class="fp-rule-line">${icon('book')}<span>${tips.map(t=>`<span>${t}</span>`).join(' ')}</span></p>` : '';
   const returned = c.flow_note && c.status==='active' ? `<p class="fp-returned">${icon('alert')}<span><span>审批人退回：</span><span>${esc(c.flow_note)}</span></span></p>` : '';
   const skipped = c.status==='skipped' ? `<p class="fp-hint">${icon('minus')}<span><span>已标为本项目不需要，按完成计入进度。</span>${c.skip_note ? `<span>${esc(c.skip_note)}</span>` : ''}</span></p>` : '';
   const guide = (c.guide || '').split('\n').filter(Boolean);
   const steps = guide.length ? `<section class="detail-section fp-std"><h3><span>这一步要做的事</span></h3><ol>${guide.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></section>` : '';
-  const main = `${planStepper(c)}${rule}${returned}${skipped}${planCardActions(c)}${c.mode==='shared' ? planBriefSection(c,d) : ''}${c.mode==='group' ? planKidsSection(c) : ''}${planSheetCard(c) ? planDocsSection(c) : ''}${planNotesSection(c,d)}${planHistory(d)}`;
+  const main = `${planStepper(c)}${rule}${returned}${skipped}${planCardActions(c)}${c.mode==='shared' ? planBriefSection(c,d) : ''}${planGrouped(c) ? planKidsSection(c) : ''}${planSheetCard(c) ? planDocsSection(c) : ''}${planNotesSection(c,d)}${planHistory(d)}`;
   const actual = c.actual_start || c.actual_end ? `<span class="fp-range"><span>${planDay(c.actual_start)}</span><i aria-hidden="true">–</i>${c.actual_end ? `<span>${planDay(c.actual_end)}</span>` : '<span class="fp-none">进行中</span>'}</span>` : `<span class="fp-none">${c.status==='skipped' ? '不需要' : '还没开始'}</span>`;
   const rows = [['所属项目',recordLink('project',c.project_id)],['阶段',`<span>${esc(planPhaseTitle(c))}</span>`],
     ...(c.parent_id==null ? [['比重',`<span>占本阶段 ${c.weight}%</span>`]] : [['所属步骤',`<button type="button" class="text-button" data-action="view-plan-card" data-id="${parent.id}">${esc(parent.title)}</button>`],...(c.unit ? [['单元',esc(c.unit)]] : []),...(c.discipline ? [['专业',esc(c.discipline)]] : [])]),
@@ -953,7 +951,7 @@ function planAddOpen(id){
   const content = `${planFormOf(c)}<div class="field"><label for="field-custom">图纸类型 <span class="muted" aria-hidden="true">*</span></label>${chips}<input id="field-custom" name="custom" maxlength="120" autocomplete="off" placeholder="${types.length ? '其他类型，多个用顿号或逗号隔开' : '多个用顿号或逗号隔开'}"><small>每一种各建一张卡片，负责人和日期先填成一样的，之后可以逐张改。</small></div>
     <div class="fp-form-2">${field('unit','单元（可不填）','',{attrs:'maxlength="60" placeholder="WBS 号或批次"',hint:'一个项目有几台、几批不同日期时，用它分开。'})}${selectField('discipline','专业',option('','不分专业',mine)+PLAN_DISCIPLINES.map(x=>option(x,x,mine)).join(''))}</div>
     ${selectField('owner_id','负责人',planPeopleOptions('','未指定'))}<div class="fp-form-2">${field('start_at','计划开始','',{type:'date'})}${field('due_at','计划完成','',{type:'date'})}</div>`;
-  openDialog('添加图纸卡片',content,{form:'plan-add',id:c.id,footer:`${btn('取消','close')}<button type="submit" class="button primary">添加</button>`});
+  openDialog('添加分支',content,{form:'plan-add',id:c.id,footer:`${btn('取消','close')}<button type="submit" class="button primary">添加</button>`});
   for(const box of dialog.querySelectorAll('.fp-type input')) if(have.has(box.value)){box.disabled = true;box.closest('.fp-type').title = '已经有这张卡片了';}
 }
 /* 排计划：一张表把整个项目排完——每个步骤一行，负责人、计划开始、计划完成。和原来在 Excel 里填一行日期一样快。 */
@@ -961,7 +959,7 @@ function planSetupOpen(pid){
   const p = project(Number(pid));
   const line = (c,sub=false) => {
     const status = c.status!=='todo' ? `<small>${PLAN_LABEL[c.status]}</small>` : '';
-    if(planGrouped(c)) return `<tr class="fp-s-group"><th scope="row"><span>${esc(c.title)}</span><small>${c.weight}%</small></th><td colspan="3"><span class="fp-s-hint">日期取下面各张图纸卡片的最早开始和最晚完成</span></td></tr>`;
+    if(planGrouped(c)) return `<tr class="fp-s-group"><th scope="row"><span>${esc(c.title)}</span><small>${c.weight}%</small></th><td colspan="3"><span class="fp-s-hint">日期取下面各个分支的最早开始和最晚完成</span></td></tr>`;
     return `<tr class="${sub ? 'is-sub' : ''}" data-card="${c.id}"><th scope="row"><span>${esc(c.title)}</span>${sub ? (c.unit ? `<small>${esc(c.unit)}</small>` : '') : `<small>${c.weight}%</small>`}${status}</th><td><select name="owner_${c.id}" aria-label="负责人"${c.can_manage ? '' : ' disabled'}>${planPeopleOptions(c.owner_id ?? '','未指定')}</select></td><td><input type="date" name="start_${c.id}" value="${esc(c.start_at)}" aria-label="计划开始"></td><td><input type="date" name="due_${c.id}" value="${esc(c.due_at)}" aria-label="计划完成"></td></tr>`;
   };
   const body = planPhases(p.id).map(ph=>`<tr class="fp-s-phase"><th colspan="4" scope="colgroup"><span>${esc(ph.title)}</span><small>占项目 ${ph.share}%</small></th></tr>${planTop(p.id,ph.key).map(c=>line(c)+(c.mode==='group' ? planKids(c.id).map(k=>line(k,true)).join('') : '')).join('')}`).join('');
@@ -1085,7 +1083,7 @@ function planFlowSide(flow){
   // 类型不能换的时候（只读，或步骤已经在用），只显示它现在的类型，不摆一排点不了的选项。
   const fixed = ro || lockType, now = PLAN_MODES[s.mode] || PLAN_MODES.plain;
   const modes = `<select id="fp-f-mode" data-flow-field="mode"${fixed ? ' disabled' : ''}>${Object.entries(PLAN_MODES).map(([key,m])=>option(key,m.name,s.mode)).join('')}</select><small>${now.tip}</small>`;
-  const remove = ro ? '' : `<div class="fp-eside-foot"><button type="button" class="button compact danger" data-flow-act="delete"${s.used ? ' disabled' : ''}>${icon('trash')}<span>删除步骤</span></button>${s.used ? '<small>步骤已经在用，不能删除。本项目不需要它时，在卡片上标为不需要。</small>' : s.kids ? '<small>它下面还没开始的图纸卡片会一起删除。</small>' : ''}</div>`;
+  const remove = ro ? '' : `<div class="fp-eside-foot"><button type="button" class="button compact danger" data-flow-act="delete"${s.used ? ' disabled' : ''}>${icon('trash')}<span>删除步骤</span></button>${s.used ? '<small>步骤已经在用，不能删除。本项目不需要它时，在卡片上标为不需要。</small>' : s.kids ? '<small>它下面还没开始的分支会一起删除。</small>' : ''}</div>`;
   return `<div class="field"><label for="fp-f-title">名称</label><input id="fp-f-title" data-flow-field="title" maxlength="30" autocomplete="off" value="${esc(planFlowShown(s.title))}" placeholder="例如：客户技术澄清"${dis}></div>
     <div class="fp-pct-in"><label for="fp-f-weight">比重</label><input id="fp-f-weight" data-flow-field="weight" type="number" min="1" max="100" step="1" inputmode="numeric" value="${Number(s.weight) || ''}"${dis}><span>% 占「${esc(planT(ph.title) || '这个阶段')}」</span></div>
     <div class="field fp-emodes"><label for="fp-f-mode">类型</label>${modes}${lockType && !ro ? '<small>步骤已经在用，类型不能再换。</small>' : ''}</div>
@@ -1344,7 +1342,7 @@ function planAction(button,action,id){
     case 'reopen': planAct(id,'reopen',{},'已重新打开');return true;
     case 'pass': {const c = planOf(id);planAct(id,c.status==='check' ? 'check' : 'approve',{},c.status==='check' ? '校对通过，已交审核人' : '审核通过，这个步骤已完成');return true;}
     case 'delete': planDeleteAsk(id);return true;
-    case 'delete-yes': api(`plan/${encodeURIComponent(id)}`,{method:'DELETE',body:{}}).then(async()=>{await planReload();closeDialog();render();showToast('图纸卡片已删除');}).catch(error=>showToast(error.message,true));return true;
+    case 'delete-yes': api(`plan/${encodeURIComponent(id)}`,{method:'DELETE',body:{}}).then(async()=>{await planReload();closeDialog();render();showToast('分支已删除');}).catch(error=>showToast(error.message,true));return true;
     case 'ask': planUi.ask = id || '';planCardPaint(cardId);if(String(id).startsWith('resolve:')) dialog.querySelector('.fp-resolve input')?.focus();return true;
     case 'filedel': api(`plan/${encodeURIComponent(cardId)}/files/${encodeURIComponent(id)}`,{method:'DELETE',body:{}}).then(()=>{planUi.ask = '';return planDone('文件已删除',cardId);}).catch(error=>{planUi.ask = '';planCardPaint(cardId);showToast(error.message,true);});return true;
     case 'notedel': api(`plan-notes/${encodeURIComponent(id)}`,{method:'DELETE',body:{}}).then(()=>planDone('备注已删除',cardId)).catch(error=>showToast(error.message,true));return true;
@@ -1354,7 +1352,7 @@ function planAction(button,action,id){
 }
 function planDeleteAsk(id){
   const c = planOf(id);
-  openDialog('删除图纸卡片',`${planFormOf(c)}<p class="fp-form-tip">删除以后，这张卡片的备注和文件一起删除，不能恢复。上面那个步骤的进度会重新计算。</p>`,{footer:`${btn('取消','close')}<button type="button" class="button danger" data-action="view-plan-delete-yes" data-id="${c.id}">删除</button>`});
+  openDialog('删除分支',`${planFormOf(c)}<p class="fp-form-tip">删除以后，这张卡片的备注和文件一起删除，不能恢复。上面那个步骤的进度会重新计算。</p>`,{footer:`${btn('取消','close')}<button type="button" class="button danger" data-action="view-plan-delete-yes" data-id="${c.id}">删除</button>`});
 }
 async function planSubmitForm(form){
   const kind = form.dataset.form.slice(5), id = form.dataset.id, data = new FormData(form), error = form.querySelector('.form-error');
@@ -1397,7 +1395,7 @@ async function planSubmitForm(form){
       if(!titles.length) throw new Error('请至少填一种图纸类型。');
       if(value('start_at') && value('due_at') && value('start_at') > value('due_at')) throw new Error('计划完成日期不能早于计划开始日期。');
       await api('plan',{method:'POST',body:{parent_id:Number(id),titles,unit:value('unit'),discipline:value('discipline'),owner_id:Number(value('owner_id')) || null,start_at:value('start_at'),due_at:value('due_at')}});
-      message = titles.length > 1 ? `已添加 ${titles.length} 张图纸卡片` : '图纸卡片已添加';
+      message = titles.length > 1 ? `已添加 ${titles.length} 个分支` : '分支已添加';
     }else if(kind==='setup'){
       const items = [];
       for(const row of form.querySelectorAll('tr[data-card]')){

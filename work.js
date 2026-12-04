@@ -65,8 +65,8 @@ function wkUndoPlan(path,method,body={}){
     const snaps = wkSnapCards(wkProjectCardIds(m[1])), kick = project(Number(m[1]))?.kickoff_at || '';
     return {label:'排计划',after:()=>async()=>{await wkRestoreCards(snaps);if(m[2] && kick!==(project(Number(m[1]))?.kickoff_at || '')) wk.kickBack = [Number(m[1]),kick];}};
   }
-  if(method==='POST' && path==='plan') return {label:'添加图纸卡片',after:result=>(result.ids || []).length ? async()=>{for(const id of result.ids) await wk.raw(`plan/${id}`,{method:'DELETE',body:{}});} : null};
-  if(method==='DELETE' && (m = /^plan\/(\d+)$/.exec(path))) return {label:'删除图纸卡片',defer:['cards',Number(m[1])]};
+  if(method==='POST' && path==='plan') return {label:'添加分支',after:result=>(result.ids || []).length ? async()=>{for(const id of result.ids) await wk.raw(`plan/${id}`,{method:'DELETE',body:{}});} : null};
+  if(method==='DELETE' && (m = /^plan\/(\d+)$/.exec(path))) return {label:'删除分支',defer:['cards',Number(m[1])]};
   if(method==='POST' && (m = /^plan\/(\d+)\/notes$/.exec(path))) return {label:'备注',after:result=>result?.id ? ()=>wk.raw(`plan-notes/${result.id}`,{method:'DELETE',body:{}}) : null};
   if(method==='POST' && (m = /^plan-notes\/(\d+)\/close$/.exec(path))) return {label:'解决卡点',after:()=>()=>wk.raw(`plan-notes/${m[1]}/reopen`,{method:'POST',body:{}})};
   if(method==='DELETE' && (m = /^plan-notes\/(\d+)$/.exec(path))) return {label:'删除备注',defer:['notes',Number(m[1])]};
@@ -250,7 +250,7 @@ function wkWizSteps(w){
   const phases = wkCompose(w.mode==='area' ? [...w.areas] : []), factor = w.basis==='similar' ? .25 : 1;
   return phases.map(ph=>({...ph,steps:ph.steps.map(s=>{
     const [start,due] = w.kickoff ? wkDates(w.kickoff,s.offset,s.days) : ['',''];
-    const kids = s.mode==='group' ? (s.kids || []) : [];
+    const kids = s.mode==='group' || s.mode==='plain' ? (s.kids || []) : [];
     return {...s,start,due,total:Math.round((kids.length ? kids.reduce((sum,k)=>sum+(k.hours || 0),0) : (s.hours || 0))*factor*10)/10,kids};
   })}));
 }
@@ -275,12 +275,12 @@ function wkWizHtml(w){
   const card = (value,title,note,on) => `<label class="wz-opt${on ? ' is-on' : ''}"><input type="radio" name="wz-mode" value="${value}"${on ? ' checked' : ''}><span><b>${title}</b><small>${note}</small></span></label>`;
   const areaPick = areas.map(t=>`<label class="wz-area${w.areas.has(t.key) ? ' is-on' : ''}"><input type="checkbox" data-wz-area="${t.key}"${w.areas.has(t.key) ? ' checked' : ''}><span><b>${esc(t.title)}</b><small>${esc(t.note)}</small></span><em>${t.phases[0].steps.length} 步</em></label>`).join('');
   const basis = w.mode==='area' && w.areas.has('mechanical') ? `<fieldset class="field pick2 wz-basis"><legend>标准工时按</legend><div class="pick2-row"><label><input type="radio" name="wz-basis" value="first"${w.basis==='first' ? ' checked' : ''}><span>首台套</span></label><label><input type="radio" name="wz-basis" value="similar"${w.basis==='similar' ? ' checked' : ''}><span>类似方案</span></label></div></fieldset>` : '';
-  const two = `<section class="wz-pane wz-plan" data-wz-pane="1"${w.step===1 ? '' : ' hidden'}><div class="wz-pick"><div class="wz-opts" role="radiogroup" aria-label="计划模板">${card('standard','标准设计流程',esc(std?.note || ''),w.mode==='standard')}${card('area','按专业','每个专业一条道，各有自己的步骤、标准日期和工时',w.mode==='area')}</div>
-    <div class="wz-areas"${w.mode==='area' ? '' : ' hidden'}>${areaPick}</div>${basis}<p class="wz-tip">${icon('book')}<span>建好以后，步骤、日期和负责人都可以在计划表里改。</span></p></div><div class="wz-preview" id="wz-preview">${wkWizPreview(w)}</div></section>`;
+  const two = `<section class="wz-pane wz-plan" data-wz-pane="1"${w.step===1 ? '' : ' hidden'}><div class="wz-pick"><div class="wz-opts" role="radiogroup" aria-label="计划模板">${card('standard','标准设计流程',esc(std?.note || ''),w.mode==='standard')}${card('area','按专业','每个专业一条道，各有自己的步骤和标准工期',w.mode==='area')}</div>
+    <div class="wz-areas"${w.mode==='area' ? '' : ' hidden'}>${areaPick}</div>${basis}</div><div class="wz-preview" id="wz-preview">${wkWizPreview(w)}</div></section>`;
   const people = wkPeople();
   const pick = (key,label) => `<div class="field"><label for="wz-${key}">${label}</label><select id="wz-${key}" data-wz-route="${key}">${option('','稍后再定',w.route[key] || '')}${peopleOptions(people,w.route[key] || '')}</select></div>`;
   const three = `<section class="wz-pane" data-wz-pane="2"${w.step===2 ? '' : ' hidden'}><h3 class="wz-h">谁负责</h3><p class="wz-note">选了人，这一段的步骤先都交给他；之后可以在计划表里逐步换人。</p><div class="form-grid" id="wz-owners">${wkWizOwners(w)}</div>
-    <label class="fp-check wz-auto"><input type="checkbox" data-wz-auto${w.auto ? ' checked' : ''}><span>给每个排了负责人和日期的步骤建一条任务，之后改期、换人、完成都自动跟着走</span></label>
+    <p class="wz-note wz-auto">排了负责人的步骤会出现在他的任务页上，改期、换人、完成都跟着走。</p>
     <h3 class="wz-h">图纸审签</h3><p class="wz-note">提交图纸前要定好这三个岗位，须是三位不同的人。现在不定也可以，之后在「编辑项目」里设置。</p><div class="form-grid wz-route">${pick('reviewer_id','审核')}${pick('approver_id','批准')}${pick('stamper_id','盖章')}</div></section>`;
   return `${head}${one}${two}${three}`;
 }
@@ -302,8 +302,6 @@ function wkWizRead(){
   Object.assign(w,{code:v('code'),name:v('name'),kickoff:v('kickoff_at'),due:v('due_at'),description:v('description')});
   for(const el of form.querySelectorAll('[data-wz-owner]')) w.owners[el.dataset.wzOwner] = el.value;
   for(const el of form.querySelectorAll('[data-wz-route]')) w.route[el.dataset.wzRoute] = el.value;
-  const auto = form.querySelector('[data-wz-auto]');
-  if(auto) w.auto = auto.checked;
   return w;
 }
 function wkWizPaint(){
@@ -340,7 +338,7 @@ async function wkWizSubmit(form){
   const keys = w.mode==='area' ? wkTemplates().filter(t=>t.kind==='area' && w.areas.has(t.key)).map(t=>t.key) : ['standard'];
   const phases = wkWizSteps(w), owners = {};
   for(const ph of phases) if(Number(w.owners[ph.key])) owners[ph.key] = Number(w.owners[ph.key]);
-  const body = {code:w.code,name:w.name,description:w.description,status:'active',due_at:w.due,kickoff_at:w.kickoff,templates:keys,hours_basis:w.basis,owners,auto_tasks:w.auto,
+  const body = {code:w.code,name:w.name,description:w.description,status:'active',due_at:w.due,kickoff_at:w.kickoff,templates:keys,hours_basis:w.basis,owners,plan_dates:w.dates || {},
     reviewer_id:Number(w.route.reviewer_id) || null,approver_id:Number(w.route.approver_id) || null,stamper_id:Number(w.route.stamper_id) || null,co_reviewers:[],co_approvers:[]};
   if(submit) submit.disabled = true;
   try{
@@ -399,11 +397,12 @@ function wkAction(button,action,id){
    · 流程：步骤的先后；点一个节点，下面展开的是同一块内容。
    · 甘特图：拖动条改日期，拖两头改开始或完成。
    上面一排筛选（负责人、月份、只看没做完的）对四种看法都生效。 */
-const WK_VIEWS = [['sheet','表格','table'],['board','看板','board'],['flow','流程','layers'],['gantt','甘特图','gantt']];
+// 第五十七版：甘特图在前，流程第二，表格最后；看板去掉。
+const WK_VIEWS = [['gantt','甘特图','gantt'],['flow','流程','layers'],['sheet','表格','table']];
 const WK_PHASE_DISC = {electrical:'电气设计',mechanical:'机械设计',hvac:'暖通设计'};
 function wkView(){
   const saved = typeof uiPref==='function' ? uiPref('planView') : '', v = viewState.planView || saved;
-  return {list:'sheet',line:'gantt'}[v] || (WK_VIEWS.some(x=>x[0]===v) ? v : 'sheet');
+  return {list:'sheet',line:'gantt',board:'gantt'}[v] || (WK_VIEWS.some(x=>x[0]===v) ? v : 'gantt');
 }
 function wkF(pid){
   if(!wk.f || wk.f.pid!==pid) wk.f = {pid,who:'',month:'',open:false};
@@ -425,17 +424,17 @@ function wkFiltered(){const f = wk.f || {};return Boolean(f.who || f.month || f.
 function wkShown(pid){
   const out = [];
   for(const c of planTop(pid)){
-    const kids = c.mode==='group' ? planKids(c.id) : [], hits = kids.filter(wkHit);
+    const kids = planBranchy(c) ? planKids(c.id) : [], hits = kids.filter(wkHit);
     if(kids.length ? hits.length || (!wkFiltered()) : wkHit(c)) out.push({c,kids:wkFiltered() ? hits : kids});
   }
   return out;
 }
-function wkLeafs(pid){return wkShown(pid).flatMap(({c,kids})=>kids.length ? kids : (c.mode==='group' && planKids(c.id).length ? [] : [c]));}
+function wkLeafs(pid){return wkShown(pid).flatMap(({c,kids})=>kids.length ? kids : (planGrouped(c) ? [] : [c]));}
 function wkTasksOf(c){return state.tasks.filter(t=>t.plan_card_id===c.id);}
 function wkAuto(pid){return Boolean(state.plan_flows?.[pid]?.auto_tasks);}
 function wkHoursOn(pid){
   const pref = typeof uiPref==='function' ? uiPref('planHours') : null;
-  return pref==null ? planCards(pid).some(c=>c.hours > 0 || c.revisions > 0) : Boolean(pref);
+  return false && pref;
 }
 function wkChecks(c){try{return JSON.parse(c.checks || '[]');}catch{return [];}}
 function wkManager(pid){return planTop(pid).some(c=>c.can_lead);}
@@ -454,7 +453,7 @@ function wkPlanTools(p){
   const f = wkF(p.id), view = wkView(), open = p.status!=='closed', manager = wkManager(p.id);
   const seg = `<div class="seg" role="group" aria-label="显示方式">${WK_VIEWS.map(([key,label,symbol])=>`<button type="button" data-action="view-wx-view" data-id="${key}" aria-pressed="${view===key}">${icon(symbol)}<span>${label}</span></button>`).join('')}</div>`;
   const owners = [...new Set(planCards(p.id).map(c=>c.owner_id).filter(id=>id!=null))].map(member).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name,'zh-CN'));
-  const hasNone = planCards(p.id).some(c=>c.owner_id==null && !planGrouped(c) && !(c.mode==='group'));
+  const hasNone = planCards(p.id).some(c=>c.owner_id==null && !planGrouped(c));
   const whoPick = `<select class="xs-f" data-wx-f="who" aria-label="负责人">${option('','全部负责人',f.who)}${owners.map(m=>option(m.id,m.name,f.who)).join('')}${hasNone ? option('none','未指定负责人',f.who) : ''}</select>`;
   const months = wkMonths(p.id);
   const monthPick = months.length > 1 ? `<select class="xs-f" data-wx-f="month" aria-label="月份">${option('','全部月份',f.month)}${months.map(m=>option(m,wkMonthName(m),f.month)).join('')}</select>` : '';
@@ -463,15 +462,12 @@ function wkPlanTools(p){
   const blocker = canNote || open ? `<button type="button" class="button compact" data-action="view-wx-blocker" data-id="${p.id}" title="哪一步被什么事卡住了，记在这里，项目里的人都看得到">${icon('alert')}<span>报卡点</span></button>` : '';
   const item = (label,action,symbol,extra='') => `<button type="button" class="menu-item" role="menuitem" data-action="view-wx-${action}" data-id="${p.id}"${extra}>${icon(symbol)}<span>${label}</span></button>`;
   const hoursOn = wkHoursOn(p.id);
-  const menu = manager && open ? `<details class="menu xs-menu"><summary class="button compact" title="生成任务、按交底日期排期、编辑流程">${icon('settings')}<span>计划设置</span></summary><div class="menu-list" role="menu">
-      ${item('给排好的步骤生成任务','maketasks','task')}
-      ${item(wkAuto(p.id) ? '停止自动生成任务' : '以后自动生成任务','autotasks','refresh')}
+  const menu = manager && open ? `<details class="menu xs-menu"><summary class="button compact" title="按交底日期排期、编辑流程">${icon('settings')}<span>计划设置</span></summary><div class="menu-list" role="menu">
       ${item('按交底日期排期','layout','calendar')}
-      ${item(hoursOn ? '隐藏工时两栏' : '显示工时两栏','hours','clock')}
       ${item('编辑流程','editflow','layers')}
     </div></details>` : '';
   const custom = planCustom(p.id) ? '<span class="fp-custom" title="这个项目的流程和部门的标准流程不一样">自定义流程</span>' : '';
-  return `<div class="fp-tools xs-tools">${seg}${whoPick}${monthPick}${openTog}${custom}<span class="grow"></span>${blocker}${menu}</div>`;
+  return `<div class="fp-tools xs-tools">${seg}${whoPick}${monthPick}${openTog}${custom}<span class="grow"></span>${menu}</div>`;
 }
 /* 项目里没解决的卡点：集中在计划上面一处，哪一步、谁提的、挂了几天，解决了在这里点一下。 */
 function wkBlockerStrip(p){
@@ -492,16 +488,16 @@ function projectPlanTab(p){
   if(!planHas(p.id)) return `<section class="fp" aria-label="设计计划">${quiet('gantt','这个项目没有设计计划','已归档的项目不补计划。重新打开项目后会自动铺上标准流程。')}</section>`;
   wkF(p.id);
   const view = wkView();
-  const body = view==='board' ? wkBoard(p) : view==='flow' ? wkFlow(p) : view==='gantt' ? wkGantt(p) : wkSheet(p);
-  return `<section class="fp xs" aria-label="设计计划">${wkPlanBanner(p)}${wkPlanTools(p)}${wkBlockerStrip(p)}<div class="xs-body is-${view}">${body}</div></section>`;
+  const body = view==='flow' ? wkFlow(p) : view==='gantt' ? wkGantt(p) : wkSheet(p);
+  return `<section class="fp xs" aria-label="设计计划">${wkPlanBanner(p)}${wkPlanTools(p)}<div class="xs-body is-${view}">${body}</div></section>`;
 }
 function wkNoHit(){return quiet('filter','没有符合条件的步骤','换一个条件，或者清空筛选。',`<button type="button" class="button" data-action="view-wx-clear">清空筛选</button>`);}
 
 /* ---- 表格 ---- */
 function wkKey(c,name){return `${c.id}:${name}`;}
-function wkEditable(c){return planProjectOpen(c) && c.can_update && !planGrouped(c) && c.mode!=='group' && !['check','review'].includes(c.status);}
+function wkEditable(c){return planProjectOpen(c) && c.can_update && !planGrouped(c) && !['check','review'].includes(c.status);}
 function wkStatusCell(c){
-  const grouped = c.mode==='group', approval = c.mode==='approval';
+  const grouped = planGrouped(c), approval = c.mode==='approval';
   if(!planProjectOpen(c) || !c.can_update || grouped || planSheetsLeft(c) || ['check','review','skipped'].includes(c.status) || (approval && c.status==='done')){
     const next = grouped || !c.can_decide ? '' : planNext(c);
     return `<span class="xs-stbox">${next || planTag(c)}${next ? '' : planWaiting(c)}</span>`;
@@ -513,17 +509,14 @@ function wkStatusCell(c){
   return `<span class="xs-stbox"><select class="xs-status is-${tone}" data-xs="status" data-id="${c.id}" data-xs-key="${wkKey(c,'status')}" aria-label="状态"${planLate(c) ? ` title="逾期 ${-planLeft(c)} 天"` : ''}>${opts.map(([v,l])=>option(v,l,c.status)).join('')}</select></span>`;
 }
 function wkMeta(c){
-  const tasks = wkTasksOf(c), out = [];
-  if(c.blockers) out.push(`<span class="xs-m is-bad" title="有 ${c.blockers} 个卡点没解决">${icon('alert')}<b>${c.blockers}</b></span>`);
-  if(tasks.length) out.push(`<span class="xs-m" title="任务：已完成 ${tasks.filter(t=>t.status==='done').length}，一共 ${tasks.length}">${icon('task')}<b>${tasks.filter(t=>t.status==='done').length}/${tasks.length}</b></span>`);
+  const out = [];
   if(c.sheets) out.push(`<span class="xs-m" title="名下图纸：已盖章 ${c.sheets_done}，一共 ${c.sheets}">${icon('stamp')}<b>${c.sheets_done}/${c.sheets}</b></span>`);
-  if(c.files) out.push(`<span class="xs-m" title="${c.files} 个文件">${icon('clip')}<b>${c.files}</b></span>`);
   if(c.changes) out.push(`<span class="xs-m" title="开始以后调整过 ${c.changes} 次计划日期">${icon('refresh')}<b>${c.changes}</b></span>`);
   return out.join('');
 }
 function wkSheetRow(c,sub,cols,hours){
-  const grouped = c.mode==='group', kids = grouped ? planKids(c.id) : [], span = planSpan(c), can = wkEditable(c), open = wk.open.has(c.id);
-  const count = kids.length ? `<span class="fp-count" title="图纸卡片完成 ${kids.filter(planClosed).length}/${kids.length}">${kids.filter(planClosed).length}/${kids.length}</span>` : '';
+  const grouped = planGrouped(c), kids = grouped ? planKids(c.id) : [], span = planSpan(c), can = wkEditable(c), open = wk.open.has(c.id);
+  const count = kids.length ? `<span class="fp-count" title="分支完成 ${kids.filter(planClosed).length}/${kids.length}">${kids.filter(planClosed).length}/${kids.length}</span>` : '';
   const m = c.owner_id==null ? null : member(c.owner_id);
   const owner = kids.length ? planFaces(kids)
     : can && c.can_manage ? `<span class="combo xs-who${m ? '' : ' is-none'}" data-keep="1"><button type="button" class="combo-btn xs-who-b" aria-haspopup="listbox" aria-label="负责人" data-xs-key="${wkKey(c,'owner_id')}">${m ? `${avatar(m)}<span>${esc(m.name)}</span>` : `<span class="avatar" aria-hidden="true">?</span><span>未指定</span>`}</button><select class="combo-native" data-combo="1" tabindex="-1" aria-hidden="true" data-xs="owner_id" data-id="${c.id}">${wkPeopleOptions(c.owner_id ?? '','未指定',wkCardDisc(c),true)}</select></span>`
@@ -536,7 +529,7 @@ function wkSheetRow(c,sub,cols,hours){
   const remark = planProjectOpen(c) && c.can_update ? `<input type="text" class="xs-rmk" maxlength="300" value="${esc(c.remark || '')}" data-xs="remark" data-id="${c.id}" data-xs-key="${wkKey(c,'remark')}" aria-label="备注" placeholder="${sub ? '' : '备注'}" title="${esc(c.remark || '')}">` : `<span class="xs-ro" title="${esc(c.remark || '')}">${esc(c.remark || '')}</span>`;
   const done = c.status==='done' && c.actual_end ? `<span class="xs-real" title="实际完成 ${esc(c.actual_end)}">${planDay(c.actual_end)}</span>` : '';
   return `<tr class="xs-r${sub ? ' is-sub' : ''} is-${c.status}${planLate(c) ? ' is-late' : ''}${open ? ' is-open' : ''}" data-card="${c.id}">
-    <td class="xs-name"><span class="xs-nm"><button type="button" class="xs-x" data-action="view-wx-open" data-id="${c.id}" aria-expanded="${open}" aria-label="展开这个步骤" title="展开：清单、任务、图纸、文件、卡点">${icon('chevron')}</button>${planGlyph(c)}<button type="button" class="xs-title" data-action="view-wx-open" data-id="${c.id}" title="${esc(planTitle(c))}"><strong>${esc(c.title)}</strong>${c.unit ? `<small>${esc(c.unit)}</small>` : ''}</button>${count}<span class="xs-meta">${wkMeta(c)}</span></span></td>
+    <td class="xs-name"><span class="xs-nm"><button type="button" class="xs-x" data-action="view-wx-open" data-id="${c.id}" aria-expanded="${open}" aria-label="展开这个步骤" title="展开：图纸和留言">${icon('chevron')}</button>${planGlyph(c)}<button type="button" class="xs-title" data-action="view-wx-open" data-id="${c.id}" title="${esc(planTitle(c))}"><strong>${esc(c.title)}</strong>${c.unit ? `<small>${esc(c.unit)}</small>` : ''}</button>${count}<span class="xs-meta">${wkMeta(c)}</span></span></td>
     <td class="xs-own">${owner}</td><td class="xs-d">${date('start_at')}</td><td class="xs-d">${date('due_at')}${done}</td>
     <td class="xs-st">${wkStatusCell(c)}</td>${hours ? `<td class="xs-h">${num('hours','标准工时',999)}</td><td class="xs-h">${num('revisions','非本人原因修改次数',99)}</td>` : ''}
     <td class="xs-rm">${remark}</td><td class="xs-act">${planMenu(c)}</td></tr>${open ? `<tr class="xd-row"><td colspan="${cols}"><div class="xd" data-xd="${c.id}">${wkPanel(c)}</div></td></tr>` : ''}`;
@@ -551,7 +544,7 @@ function wkSheet(p){
     const html = rows.map(({c,kids})=>{
       let out = wkSheetRow(c,false,cols,hours);
       for(const k of kids) out += wkSheetRow(k,true,cols,hours);
-      if(c.mode==='group' && c.can_manage && planProjectOpen(c) && c.status!=='skipped' && !wkFiltered()) out += `<tr class="xs-addrow"><td colspan="${cols}"><button type="button" class="tb-add" data-action="view-plan-add" data-id="${c.id}">${icon('plus')}<span>添加图纸卡片</span></button></td></tr>`;
+      if(kids.length && planBranchy(c) && c.can_manage && planProjectOpen(c) && c.status!=='skipped' && !wkFiltered()) out += `<tr class="xs-addrow"><td colspan="${cols}"><button type="button" class="tb-add" data-action="view-plan-add" data-id="${c.id}">${icon('plus')}<span>添加分支</span></button></td></tr>`;
       return out;
     }).join('');
     const sum = hours ? planTop(p.id,ph.key).flatMap(c=>planGrouped(c) ? planKids(c.id) : [c]).reduce((s,c)=>s+(c.hours || 0),0) : 0;
@@ -574,12 +567,15 @@ function wkPanelChecks(c){
   return `<section class="xd-sec"><h4><span>清单</span><b class="th-n">${lines.filter((_,i)=>ticks.has(i)).length}/${lines.length}</b></h4><ul class="xd-checks">${lines.map((line,i)=>`<li><label><input type="checkbox" data-wx-check="${i}" data-id="${c.id}"${ticks.has(i) ? ' checked' : ''}${can ? '' : ' disabled'}><span>${esc(line)}</span></label></li>`).join('')}</ul></section>`;
 }
 function wkPanel(c){
-  const d = planDetail(c.id), p = project(c.project_id);
+  // 第五十七版：一个步骤就是一件任务，展开以后只留两样——交图纸、留言。清单、任务、文件、卡点几块都去掉了。
+  const d = planDetail(c.id);
   if(!d && !wk.loading?.has(c.id)){(wk.loading ||= new Set()).add(c.id);planLoad(c.id,true).finally(()=>wk.loading.delete(c.id));}
   const facts = [`<span>${esc(planPhaseTitle(c))}</span>`,c.parent_id==null ? planRuleBadge(c) : '',planDeviation(c) ? '' : planCountdown(c),c.actual_start ? `<span>${c.actual_end ? `实际 ${planDay(c.actual_start)} 至 ${planDay(c.actual_end)}` : `实际 ${planDay(c.actual_start)} 开始`}</span>` : '',planDeviation(c)].filter(Boolean).join('');
-  const head = `<header class="xd-head"><span class="xd-facts">${facts}</span><span class="grow"></span>${planNext(c)}<button type="button" class="button compact" data-action="view-plan-card" data-id="${c.id}" title="打开完整的卡片：审批、记录">${icon('maximize')}<span>打开卡片</span></button></header>`;
-  const left = `${wkPanelChecks(c)}${wkPanelTasks(c)}${c.mode==='group' && !planKids(c.id).length ? planKidsSection(c) : ''}${planSheetCard(c) ? planDocsSection(c) : ''}${c.mode==='shared' ? planBriefSection(c,d) : ''}`;
-  const right = `${planFilesSection(c,d)}${planNotesSection(c,d) || '<section class="detail-section"><p class="th-none">正在加载…</p></section>'}`;
+  const head = `<header class="xd-head"><span class="xd-facts">${facts}</span><span class="grow"></span>${planNext(c)}<button type="button" class="button compact" data-action="view-plan-card" data-id="${c.id}" title="审批和操作记录">${icon('maximize')}<span>详情</span></button></header>`;
+  const none = '<section class="detail-section dx-section"><h3><span>图纸审签</span></h3><p class="dx-none">这个步骤名下还没有图纸。</p></section>';
+  const left = planGrouped(c) ? planKidsSection(c).replace('<span>分支</span>','<span>分支</span>')
+    : c.mode==='shared' ? planBriefSection(c,d) : c.mode==='approval' ? planFilesSection(c,d) : (planDocsSection(c) || none);
+  const right = planNotesSection(c,d) || '<section class="detail-section"><p class="th-none">正在加载…</p></section>';
   return `${head}<div class="xd-grid"><div class="xd-col">${left}</div><div class="xd-col">${right}</div></div>`;
 }
 function wkPanelPaint(id){
@@ -633,15 +629,21 @@ async function wkBoardDrop(id,col){
 
 /* ---- 流程：步骤的先后。点一个节点，下面展开的和表格里是同一块。 ---- */
 function wkFlowNode(c,reached){
-  const span = planSpan(c), kids = c.mode==='group' ? planKids(c.id) : [], sel = wk.flowSel===c.id, tasks = wkTasksOf(c);
+  // 第五十七版：每个步骤下面都可以分出分支。分支画成从步骤往下伸出去的枝，一枝一件事，各有负责人和日期。
+  const span = planSpan(c), kids = planBranchy(c) ? planKids(c.id) : [], sel = wk.flowSel===c.id;
   const owner = kids.length ? planFaces(kids) : planWho(c.owner_id,true);
   const date = c.status==='skipped' ? '<span class="fp-none">本项目不需要</span>' : c.status==='done' && c.actual_end ? `<span class="fp-range"><span>${planDay(c.actual_end)}</span><span>完成</span></span>` : planRange(span.start,span.due);
-  const shown = kids.slice(0,6);
-  const sub = c.mode!=='group' ? '' : kids.length ? `<ul class="fp-node-kids">${shown.map(k=>`<li><button type="button" class="fp-kid is-${k.status}${planLate(k) ? ' is-late' : ''}${wk.flowSel===k.id ? ' is-sel' : ''}" data-action="view-wx-pick" data-id="${k.id}" title="${esc(planTitle(k))}">${planGlyph(k)}<span>${esc(k.title)}</span>${k.unit ? `<small>${esc(k.unit)}</small>` : ''}<em>${k.status==='done' ? planDay(k.actual_end) : planDay(k.due_at)}</em></button></li>`).join('')}${kids.length > shown.length ? `<li><button type="button" class="fp-kid fp-kid-more" data-action="view-plan-card" data-id="${c.id}"><span>还有 ${kids.length-shown.length} 张</span></button></li>` : ''}</ul>` : `<p class="fp-node-empty">${c.can_manage && planProjectOpen(c) && c.status!=='skipped' ? `<button type="button" class="tb-add" data-action="view-plan-add" data-id="${c.id}">${icon('plus')}<span>添加图纸卡片</span></button>` : '<span class="fp-none">还没有图纸卡片</span>'}</p>`;
+  const twig = k => {
+    const m = k.owner_id!=null ? member(k.owner_id) : null, when = k.status==='done' ? planDay(k.actual_end) : planDay(k.due_at);
+    return `<li class="xf-twig"><button type="button" class="xf-kid is-${k.status}${planLate(k) ? ' is-late' : ''}${wk.flowSel===k.id ? ' is-sel' : ''}${wkFiltered() && !wkHit(k) ? ' is-dim' : ''}" data-action="view-wx-pick" data-id="${k.id}" aria-pressed="${wk.flowSel===k.id}" title="${esc(planTitle(k))}"><span class="xf-kid-t">${planGlyph(k)}<strong>${esc(k.title)}</strong></span>${k.unit ? `<small>${esc(k.unit)}</small>` : ''}<span class="xf-kid-m">${m ? `<span class="xf-face" title="${esc(m.name)}">${avatar(m)}</span><span class="xf-who">${esc(m.name)}</span>` : `<span class="xf-who fp-none">${wkT('未指定')}</span>`}<em>${when || ''}</em></span></button></li>`;
+  };
+  const canAdd = planBranchy(c) && c.can_manage && planProjectOpen(c) && (kids.length ? c.status!=='skipped' : planOpen(c));
+  const add = canAdd ? `<li class="xf-twig is-add"><button type="button" class="xf-add" data-action="view-plan-add" data-id="${c.id}" title="把这一步分成几件并行的事，例如几种图纸">${icon('plus')}<span>添加分支</span></button></li>` : '';
+  const sub = kids.length || add ? `<ul class="xf-tree" aria-label="${esc(planT(c.title))}：${wkT('分支')}">${kids.map(twig).join('')}${add}</ul>` : '';
   const count = kids.length ? `<span class="fp-count">${kids.filter(planClosed).length}/${kids.length}</span>` : '';
   const quietState = ['todo','done','skipped'].includes(c.status) && !planLate(c);
   const dim = wkFiltered() && !(kids.length ? kids.some(wkHit) : wkHit(c));
-  return `<li class="fp-node is-${c.status}${planLate(c) ? ' is-late' : ''}${reached ? ' is-reached' : ''}${c.mode==='group' ? ' is-group' : ''}${sel ? ' is-sel' : ''}${dim ? ' is-dim' : ''}">
+  return `<li class="fp-node is-${c.status}${planLate(c) ? ' is-late' : ''}${reached ? ' is-reached' : ''}${kids.length ? ' is-group' : ''}${sel ? ' is-sel' : ''}${dim ? ' is-dim' : ''}">
     <div class="fp-node-card" role="button" tabindex="0" data-action="view-wx-pick" data-id="${c.id}" aria-pressed="${sel}" aria-label="${esc(planTitle(c))}">
       <span class="fp-node-top">${planGlyph(c)}<strong>${esc(c.title)}</strong><span class="fp-node-w" title="占本阶段的比重">${c.weight}%</span></span>
       <span class="fp-node-who">${owner}${count}</span>
@@ -812,7 +814,7 @@ async function wkCellSave(el){
 /* ---- 对话框：报卡点、按交底日期排期 ---- */
 function wkBlockerOpen(pid,cardId=''){
   const groups = planPhases(pid).map(ph=>{
-    const opts = planTop(pid,ph.key).flatMap(c=>[c,...(c.mode==='group' ? planKids(c.id) : [])]).filter(c=>planOpen(c)).map(c=>option(c.id,c.parent_id!=null ? `${planT(planOf(c.parent_id).title)}：${planTitle(c)}` : planTitle(c),cardId)).join('');
+    const opts = planTop(pid,ph.key).flatMap(c=>[c,...(planBranchy(c) ? planKids(c.id) : [])]).filter(c=>planOpen(c)).map(c=>option(c.id,c.parent_id!=null ? `${planT(planOf(c.parent_id).title)}：${planTitle(c)}` : planTitle(c),cardId)).join('');
     return opts ? `<optgroup label="${esc(wkT(ph.title))}">${opts}</optgroup>` : '';
   }).join('');
   if(!groups){showToast('所有步骤都已结束，没有可以挂卡点的步骤。',true);return;}
@@ -878,12 +880,6 @@ function wkViewAction(button,name,id){
     case 'layout': wkLayoutOpen(Number(id));return true;
     case 'editflow': planFlowOpen(id);return true;
     case 'hours': uiPrefSet('planHours',!wkHoursOn(Number(id)));render();return true;
-    case 'maketasks': api(`projects/${encodeURIComponent(id)}/plan-tasks`,{method:'POST',body:{make:true}}).then(async saved=>{await planReload();render();showToast(saved.ids.length ? `已生成 ${saved.ids.length} 条任务` : '排了负责人和日期的步骤都已经有任务了');}).catch(error=>showToast(error.message,true));return true;
-    case 'autotasks': {
-      const on = !wkAuto(Number(id));
-      api(`projects/${encodeURIComponent(id)}/plan-tasks`,{method:'POST',body:{auto:on,make:on}}).then(async saved=>{await planReload();render();showToast(on ? `以后排好的步骤会自动生成任务${saved.ids.length ? `，这次生成了 ${saved.ids.length} 条` : ''}` : '已停止自动生成任务，已有的任务不受影响');}).catch(error=>showToast(error.message,true));
-      return true;
-    }
     case 'zoom': uiPrefSet('ganttZoom',id);wk.ganttAt = null;render();return true;
     case 'today': wkGanttPlace(true);return true;
     case 'newtask': {
@@ -898,6 +894,8 @@ function wkViewAction(button,name,id){
 }
 document.addEventListener('change',event=>{
   const el = event.target;
+  // 用键盘输年份时，浏览器在打第一位数字时就报「改了」（0002 年）。年份没打完不保存，等打完再存。
+  if(el.matches?.('input[type=date][data-xs]') && el.value && el.value < '2000-01-01') return;
   if(el.matches?.('[data-xs]')){wkCellSave(el);return;}
   if(el.matches?.('[data-wx-f]')){const f = wk.f;if(!f) return;f[el.dataset.wxF] = el.type==='checkbox' ? el.checked : el.value;render();return;}
   if(el.matches?.('[data-wx-shift]')){uiPrefSet('ganttShift',el.checked);return;}
@@ -1174,7 +1172,7 @@ function wkGrid(){
     const title = key.split('+').map(k=>wkT(wkTemplate(k)?.title || k)).join(' + ');
     return `<section class="xg-group" aria-label="${esc(title)}"><h3><span>${esc(title)}</span><b>${list.length}</b></h3><div class="table-scroll fp-g-scroll" tabindex="0" role="region" aria-label="${esc(title)}"><table class="fp-g xg-t" style="min-width:${230+n*92+(extra ? 64 : 0)}px"><colgroup><col class="fp-col-p">${'<col>'.repeat(n)}${extra ? '<col class="fp-col-x">' : ''}</colgroup>${head}<tbody>${rows}</tbody></table></div></section>`;
   };
-  const legend = `<p class="fp-legend"><span><i class="st-ico"></i>待开始，日期是计划完成日</span><span><i class="st-ico blue"></i>进行中</span><span><i class="st-ico green"></i>已完成，日期是实际完成日</span><span><i class="st-ico red"></i>逾期</span><span><i class="fp-skip">${icon('minus')}</i>本项目不需要</span><span><b>3/5</b>图纸卡片做完的张数</span></p>`;
+  const legend = `<p class="fp-legend"><span><i class="st-ico"></i>待开始，日期是计划完成日</span><span><i class="st-ico blue"></i>进行中</span><span><i class="st-ico green"></i>已完成，日期是实际完成日</span><span><i class="st-ico red"></i>逾期</span><span><i class="fp-skip">${icon('minus')}</i>本项目不需要</span><span><b>3/5</b>分支做完的个数</span></p>`;
   return `<div class="xg-groups">${[...groups].map(([key,list])=>table(key,list)).join('')}</div>${legend}`;
 }
 /* 人员：一人一行，点开才是清单。 */
@@ -1247,8 +1245,6 @@ function wkOverview(p){
   if(p.due_at && p.status!=='closed'){const left = dayGap(dayOf(todayDate()),dayOf(p.due_at));facts.push(fact('截止日期',`<b>${planDay(p.due_at)}</b><small>${left >= 0 ? `还有 ${left} 天` : `已过 ${-left} 天`}</small>`,left < 0 ? 'bad' : ''));}
   const late = leafs.filter(planLate).length, blockers = cards.reduce((s,c)=>s+(c.blockers || 0),0), hours = leafs.reduce((s,c)=>s+(c.hours || 0),0);
   facts.push(fact('步骤完成',`<b>${leafs.filter(planClosed).length}/${leafs.length}</b>${late ? `<small>逾期 ${late} 项</small>` : ''}`,late ? 'bad' : ''));
-  if(hours) facts.push(fact('标准工时',`<b>${hours}</b>`));
-  if(blockers) facts.push(fact('卡点',`<b>${blockers}</b><small>没解决</small>`,'bad'));
   const lane = ph => {
     const tops = planTop(p.id,ph.key);
     if(!tops.length) return '';
@@ -1863,13 +1859,13 @@ function wkTplStats(t){
 }
 function wkTplSteps(t){
   const many = t.phases.length > 1;
-  return t.phases.map(ph=>`<div class="xw-lane${many ? ' has-ph' : ''}">${many ? `<span class="xw-ph"><b>${esc(wkT(ph.title))}</b><small>${Number(ph.share) || 0}%</small></span>` : ''}<ol class="xw-steps">${ph.steps.map((s,i)=>`<li><i aria-hidden="true">${i+1}</i><span>${esc(wkT(s.title))}</span></li>`).join('')}</ol></div>`).join('');
+  return t.phases.map(ph=>`<div class="xw-lane${many ? ' has-ph' : ''}">${many ? `<span class="xw-ph"><b>${esc(wkT(ph.title))}</b><small>${Number(ph.share) || 0}%</small></span>` : ''}<ol class="xw-steps">${ph.steps.map((s,i)=>`<li><i aria-hidden="true">${i+1}</i><span>${esc(wkT(s.title))}</span>${Number(s.days) ? `<em>${wkT(`${s.days} 天`)}</em>` : ''}</li>`).join('')}</ol></div>`).join('');
 }
 function wkTplUsed(t){return t.used ? `${t.used} 个项目在用` : '没有项目在用';}
 function wkTplCard(t){
   const s = wkTplStats(t), std = t.key==='standard';
   const tag = std ? '<span class="xw-tag" title="新建项目默认用这份流程，不能删除">默认流程</span>' : t.discipline===t.title ? '' : `<span class="xw-tag">${t.discipline ? esc(wkT(t.discipline)) : '不分专业'}</span>`;
-  const facts = [`<span>${s.steps} 个步骤</span>`,`<span>标准工期 ${s.days} 个工作日</span>`,s.hours ? `<span>标准工时 ${s.hours}</span>` : '',`<span>${wkTplUsed(t)}</span>`,t.updated_at ? `<span>${planDay(t.updated_at)} 修改</span>` : ''].join('');
+  const facts = [`<span>${s.steps} 个步骤</span>`,`<span>标准工期 ${s.days} 个工作日</span>`,`<span>${wkTplUsed(t)}</span>`,t.updated_at ? `<span>${planDay(t.updated_at)} 修改</span>` : ''].join('');
   const del = std ? '' : `<button type="button" class="button compact" data-action="view-wx-flowdel" data-id="${esc(t.key)}" title="新建项目时不再出现；可以在下面恢复">${icon('trash')}<span>删除</span></button>`;
   return `<li class="xw-card" data-xw="${esc(t.key)}"><div class="xw-head"><div class="xw-name"><h3>${esc(wkT(t.title))}</h3>${tag}</div><div class="xw-acts"><button type="button" class="button compact" data-action="view-wx-flowedit" data-id="${esc(t.key)}">${icon('edit')}<span>编辑</span></button>${del}</div></div>${t.note ? `<p class="xw-note">${esc(wkT(t.note))}</p>` : ''}<div class="xw-facts">${facts}</div>${wkTplSteps(t)}</li>`;
 }
@@ -1937,13 +1933,14 @@ function wkTplMeta(flow){
     <p class="xw-hint">${icon('layers')}<span>点一个步骤来修改它。点连线上的加号插入步骤。</span></p>`;
 }
 function wkTplFields(s){
-  const cards = `<div class="field xw-cards"><span class="xw-label">默认的图纸卡片</span>${s.cards.length ? '<div class="xw-kid xw-kid-head" aria-hidden="true"><span>图纸类型</span><span>工时</span></div>' : ''}${s.cards.map((k,i)=>`<div class="xw-kid"><input data-xw-kid="${i}:title" maxlength="60" autocomplete="off" value="${esc(planFlowShown(k.title))}" title="${esc(planFlowShown(k.title))}" aria-label="图纸类型" placeholder="图纸类型"><input data-xw-kid="${i}:hours" type="number" min="0" max="9999" step="0.5" inputmode="decimal" value="${k.hours || ''}" aria-label="标准工时" placeholder="工时"><button type="button" class="button icon compact" data-xw-kiddel="${i}" aria-label="移除这张图纸卡片" title="移除这张图纸卡片">${icon('close')}</button></div>`).join('')}<button type="button" class="button compact" data-xw-kidadd${s.cards.length >= 20 ? ' disabled' : ''}>${icon('plus')}<span>添加图纸卡片</span></button><small>新建项目时，这一步下面先建好这些卡片，每张带自己的标准工时。</small></div>`;
-  const hours = `<div class="field"><label for="xw-f-hours">标准工时</label><input id="xw-f-hours" data-xw-field="hours" type="number" min="0" max="9999" step="0.5" inputmode="decimal" value="${s.hours || ''}" placeholder="0"></div>`;
-  return `<div class="xw-pair"><div class="field"><label for="xw-f-offset">开始（第几天）</label><input id="xw-f-offset" data-xw-field="offset" type="number" min="0" max="400" step="1" inputmode="numeric" value="${Number.isFinite(s.offset) ? s.offset : ''}"></div><div class="field"><label for="xw-f-days">工期（天）</label><input id="xw-f-days" data-xw-field="days" type="number" min="1" max="200" step="1" inputmode="numeric" value="${Number.isFinite(s.days) ? s.days : ''}"></div></div><small class="xw-sub">按工作日算，从交底日期起，0 是交底当天。</small>${s.mode==='group' ? cards : hours}`;
+  // 第五十七版：一个步骤只填做几个工作日；它从哪一天开始，由前面的步骤推出来。工时不再填。每个步骤都可以分出分支。
+  const branchy = s.mode==='plain' || s.mode==='group';
+  const cards = !branchy ? '' : `<div class="field xw-cards"><span class="xw-label">分支</span>${s.cards.map((k,i)=>`<div class="xw-kid"><input data-xw-kid="${i}:title" maxlength="60" autocomplete="off" value="${esc(planFlowShown(k.title))}" title="${esc(planFlowShown(k.title))}" aria-label="分支名称" placeholder="分支名称"><button type="button" class="button icon compact" data-xw-kiddel="${i}" aria-label="移除这个分支" title="移除这个分支">${icon('close')}</button></div>`).join('')}<button type="button" class="button compact" data-xw-kidadd${s.cards.length >= 20 ? ' disabled' : ''}>${icon('plus')}<span>添加分支</span></button><small>这一步要分成几件并行的事时用，例如几种图纸。</small></div>`;
+  return `<div class="field"><label for="xw-f-days">工期（工作日）</label><input id="xw-f-days" data-xw-field="days" type="number" min="1" max="200" step="1" inputmode="numeric" value="${Number.isFinite(s.days) ? s.days : ''}"><small><span id="xw-f-range">${wkTplRange(s)}</span> <span>新建项目时还可以改日期。</span></small></div>${cards}`;
 }
 {
   const payload = planFlowPayload, dirty = planFlowDirty, problems = planFlowProblems, side = planFlowSide, tools = planFlowTools, insert = planFlowInsert, save = planFlowSave, open = planFlowOpen;
-  const kids = s => s.mode==='group' ? s.cards.filter(k=>k.title.trim()).map(k=>({title:k.title.trim(),hours:Number(k.hours) || 0})) : [];
+  const kids = s => s.mode==='group' || s.mode==='plain' ? s.cards.filter(k=>k.title.trim()).map(k=>({title:k.title.trim(),hours:Number(k.hours) || 0})) : [];
   planFlowPayload = function(flow){
     const out = payload(flow);
     if(flow.tpl) flow.phases.forEach((ph,i)=>ph.steps.forEach((s,j)=>Object.assign(out[i].steps[j],{offset:s.offset,days:s.days,hours:s.hours,kids:kids(s)})));
@@ -1956,10 +1953,10 @@ function wkTplFields(s){
     const whole = (n,lo,hi) => Number.isInteger(n) && n >= lo && n <= hi;
     for(const ph of flow.phases) for(const s of ph.steps){
       const name = s.title.trim() || '未命名步骤';
-      if(!whole(s.offset,0,400) || !whole(s.days,1,200)) out.push({uid:s.uid,text:`「${name}」的标准日期要填：开始 0 到 400，工期 1 到 200 个工作日。`});
-      if(!(Number(s.hours) >= 0 && Number(s.hours) <= 9999)) out.push({uid:s.uid,text:`「${name}」的标准工时要在 0 到 9999 之间。`});
+      if(!whole(s.days,1,200)) out.push({uid:s.uid,text:`「${name}」的工期要填 1 到 200 个工作日。`});
+      else if(!whole(s.offset,0,400)) out.push({uid:s.uid,text:`「${name}」排得太靠后了：整份流程最长 400 个工作日。`});
       const titles = kids(s).map(k=>k.title);
-      if(new Set(titles).size!==titles.length) out.push({uid:s.uid,text:`「${name}」下面有重复的图纸卡片。`});
+      if(new Set(titles).size!==titles.length) out.push({uid:s.uid,text:`「${name}」下面有重名的分支。`});
     }
     if(!flow.area) return out;
     const ph = flow.phases[0], title = flow.meta.title.trim(), taken = new Map((state.plan_kickoff?.steps || []).map(s=>[s.title,state.plan_kickoff.title]));
@@ -1986,7 +1983,7 @@ function wkTplFields(s){
   };
   planFlowTools = function(flow){
     if(!flow.tpl || !flow.area) return tools(flow);
-    return `<p class="fp-etip">${icon('book')}<span>新建项目选了这份流程，就按这里的步骤、标准日期和工时铺好计划。已有的项目不受影响。</span></p>`;
+    return `<p class="fp-etip">${icon('book')}<span>新建项目选了这份流程，就按这里的步骤和工期铺好计划。已有的项目不受影响。</span></p>`;
   };
   planFlowInsert = function(phaseUid,index){
     const flow = planUi.flow;
@@ -1996,6 +1993,8 @@ function wkTplFields(s){
     if(ph.steps.length >= 12) return showToast('一个阶段最多 12 个步骤。',true);
     const before = ph.steps[index-1];
     const step = {uid:planUid(),id:null,key:'',title:'',weight:10,mode:'plain',optional:false,guide:'',used:false,kids:0,offset:before && Number.isFinite(before.offset+before.days) ? Math.min(400,before.offset+before.days) : 0,days:5,hours:0,cards:[]};
+    // 新步骤接在前一步后面，再后面的步骤顺延。
+    for(const lane of flow.phases) for(const o of lane.steps) if(Number.isInteger(o.offset) && o.offset >= step.offset) o.offset = Math.min(400,o.offset+step.days);
     ph.steps.splice(index,0,step);
     flow.note = '';
     planFlowSelect(step.uid,true);
@@ -2048,7 +2047,20 @@ document.addEventListener('input',event=>{
   }else{
     const found = flow.sel ? planFlowFind(flow,flow.sel) : null;
     if(!found?.step) return;
-    if(el.dataset.xwField){const key = el.dataset.xwField, n = num();found.step[key] = key==='hours' ? (Number.isNaN(n) ? 0 : n) : n;}
+    if(el.dataset.xwField){
+      const key = el.dataset.xwField, n = num(), s = found.step;
+      if(key==='days'){
+        // 工期变了，排在它后面的步骤跟着前后挪；和它同时进行的不动。
+        const was = Number.isInteger(s.days) ? s.days : s.daysLast;
+        if(Number.isInteger(n) && Number.isInteger(was) && Number.isInteger(s.offset)){
+          const end = s.offset+was;
+          for(const ph of flow.phases) for(const o of ph.steps) if(o!==s && Number.isInteger(o.offset) && o.offset >= end) o.offset = Math.max(0,o.offset+n-was);
+        }
+        if(Number.isInteger(n)) s.daysLast = n;
+      }
+      s[key] = key==='hours' ? (Number.isNaN(n) ? 0 : n) : n;
+      if(key==='days'){const tip = document.getElementById('xw-f-range');if(tip) tip.textContent = wkTplRange(s);}
+    }
     else{
       const [i,key] = el.dataset.xwKid.split(':'), card = found.step.cards[Number(i)];
       if(!card) return;
@@ -2067,4 +2079,571 @@ document.addEventListener('click',event=>{
   else found.step.cards.splice(Number(del.dataset.xwKiddel),1);
   planFlowPaint();
   if(add) [...dialog.querySelectorAll('.xw-kid input[data-xw-kid$=":title"]')].at(-1)?.focus();
+});
+
+/* ---------- 第五十七版：收拢 ----------
+   用户的意见：页签太多，一件事分在好几处。这一版去掉进度表、工时、卡点、本地项目流程四个页签和项目弹窗；
+   「人员」讲每个人手上有哪些项目；侧栏里最近打开的项目排在最前面。 */
+function localTabs(){
+  if(typeof localDesk!=='undefined') localDesk.tab = 'dispatch';
+  const current = navPage()==='plan' ? 'people' : 'dispatch';
+  return `<div class="tabs project-lines" aria-label="项目的看法">${[['dispatch','全部项目','local-tab'],['people','人员','view-plan-view']].map(([id,name,action])=>`<button type="button" data-action="${action}" data-id="${id}" aria-pressed="${current===id}"><span>${name}</span></button>`).join('')}</div>`;
+}
+function planView(){return 'people';}
+function planToolbar(){
+  const f = planState;
+  const search = `<label class="search fp-search">${icon('search')}<input type="search" data-plan-q value="${esc(f.q)}" placeholder="搜索姓名、分组、项目" aria-label="搜索姓名、分组、项目" autocomplete="off"></label>`;
+  const discPick = `<select class="fp-owner-pick" data-wx-pf="disc" aria-label="专业">${option('','全部专业',f.disc)}${PLAN_DISCIPLINES.map(d=>option(d,d,f.disc)).join('')}</select>`;
+  return `<div class="fp-bar-top xg-bar-top">${search}${discPick}<span class="grow"></span></div>`;
+}
+function planBody(){return wkPeopleView();}
+function planPage(){
+  const flowBtn = wkSuper() ? (sideOrder().hidden.has('flows') ? `<a class="button" href="#flows" title="你把侧栏里的「流程库」隐藏了，从这里也能进">${icon('layers')}<span>流程库</span></a>` : '') : `<button type="button" class="button" data-action="view-plan-flow" data-id="0" title="${state.plan_standard?.can_edit ? '查看和修改部门的标准流程' : '查看部门的标准流程'}">${icon('layers')}<span>标准流程</span></button>`;
+  return `${pageHead('项目','',flowBtn)}${localTabs()}<section class="fp fp-page" aria-label="人员">${planToolbar()}<div id="fp-body" class="fp-body is-people">${planBody()}</div></section>`;
+}
+/* 「人员」：一个人一行，右边是他手上还没结束的项目。项目里他名下的步骤和任务各数一个数，逾期的单独标出来。
+   没有项目的人排在最后，一眼看得出谁手上是空的。 */
+function wkPeopleProjects(){
+  const open = new Map(state.projects.filter(p=>p.status!=='closed').map(p=>[p.id,p])), people = new Map();
+  const at = (mid,pid) => {
+    if(mid==null || !open.has(pid)) return null;
+    if(!people.has(mid)) people.set(mid,new Map());
+    const mine = people.get(mid);
+    if(!mine.has(pid)) mine.set(pid,{p:open.get(pid),steps:0,tasks:0,late:0,next:'',start:'',end:'',run:false});
+    return mine.get(pid);
+  };
+  const due = (r,day) => {if(day && (!r.next || day < r.next)) r.next = String(day).slice(0,10);};
+  const span = (r,from,to) => {
+    const a = String(from || to || '').slice(0,10), b = String(to || from || '').slice(0,10);
+    if(a && (!r.start || a < r.start)) r.start = a;
+    if(b && (!r.end || b > r.end)) r.end = b;
+  };
+  for(const c of state.plan_cards || []){
+    if(!planLeaf(c) || !planOpen(c)) continue;
+    const r = at(c.owner_id,c.project_id);
+    if(!r) continue;
+    r.steps += 1;if(planLate(c)) r.late += 1;due(r,planDue(c));
+    const sp = planSpan(c);span(r,c.actual_start || sp.start,sp.due);if(c.status!=='todo') r.run = true;
+  }
+  for(const t of state.tasks){
+    if(t.status==='done' || t.auto) continue;
+    const r = at(t.assignee_id,t.project_id);
+    if(!r) continue;
+    r.tasks += 1;if(isLate(t)) r.late += 1;due(r,t.due_at);
+    span(r,t.status==='pending' ? t.due_at : t.received_at || t.created_at,t.due_at);if(t.status!=='pending') r.run = true;
+  }
+  return people;
+}
+function wkPeopleView(){
+  // 和原来的人员时间线同一种图，只是一条是一个项目：从他在这个项目里最早开始的一件事，到最晚到期的一件。
+  const map = wkPeopleProjects(), f = planState, q = String(f.q || '').trim().toLowerCase();
+  const rows = [];
+  for(const m of wkPeople()){
+    if(f.disc && wkDiscOf(m)!==f.disc) continue;
+    let list = [...(map.get(m.id)?.values() || [])];
+    if(q && !`${m.name} ${m.team || ''} ${m.account || ''}`.toLowerCase().includes(q)){
+      list = list.filter(r=>`${r.p.name} ${r.p.code}`.toLowerCase().includes(q));
+      if(!list.length) continue;
+    }
+    rows.push({m,list});
+  }
+  if(!rows.length) return quiet('users','没有符合条件的人','换一个条件，或者清空搜索。',`<button type="button" class="button" data-action="view-plan-clear">清空筛选</button>`);
+  rows.sort((a,b)=>Number(b.m.id===state.user.id)-Number(a.m.id===state.user.id) || Number(Boolean(b.list.length))-Number(Boolean(a.list.length)) || b.list.length-a.list.length || a.m.name.localeCompare(b.m.name,'zh-CN'));
+  const WEEKS = 12, DAYS = WEEKS*7, LANE = 26, today = dayOf(todayDate());
+  const min = addDays(today,-((today.getDay()+6)%7)-7), last = addDays(min,DAYS-1);
+  const pos = d => dayGap(min,d)*100/DAYS;
+  let weeks = '';
+  for(let i = 0; i < WEEKS; i++){
+    const d = addDays(min,i*7);
+    weeks += `<span class="${i===1 ? 'is-now' : ''}" style="left:${i*100/WEEKS}%;width:${100/WEEKS}%">${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}</span>`;
+  }
+  const marks = `<i class="fp-ld-week" style="left:${100/WEEKS}%;width:${100/WEEKS}%" aria-hidden="true"></i><i class="fp-ld-today" style="left:${pos(today)+50/DAYS}%" aria-hidden="true"></i>`;
+  const row = ({m,list}) => {
+    const bars = [];let undated = 0, later = 0, late = 0;
+    for(const r of list){
+      if(r.late) late += 1;
+      const from = r.start || r.next, to = r.end || r.next;
+      if(!from){undated++;continue;}
+      const tone = r.late ? 'late' : r.run ? 'run' : 'plan';
+      const a = dayOf(from), b = tone==='late' && dayOf(to) < today ? today : dayOf(to);
+      if(a > last){later++;continue;}
+      if(b < min) continue;
+      bars.push({r,tone,from,to,a:a < min ? min : a,b:b > last ? last : b});
+    }
+    bars.sort((x,y)=>x.a-y.a || x.b-y.b);
+    const lanes = [];
+    for(const bar of bars){
+      let i = lanes.findIndex(end=>end < bar.a);
+      if(i < 0){i = lanes.length;lanes.push(bar.b);}else lanes[i] = bar.b;
+      bar.lane = i;
+    }
+    const html = bars.map(({r,tone,from,to,a,b,lane})=>{
+      const work = [r.steps ? wkT(`${r.steps} 个步骤`) : '',r.tasks ? wkT(`${r.tasks} 个任务`) : '',r.late ? wkT(`逾期 ${r.late} 项`) : ''].filter(Boolean).join(' · ');
+      const thin = dayGap(a,b)+1 < 9, tip = `${r.p.name} · ${work} · ${shortDay(from)} – ${shortDay(to)}`;
+      return `<button type="button" class="fp-ld-bar ${tone}${thin ? ' is-thin' : ''}" style="left:${pos(a)}%;width:${(dayGap(a,b)+1)*100/DAYS}%;top:${6+lane*LANE}px" data-action="project" data-id="${r.p.id}" title="${esc(tip)}"${thin ? ` aria-label="${esc(tip)}"` : ''}>${thin ? '' : `<span>${esc(r.p.name)}</span><small>${esc(work)}</small>`}</button>`;
+    }).join('');
+    const facts = [m.team ? `<span class="fp-ld-team">${esc(m.team)}</span>` : '',list.length ? `<span class="fp-p-n"><b>${list.length}</b><span>${wkT('个项目')}</span></span>` : `<span class="fp-ld-more">没有进行中的项目</span>`,late ? `<span class="fp-g-late">${wkT(`${late} 个项目有逾期`)}</span>` : '',later ? `<span class="fp-ld-more">${wkT(`${later} 个在十周以后`)}</span>` : '',undated ? `<span class="fp-ld-more">${wkT(`${undated} 个没排日期`)}</span>` : ''].join('');
+    return `<li class="fp-ld-row"><div class="fp-ld-name"><span class="fp-p-who">${who(m.id)}</span><span class="fp-ld-facts">${facts}</span></div><div class="fp-ld-track" style="height:${Math.max(1,lanes.length)*LANE+10}px">${marks}${html}</div></li>`;
+  };
+  const legend = `<div class="gt-legend is-dots" aria-label="颜色说明">${[['plan','待开始'],['run','进行中'],['late','有逾期']].map(([tone,label])=>`<span><i class="${tone}"></i>${label}</span>`).join('')}</div>`;
+  return `<section class="fp-ld xq-ld" aria-label="按人员的时间线"><div class="table-scroll fp-ld-scroll" tabindex="0"><div class="fp-ld-box">
+    <div class="fp-ld-head"><div class="fp-ld-name"><span>人员</span></div><div class="fp-ld-track fp-ld-weeks">${weeks}<b class="fp-ld-flag" style="left:${pos(today)+50/DAYS}%">今天</b></div></div>
+    <ul class="fp-ld-list">${rows.map(row).join('')}</ul></div></div><footer class="fp-ld-foot">${legend}<span class="fp-ld-hint">一条是一个项目：从这个人在项目里最早的一件事到最晚到期的一件。点一条进项目。</span></footer></section>`;
+}
+/* 点项目直接进项目页，不再先弹一个窗。 */
+function showProject(p){
+  const target = `#projects/project/${p.id}`;
+  closeDialog();
+  if(location.hash!==target) location.hash = target;
+}
+/* 菜单贴着页面左边的时候，原来会伸到侧栏下面被盖住：左边界按主内容区算。 */
+function menuFit(menu){
+  const list = menu.querySelector(':scope>.menu-list');
+  if(!list) return;
+  list.style.translate = '';
+  if(!menu.open) return;
+  const r = list.getBoundingClientRect(), pad = 8, host = menu.closest('.main,dialog')?.getBoundingClientRect();
+  const left = Math.max(0,host?.left || 0)+pad, right = Math.min(document.documentElement.clientWidth,host?.right || Infinity)-pad;
+  const dx = r.left < left ? left-r.left : r.right > right ? Math.max(left-r.left,right-r.right) : 0;
+  if(dx) list.style.translate = `${Math.round(dx)}px 0`;
+}
+/* 侧栏「项目」下面：最近打开的排在最前面，没打开过的还按原来的急缓排。 */
+function wkRecent(){const list = typeof uiPref==='function' ? uiPref('recent') : null;return Array.isArray(list) ? list.map(String) : [];}
+function wkRecentTouch(pid){
+  const id = String(pid), list = wkRecent();
+  if(list[0]===id || typeof uiPrefSet!=='function') return;
+  uiPrefSet('recent',[id,...list.filter(x=>x!==id)].slice(0,12));
+}
+function sideProjects(){
+  const open = state.projects.filter(p=>p.status!=='closed');
+  const here = projectCtx(), onList = (navPage()==='projects' && !here) || navPage()==='plan';
+  const recent = wkRecent(), at = p => {const i = recent.indexOf(String(p.id));return i < 0 ? 99 : i;};
+  const rank = p => typeof projectUrgency==='function' ? projectUrgency(p) : 0;
+  const shown = sideProjectsOpen();
+  let list = shown ? [...open].sort((x,y)=>at(x)-at(y) || rank(y)-rank(x) || String(x.due_at || '9999').localeCompare(String(y.due_at || '9999'))).slice(0,6) : [];
+  const current = here && !list.some(p=>String(p.id)===here) ? fromId(state.projects,here) : null;
+  if(current) list.push(current);
+  const row = p => `<div class="lk-row"><a class="lk-link lk-proj" href="#projects/project/${p.id}" data-project="${p.id}" aria-label="${esc(p.name)}"${String(p.id)===here ? ' aria-current="page"' : ''}>${projectTile(p,'sm')}<span>${esc(p.name)}</span></a>${canRootTask() ? `<button type="button" class="lk-add" data-action="new-task" data-project="${p.id}" title="派发任务" aria-label="在 ${esc(p.name)} 派发任务">${icon('plus')}</button>` : ''}</div>`;
+  return `<nav class="lk-nav lk-projects${shown ? '' : ' is-folded'}" aria-label="项目"><div class="lk-sec"><a class="lk-link" href="#projects" title="项目"${onList ? ' aria-current="page"' : here ? ' data-within="1"' : ''}>${icon('folder')}<span>项目</span><b class="lk-count">${open.length}</b></a>${canProject() ? `<button type="button" class="lk-secbtn" data-action="new-project" aria-label="新建项目" title="新建项目">${icon('plus')}</button>` : ''}</div>${list.map(row).join('')}${shown && open.length > list.length ? `<a class="lk-link lk-all" href="#projects"><span>全部 ${open.length} 个项目</span></a>` : ''}${shown && !open.length ? '<p class="lk-none">暂无项目</p>' : ''}</nav>`;
+}
+{
+  const page0 = projectPage;
+  projectPage = function(){
+    const pid = projectCtx();
+    if(pid && fromId(state.projects,pid)) wkRecentTouch(pid);
+    return page0();
+  };
+}
+
+/* ---- 流程库的编辑：只填工期；步骤只有一种类型；每一步、整份流程各是多少个工作日都写在图上 ---- */
+function wkTplRange(s){return Number.isInteger(s.offset) && Number.isInteger(s.days) ? wkT(`交底后第 ${s.offset+1} 到 ${s.offset+s.days} 个工作日。`) : '';}
+function wkTplTotal(flow){return flow.phases.flatMap(ph=>ph.steps).reduce((m,s)=>Math.max(m,(Number(s.offset) || 0)+(Number(s.days) || 0)),0);}
+function planModeBadge(s){
+  const days = planUi.flow?.tpl && Number.isInteger(s.days) ? `<span class="xw-d">${wkT(`${s.days} 天`)}</span>` : '';
+  const kids = (s.cards || []).filter(k=>k.title.trim()).length || (planUi.flow?.tpl ? 0 : s.kids || 0);
+  return `${days}${kids ? `<span class="fp-rule">${wkT(`${kids} 个分支`)}</span>` : ''}${s.mode==='approval' ? '<span class="fp-rule">需审批</span>' : s.mode==='shared' ? '<span class="fp-rule">共用草稿</span>' : ''}${s.optional ? '<span class="fp-rule">可免做</span>' : ''}`;
+}
+{
+  const canvas = planFlowCanvas, side = planFlowSide, act = planFlowAct;
+  planFlowCanvas = function(flow){
+    const html = canvas(flow);
+    return flow.tpl ? `<p class="xw-total">${icon('calendar')}<span>${wkT(`整份流程 ${wkTplTotal(flow)} 个工作日`)}</span><small>每个步骤上写着它自己的工期。</small></p>${html}` : html;
+  };
+  // 步骤只有一种：类型那一栏不再出现（原来标准流程里要审批的和共用草稿的两步照旧）。
+  planFlowSide = function(flow){return side(flow).replace(/<div class="field fp-emodes">[\s\S]*?<\/div>/,'');};
+  planFlowAct = function(action){
+    const flow = planUi.flow;
+    if(flow?.tpl && action==='delete'){
+      const s = (flow.sel ? planFlowFind(flow,flow.sel) : null)?.step;
+      act(action);
+      if(s && !s.used && Number.isInteger(s.offset) && Number.isInteger(s.days)){
+        // 删掉的步骤后面空出来的那几天收回去；有别的步骤和它同时进行时不收。
+        const end = s.offset+s.days, all = flow.phases.flatMap(ph=>ph.steps);
+        s.pulled = all.some(o=>o.offset < end && o.offset+o.days > s.offset) ? 0 : s.days;
+        if(s.pulled){for(const o of all) if(o.offset >= end) o.offset -= s.pulled;planFlowPaint();}
+      }
+      return;
+    }
+    if(flow?.tpl && action==='undo'){
+      const s = flow.undo?.step;
+      if(s?.pulled){for(const o of flow.phases.flatMap(ph=>ph.steps)) if(o.offset >= s.offset) o.offset += s.pulled;s.pulled = 0;}
+    }
+    return act(action);
+  };
+}
+
+/* ---- 步骤的留言：卡点功能去掉了，原来的「进展和卡点」就是留言；图纸以外的文件在这里附上 ---- */
+function planNotesSection(c,d){
+  if(!d) return '';
+  const draft = planUi.noteDraft.get(String(c.id)) || {text:'',blocker:false};
+  const list = d.notes.length ? `<ol class="fp-notes">${d.notes.map(n=>{
+    const m = member(n.author_id);
+    return `<li class="fp-n"><span class="th-face">${m ? avatar(m) : '<span class="avatar" aria-hidden="true">?</span>'}</span><div class="fp-n-main"><p class="th-head"><strong>${esc(memberName(n.author_id))}</strong>${ago(n.created_at)}${n.can_delete ? `<button type="button" class="cell-edit" data-action="view-plan-notedel" data-id="${n.id}" data-card="${c.id}" aria-label="删除留言" title="删除留言">${icon('trash')}</button>` : ''}</p><p class="th-text">${esc(n.body).replace(/\n/g,'<br>')}</p></div></li>`;
+  }).join('')}</ol>` : '<p class="th-none">还没有留言。进展、要等的东西，写在这里，项目里的人都看得到。</p>';
+  const plain = c.mode!=='approval';
+  const files = plain && (d.files.length || (planUi.busy.get(String(c.id)) || []).length) ? `<div class="xd-files" data-plan-files="${c.id}"><div class="th-files-body">${planFilesHtml(c,d)}</div></div>` : '';
+  const attach = plain && d.can_upload ? `<label class="button compact th-add" title="图纸以外的文件附在这里">${icon('clip')}<span>附件</span><input type="file" multiple data-plan-upload="${c.id}"></label>` : '';
+  const form = d.can_write ? `<form class="fp-note-form" data-plan-note="${c.id}" novalidate><textarea name="body" rows="2" maxlength="500" placeholder="写一条留言" aria-label="留言">${esc(draft.text)}</textarea><div class="fp-note-bar">${attach}<span class="grow"></span><button type="submit" class="button primary compact">发送</button></div><p class="sub-error" role="alert" hidden></p></form>` : attach;
+  return `<section class="detail-section fp-notes-sec"><h3><span>留言</span>${d.notes.length ? `<b class="th-n">${d.notes.length}</b>` : ''}</h3>${list}${files}${form}</section>`;
+}
+
+/* 添加分支：原来只有图纸步骤能加「图纸卡片」，现在每个步骤都能分。 */
+function planAddOpen(id){
+  const c = planOf(id), types = PLAN_TYPES[c.kind] || [], have = new Set(planKids(c.id).filter(k=>!k.unit).map(k=>k.title));
+  const mine = state.user.discipline || '';
+  const chips = types.length ? `<div class="fp-types" role="group" aria-label="常用图纸类型">${types.map(t=>`<label class="fp-type"><input type="checkbox" name="pick" value="${esc(t)}"><span>${t}</span></label>`).join('')}</div>` : '';
+  const first = !planKids(c.id).length && (c.owner_id!=null || c.start_at || c.due_at);
+  const content = `${planFormOf(c)}<div class="field"><label for="field-custom">分支名称 <span class="muted" aria-hidden="true">*</span></label>${chips}<input id="field-custom" name="custom" maxlength="120" autocomplete="off" placeholder="${types.length ? '其他名称，多个用顿号或逗号隔开' : '多个用顿号或逗号隔开'}"><small>一个名称建一个分支，负责人和日期先填成一样的，之后可以逐个改。${first ? '分了分支以后，这一步的负责人、日期和进度由分支决定。' : ''}</small></div>
+    <div class="fp-form-2">${field('unit','单元（可不填）','',{attrs:'maxlength="60" placeholder="WBS 号或批次"',hint:'一个项目有几台、几批不同日期时，用它分开。'})}${selectField('discipline','专业',option('','不分专业',mine)+PLAN_DISCIPLINES.map(x=>option(x,x,mine)).join(''))}</div>
+    ${selectField('owner_id','负责人',planPeopleOptions(c.owner_id ?? '','未指定'))}<div class="fp-form-2">${field('start_at','计划开始',c.start_at || '',{type:'date'})}${field('due_at','计划完成',c.due_at || '',{type:'date'})}</div>`;
+  openDialog('添加分支',content,{form:'plan-add',id:c.id,footer:`${btn('取消','close')}<button type="submit" class="button primary">添加</button>`});
+  for(const box of dialog.querySelectorAll('.fp-type input')) if(have.has(box.value)){box.disabled = true;box.closest('.fp-type').title = '已经有这个分支了';}
+}
+
+/* ---------- 第五十七版（二）：步骤弹窗、概览、里程碑、新建项目时改日期 ---------- */
+/* 概览里点一个圆点或一行步骤：不跳到计划页，就在当前页弹出这个步骤（和计划里展开的是同一块：交图纸、留言）。 */
+function wkStepPop(id){
+  const c = planOf(id);
+  if(!c) return;
+  openDialog(planTitle(c),`<div class="xd xd-pop" data-xd="${c.id}">${wkPopSum(c)}${wkPanel(c)}</div>`,{wide:true});
+  planLoad(c.id,true);
+}
+// 弹窗里没有表格那一行，所以最上面补一行：状态、负责人、计划日期。
+function wkPopSum(c){
+  const span = planSpan(c), kids = planGrouped(c) ? planKids(c.id) : [];
+  const who = kids.length ? planFaces(kids) : c.owner_id==null ? `<span class="fp-none">未指定</span>` : planWho(c.owner_id,true);
+  return `<div class="xd-sum">${planTag(c)}<span class="xd-sum-i"><small>负责人</small>${who}</span><span class="xd-sum-i"><small>计划</small>${planRange(span.start,span.due)}</span></div>`;
+}
+{
+  const paint0 = wkPanelPaint;
+  wkPanelPaint = function(id){
+    paint0(id);
+    const c = planOf(id);
+    if(c) for(const box of document.querySelectorAll(`.xd-pop[data-xd="${CSS.escape(String(id))}"]`)) box.insertAdjacentHTML('afterbegin',wkPopSum(c));
+  };
+}
+
+/* 里程碑：项目里不是任务的日子（到货、发运、客户评审）。甘特图上是一行菱形加一条竖线，流程和表格上面是一排，概览里也有。 */
+function wkMiles(pid){return (state.plan_milestones || []).filter(m=>m.project_id===Number(pid)).sort((a,b)=>String(a.due_at).localeCompare(String(b.due_at)) || a.id-b.id);}
+function wkMileTone(m){return m.done_at ? 'done' : m.due_at < todayDate() ? 'late' : 'plan';}
+function wkMileWhen(m){
+  if(m.done_at) return '已到';
+  const left = dayGap(dayOf(todayDate()),dayOf(m.due_at));
+  return left===0 ? '今天' : left > 0 ? `还有 ${left} 天` : `已过 ${-left} 天`;
+}
+function wkMileCan(p){return Boolean(p) && p.status!=='closed' && wkManager(p.id);}
+function wkMileChip(m){
+  const tone = wkMileTone(m), tip = m.note ? ` title="${esc(m.note)}"` : '';
+  const inner = `<i class="xm-d is-${tone}" aria-hidden="true"></i><span class="xm-t">${esc(m.title)}</span><em>${planDay(m.due_at)}</em><small>${wkMileWhen(m)}</small>`;
+  return m.can_edit ? `<button type="button" class="xm-chip is-${tone}" data-action="view-wx-mile" data-id="${m.id}" data-project="${m.project_id}"${tip}>${inner}</button>` : `<span class="xm-chip is-${tone}"${tip}>${inner}</span>`;
+}
+function wkMileStrip(p){
+  const list = wkMiles(p.id), can = wkMileCan(p);
+  if(!list.length && !can) return '';
+  const add = can ? `<button type="button" class="xm-add" data-action="view-wx-mile" data-id="" data-project="${p.id}" title="到货、发运这类不是任务的日子">${icon('plus')}<span>添加里程碑</span></button>` : '';
+  return `<div class="xm" role="group" aria-label="里程碑"><span class="xm-k"><span>里程碑</span></span>${list.length ? list.map(wkMileChip).join('') : '<span class="xm-none">到货、发运这类不是任务的日子记在这里，甘特图上会标出来。</span>'}${add}</div>`;
+}
+function wkMileOpen(pid,id){
+  const m = id ? (state.plan_milestones || []).find(x=>x.id===Number(id)) : null, p = project(Number(m ? m.project_id : pid));
+  if(!p) return;
+  const done = m ? `<label class="fp-check"><input type="checkbox" name="done"${m.done_at ? ' checked' : ''}><span>已经到了</span></label>` : '';
+  const content = `<p class="fp-form-of"><span>${esc(p.name)}</span></p>${field('title','名称',m?.title || '',{required:true,attrs:'maxlength="60" autocomplete="off" placeholder="例如：设备到货"'})}${field('due_at','日期',m?.due_at || '',{type:'date',required:true})}${field('note','说明（可不填）',m?.note || '',{attrs:'maxlength="200" autocomplete="off"'})}${done}`;
+  const drop = m ? `<button type="button" class="button danger xm-del" data-action="view-wx-miledel" data-id="${m.id}">删除</button>` : '';
+  openDialog(m ? '编辑里程碑' : '添加里程碑',content,{form:'wk-mile',id:m ? m.id : '',projectId:p.id,footer:`${drop}${btn('取消','close')}<button type="submit" class="button primary">保存</button>`});
+}
+{
+  const more0 = wkSubmitMore;
+  wkSubmitMore = async function(form,kind,value,data){
+    if(kind!=='mile') return more0(form,kind,value,data);
+    const id = form.dataset.id, body = {title:value('title'),due_at:value('due_at'),note:value('note')};
+    if(!body.title) throw new Error('请填写里程碑的名称。');
+    if(!body.due_at) throw new Error('请填写里程碑的日期。');
+    if(id){body.done = Boolean(data.get('done'));await api(`milestones/${encodeURIComponent(id)}`,{method:'PATCH',body});}
+    else await api(`projects/${encodeURIComponent(form.dataset.project)}/milestones`,{method:'POST',body});
+    return false;
+  };
+  const act0 = wkViewAction;
+  wkViewAction = function(button,name,id){
+    if(name==='pop'){wkStepPop(id);return true;}
+    if(name==='mile'){wkMileOpen(Number(button.dataset.project) || viewState.pid,Number(id) || null);return true;}
+    if(name==='miledel'){
+      api(`milestones/${encodeURIComponent(id)}`,{method:'DELETE',body:{}}).then(async()=>{await planReload();closeDialog();render();showToast('里程碑已删除');}).catch(error=>showToast(error.message,true));
+      return true;
+    }
+    return act0(button,name,id);
+  };
+  const undo0 = wkUndoPlan;
+  wkUndoPlan = function(path,method,body={}){
+    let m;
+    const mile = id => (state.plan_milestones || []).find(x=>x.id===Number(id));
+    if(method==='POST' && /^projects\/\d+\/milestones$/.test(path)) return {label:'添加里程碑',after:result=>result?.id ? ()=>wk.raw(`milestones/${result.id}`,{method:'DELETE',body:{}}) : null};
+    if((m = /^milestones\/(\d+)$/.exec(path))){
+      const was = mile(m[1]);
+      if(!was) return null;
+      const prev = {title:was.title,due_at:was.due_at,note:was.note || '',done:Boolean(was.done_at)};
+      if(method==='PATCH') return {label:'里程碑修改',after:()=>()=>wk.raw(path,{method:'PATCH',body:prev})};
+      if(method==='DELETE') return {label:'删除里程碑',after:()=>()=>wk.raw(`projects/${was.project_id}/milestones`,{method:'POST',body:prev})};
+    }
+    return undo0(path,method,body);
+  };
+  // 甘特图的时间范围把里程碑也算进去；最上面加一行里程碑，每个里程碑一条竖线一直画到底。
+  wkGanttRange = function(p,rows){
+    const today = todayDate(), dates = [today,...wkMiles(p.id).map(m=>m.due_at)];
+    for(const c of rows){const s = planSpan(c);dates.push(s.start,s.due,c.actual_start,c.actual_end);}
+    if(p.due_at) dates.push(String(p.due_at).slice(0,10));
+    const known = dates.filter(Boolean).sort();
+    let min = addDays(dayOf(known[0]),-7), max = addDays(dayOf(known.at(-1)),21);
+    min = addDays(min,-((min.getDay()+6)%7));
+    max = addDays(max,(7-max.getDay())%7);
+    return {min,max,days:dayGap(min,max)+1};
+  };
+  const gantt0 = wkGantt;
+  wkGantt = function(p){
+    const html = gantt0(p), list = wkMiles(p.id), can = wkMileCan(p), shown = wkShown(p.id);
+    if(!shown.length || (!list.length && !can)) return html;
+    const rows = shown.flatMap(({c,kids})=>[c,...kids]), W = wkZoom()==='week' ? 12 : 26, {min,days} = wkGanttRange(p,rows), width = days*W;
+    const x = value => dayGap(min,dayOf(value))*W+W/2;
+    const marks = list.map((m,i)=>{
+      const tone = wkMileTone(m), room = list[i+1] ? x(list[i+1].due_at)-x(m.due_at)-24 : 260;
+      const label = room >= 56 ? `<span class="wg-m-t" style="max-width:${Math.min(room,260)}px">${esc(m.title)}</span>` : '';
+      const tip = esc(`${m.title} · ${m.due_at}${m.note ? ` · ${m.note}` : ''}`);
+      return m.can_edit ? `<button type="button" class="wg-m is-${tone}" style="left:${x(m.due_at)}px" data-action="view-wx-mile" data-id="${m.id}" data-project="${p.id}" title="${tip}"><i aria-hidden="true"></i>${label}</button>` : `<span class="wg-m is-${tone}" style="left:${x(m.due_at)}px" title="${tip}"><i aria-hidden="true"></i>${label}</span>`;
+    }).join('');
+    const add = can ? `<button type="button" class="wg-m-add" data-action="view-wx-mile" data-id="" data-project="${p.id}" aria-label="添加里程碑" title="添加里程碑">${icon('plus')}</button>` : '';
+    const row = `<li class="wg-ph wg-ms"><div class="wg-name"><strong>里程碑</strong>${add}</div><div class="wg-track" style="width:${width}px">${marks}</div></li>`;
+    const lines = list.map(m=>`<i class="wg-mline is-${wkMileTone(m)}" style="left:${x(m.due_at)}px"></i>`).join('');
+    return html.replace('<ul class="wg-list" style="--wg-grid:1">',found=>found+row).replace('<i class="wg-now"',found=>lines+found);
+  };
+  const sheet0 = wkSheet, flow0 = wkFlow;
+  wkSheet = function(p){return wkMileStrip(p)+sheet0(p);};
+  wkFlow = function(p){return wkMileStrip(p)+flow0(p);};
+}
+
+/* 概览最上面的「阶段进度」：正在做的那个阶段放大，占一整行，每个步骤写出名称、负责人和日期；其余阶段缩成小块。
+   点任何一个步骤都在当前页弹出，不离开概览。里程碑排在阶段上面。 */
+function wkOverview(p){
+  if(!planHas(p.id)) return '';
+  const cards = planCards(p.id), leafs = cards.filter(planLeaf), ready = planReady(p.id);
+  const dues = leafs.map(planDue).filter(Boolean).sort(), end = dues.at(-1) || '';
+  const fact = (label,value,tone='') => `<div class="wo-f${tone ? ` is-${tone}` : ''}"><dt>${label}</dt><dd>${value}</dd></div>`;
+  const facts = [];
+  if(p.kickoff_at) facts.push(fact('交底',`<b>${planDay(p.kickoff_at)}</b>`));
+  if(end){
+    const delivery = p.due_at ? String(p.due_at).slice(0,10) : '', gap = delivery ? dayGap(dayOf(end),dayOf(delivery)) : null;
+    facts.push(fact('计划排到',`<b>${planDay(end)}</b>${gap == null ? '' : gap >= 0 ? `<small>比交付早 ${gap} 天</small>` : `<small>比交付晚 ${-gap} 天</small>`}`,gap != null && gap < 0 ? 'bad' : ''));
+  }
+  if(p.due_at && p.status!=='closed'){const left = dayGap(dayOf(todayDate()),dayOf(p.due_at));facts.push(fact('截止日期',`<b>${planDay(p.due_at)}</b><small>${left >= 0 ? `还有 ${left} 天` : `已过 ${-left} 天`}</small>`,left < 0 ? 'bad' : ''));}
+  const late = leafs.filter(planLate).length;
+  facts.push(fact('步骤完成',`<b>${leafs.filter(planClosed).length}/${leafs.length}</b>${late ? `<small>逾期 ${late} 项</small>` : ''}`,late ? 'bad' : ''));
+  const lanes = planPhases(p.id).map(ph=>({ph,tops:planTop(p.id,ph.key)})).filter(x=>x.tops.length);
+  const openOf = tops => tops.flatMap(c=>planGrouped(c) ? planKids(c.id) : [c]).filter(planOpen);
+  const focus = p.status==='closed' ? null : lanes.find(x=>openOf(x.tops).some(c=>c.status!=='todo')) || lanes.find(x=>openOf(x.tops).length) || null;
+  const when = c => planLate(c) ? `<em class="is-late">逾期 ${-planLeft(c)} 天</em>` : planDue(c) ? `<em>${planDay(planDue(c))}</em>` : '<em class="fp-none">未排期</em>';
+  const line = c => {
+    const parent = c.parent_id!=null ? planOf(c.parent_id) : null, m = c.owner_id!=null ? member(c.owner_id) : null;
+    return `<button type="button" class="wo-step" data-action="view-wx-pop" data-id="${c.id}">${planGlyph(c)}<span class="wo-step-t">${parent ? `<small>${esc(planT(parent.title))}</small>` : ''}<span>${esc(planT(c.title))}</span></span>${m ? `<span class="wo-face" title="${esc(m.name)}">${avatar(m)}</span>` : `<span class="wo-face fp-none">${wkT('未指定')}</span>`}${when(c)}</button>`;
+  };
+  const nowNext = tops => {
+    const open = openOf(tops), now = open.find(c=>c.status!=='todo') || open[0], next = open.find(c=>c!==now);
+    return {open,now,next};
+  };
+  const dotTip = c => {const tone = planStepTone(c);return esc(`${planTitle(c)}｜${planT(tone==='late' ? '逾期' : PLAN_LABEL[c.status])}${planDue(c) ? `｜${planDue(c)}` : ''}`);};
+  const small = ({ph,tops}) => {
+    const dots = tops.map(c=>`<button type="button" class="wo-dot is-${planStepTone(c)}" data-action="view-wx-pop" data-id="${c.id}" title="${dotTip(c)}" aria-label="${esc(planTitle(c))}"></button>`).join('<i class="wo-link" aria-hidden="true"></i>');
+    const {open,now} = nowNext(tops);
+    const body = !open.length ? `<p class="wo-done">${icon('check')}<span>这一段的步骤都已结束。</span></p>` : `<div class="wo-now"><span class="wo-k">${now.status==='todo' ? '下一步' : '现在'}</span>${line(now)}</div>`;
+    return `<section class="wo-lane" aria-label="${esc(ph.title)}"><header><h4>${esc(ph.title)}</h4><span class="wo-count">${tops.filter(planClosed).length}/${tops.length}</span></header><div class="wo-dots">${dots}</div>${body}</section>`;
+  };
+  const big = ({ph,tops}) => {
+    const node = c => {
+      const tone = planStepTone(c), kids = planGrouped(c) ? planKids(c.id) : [], m = !kids.length && c.owner_id!=null ? member(c.owner_id) : null;
+      const lateKids = kids.filter(planLate).length;
+      const sub = c.status==='skipped' ? '<em>不需要</em>' : c.status==='done' ? `<em>${c.actual_end ? planDay(c.actual_end) : '已完成'}</em>` : lateKids ? `<em class="is-late">逾期 ${lateKids} 项</em>` : when(c);
+      return `<li class="is-${tone}"><button type="button" class="wo-node" data-action="view-wx-pop" data-id="${c.id}" title="${dotTip(c)}"><span class="wo-dot is-${tone}" aria-hidden="true"></span><span class="wo-node-t">${esc(planT(c.title))}</span><span class="wo-node-s">${m ? `<span class="wo-face" title="${esc(m.name)}">${avatar(m)}</span>` : ''}${kids.length ? `<b>${kids.filter(planClosed).length}/${kids.length}</b>` : ''}${sub}</span></button></li>`;
+    };
+    const {now,next} = nowNext(tops), pct = planPhasePct(p.id,ph.key);
+    return `<section class="wo-lane is-focus" aria-label="${esc(ph.title)}"><header><span class="wo-cur">当前阶段</span><h4>${esc(ph.title)}</h4><span class="wo-count">${tops.filter(planClosed).length}/${tops.length}</span>${pctBar(pct,'wo-bar')}<b class="wo-pct">${pct}%</b></header><ol class="wo-track" style="--wo-k:${tops.length}">${tops.map(node).join('')}</ol><div class="wo-nows">${now ? `<div class="wo-now"><span class="wo-k">现在</span>${line(now)}</div>` : ''}${next ? `<div class="wo-now is-next"><span class="wo-k">下一步</span>${line(next)}</div>` : ''}</div></section>`;
+  };
+  const rest = lanes.filter(x=>x!==focus);
+  const manager = wkManager(p.id);
+  const start = ready ? '' : `<p class="wo-start">${icon('gantt')}<span>${manager ? '这个项目还没有排计划：填上交底日期，步骤的日期会按标准工期排好。' : '项目负责人排好计划以后，这里显示每一段走到哪一步。'}</span>${manager && p.status!=='closed' ? `<button type="button" class="button compact primary" data-action="view-wx-layout" data-id="${p.id}">${icon('calendar')}<span>按交底日期排期</span></button>` : ''}</p>`;
+  return `<section class="wo" aria-label="阶段进度"><header class="wo-head"><h3>阶段进度</h3><span class="wo-flow">${esc(wkFlowName(p.id))}</span><span class="grow"></span><button type="button" class="text-button" data-action="view-ptab" data-id="plan">打开计划</button></header><dl class="wo-facts">${facts.join('')}</dl>${wkMileStrip(p)}${start}<div class="wo-lanes" style="--wo-n:${Math.max(1,Math.min(3,rest.length))}">${focus ? big(focus) : ''}${rest.map(small).join('')}</div></section>`;
+}
+/* 「自定义概览」：编辑条原来排在「阶段进度」下面，点了按钮屏幕上看不出变化。现在编辑条和可添加的内容排在最上面。 */
+{
+  const dash1 = projectDash;
+  projectDash = function(p){
+    const html = dash1(p);
+    if(!(viewState.plEdit && String(plEdit.pid)===String(p.id))) return html;
+    const at = html.indexOf('<section class="dash-edit"');
+    if(at <= 0) return html;
+    const head = html.slice(0,at), rest = html.slice(at), cut = rest.indexOf('<div class="dash is-editing">');
+    return cut < 0 ? rest+head : rest.slice(0,cut)+head+rest.slice(cut);
+  };
+}
+
+/* 新建项目第二步：每个步骤和每个阶段的日期都可以直接改。改阶段的开始，这一段的步骤整体平移；改阶段的完成，最后的步骤跟着收或放。 */
+function wkWorkdays(a,b){
+  let n = 0;
+  for(let d = dayOf(a), last = dayOf(b); d <= last; d = addDays(d,1)) if(d.getDay()!==0 && d.getDay()!==6) n++;
+  return Math.max(1,n);
+}
+function wkWizSteps(w){
+  const phases = wkCompose(w.mode==='area' ? [...w.areas] : []);
+  return phases.map(ph=>({...ph,steps:ph.steps.map(s=>{
+    const own = w.dates?.[`${ph.key}:${s.key}`], [start,due] = own || (w.kickoff ? wkDates(w.kickoff,s.offset,s.days) : ['','']);
+    const kids = s.mode==='group' || s.mode==='plain' ? (s.kids || []) : [];
+    return {...s,start,due,own:Boolean(own),total:0,kids};
+  })}));
+}
+function wkWizSpan(ph){
+  const a = ph.steps.map(s=>s.start).filter(Boolean).sort()[0] || '', b = ph.steps.map(s=>s.due).filter(Boolean).sort().at(-1) || '';
+  return [a,b];
+}
+function wkWizSum(w,phases){
+  const count = phases.reduce((sum,ph)=>sum+ph.steps.length,0), all = phases.flatMap(ph=>ph.steps);
+  const first = all.map(s=>s.start).filter(Boolean).sort()[0], last = all.map(s=>s.due).filter(Boolean).sort().at(-1);
+  const own = Object.keys(w.dates || {}).length;
+  return `<span><b>${count}</b><span>个步骤</span></span>${last ? `<span><span>最后一步计划到</span><b>${shortDay(last)}</b></span><span><b>${wkWorkdays(first,last)}</b><span>个工作日</span></span>` : '<span class="fp-none">填了交底日期，这里会排出每一步的日期。</span>'}${own ? '<button type="button" class="text-button" data-wz-reset>恢复标准日期</button>' : ''}`;
+}
+function wkWizPreview(w){
+  if(w.mode==='area' && !w.areas.size) return `<p class="wz-none">${icon('list')}<span>勾上这个项目涉及的专业，这里会排出它们的步骤和日期。</span></p>`;
+  const phases = wkWizSteps(w);
+  const input = (attr,key,end,value,label,off) => `<input type="date" class="wz-d" ${attr}="${esc(key)}" data-wz-end="${end}" value="${value}" aria-label="${esc(label)}"${off ? ' disabled' : ''}>`;
+  const rows = phases.map(ph=>{
+    const [a,b] = wkWizSpan(ph);
+    return `<tbody><tr class="wz-ph"><th scope="rowgroup"><span>${esc(ph.title)}</span><small>占项目 ${ph.share}%</small></th><td>${input('data-wz-phase',ph.key,0,a,'计划开始',!a)}</td><td>${input('data-wz-phase',ph.key,1,b,'计划完成',!b)}</td><td class="num" data-wz-n="p:${esc(ph.key)}">${a ? wkWorkdays(a,b) : ''}</td></tr>${ph.steps.map(s=>{
+      const key = `${ph.key}:${s.key}`;
+      return `<tr data-wz-row="${esc(key)}"${s.own ? ' class="is-own"' : ''}><th scope="row"><span>${esc(s.title)}</span>${s.kids.length ? `<small>${s.kids.length} 个分支</small>` : ''}${s.optional ? '<small>可免做</small>' : ''}</th><td>${input('data-wz-date',key,0,s.start,'计划开始')}</td><td>${input('data-wz-date',key,1,s.due,'计划完成')}</td><td class="num" data-wz-n="${esc(key)}">${s.start ? wkWorkdays(s.start,s.due) : s.days}</td></tr>`;
+    }).join('')}</tbody>`;
+  }).join('');
+  return `<p class="wz-edit">${icon('edit')}<span>每个步骤和阶段的日期都可以直接在这里改。建好以后也能随时在计划里调整。</span></p><p class="wz-sum" id="wz-sum">${wkWizSum(w,phases)}</p><div class="wz-table"><table><thead><tr><th scope="col">步骤</th><th scope="col">计划开始</th><th scope="col">计划完成</th><th scope="col" class="num">工作日</th></tr></thead>${rows}</table></div>`;
+}
+// 改了一格以后只把别的格子和合计对上，不整块重画：正在输入的那一格不能丢焦点。
+function wkWizSync(){
+  const w = wk.wiz, box = document.getElementById('wz-preview');
+  if(!w || !box) return;
+  const phases = wkWizSteps(w), active = document.activeElement;
+  const put = (el,value) => {if(el && el!==active && el.value!==value) el.value = value;};
+  for(const ph of phases){
+    const [a,b] = wkWizSpan(ph), pk = CSS.escape(ph.key);
+    put(box.querySelector(`[data-wz-phase="${pk}"][data-wz-end="0"]`),a);
+    put(box.querySelector(`[data-wz-phase="${pk}"][data-wz-end="1"]`),b);
+    const pn = box.querySelector(`[data-wz-n="p:${pk}"]`);
+    if(pn) pn.textContent = a ? wkWorkdays(a,b) : '';
+    for(const s of ph.steps){
+      const key = CSS.escape(`${ph.key}:${s.key}`);
+      put(box.querySelector(`[data-wz-date="${key}"][data-wz-end="0"]`),s.start);
+      put(box.querySelector(`[data-wz-date="${key}"][data-wz-end="1"]`),s.due);
+      const n = box.querySelector(`[data-wz-n="${key}"]`);
+      if(n) n.textContent = s.start ? wkWorkdays(s.start,s.due) : s.days;
+      box.querySelector(`[data-wz-row="${key}"]`)?.classList.toggle('is-own',s.own);
+    }
+  }
+  const sum = document.getElementById('wz-sum');
+  if(sum) sum.innerHTML = wkWizSum(w,phases);
+}
+function wkWizDate(w,key,isEnd,value){
+  const s = wkWizSteps(w).flatMap(ph=>ph.steps.map(x=>({...x,id:`${ph.key}:${x.key}`}))).find(x=>x.id===key);
+  if(!s) return;
+  w.dates ||= {};
+  if(!value){delete w.dates[key];return;}
+  let start = s.start || value, due = s.due || value;
+  if(isEnd){due = value;if(start > due) start = due;}
+  else{const n = s.start && s.due ? wkWorkdays(s.start,s.due) : Math.max(1,s.days || 1);start = value;due = wkWorkday(start,n-1);}
+  w.dates[key] = [start,due];w.kick0 = w.kickoff;
+}
+function wkWizPhase(w,phase,isEnd,value){
+  const ph = wkWizSteps(w).find(x=>x.key===phase), dated = ph ? ph.steps.filter(s=>s.start && s.due) : [];
+  if(!value || !dated.length) return;
+  const [a,b] = wkWizSpan(ph);
+  w.dates ||= {};
+  for(const s of dated){
+    let start = s.start, due = s.due;
+    if(isEnd){
+      if(due===b || due > value) due = value;
+      if(start > due) start = due;
+    }else{
+      const gap = wkWorkdays(a,s.start)-1, n = wkWorkdays(s.start,s.due);
+      start = wkWorkday(value,gap);due = wkWorkday(start,n-1);
+    }
+    if(start!==s.start || due!==s.due) w.dates[`${ph.key}:${s.key}`] = [start,due];
+  }
+  w.kick0 = w.kickoff;
+}
+document.addEventListener('change',event=>{
+  const t = event.target, w = wk.wiz;
+  if(!w || !t.closest?.('#wz')) return;
+  if((t.dataset.wzDate || t.dataset.wzPhase) && t.value && t.value < '2000-01-01') return;
+  if(t.dataset.wzDate){wkWizDate(w,t.dataset.wzDate,t.dataset.wzEnd==='1',t.value);wkWizSync();}
+  else if(t.dataset.wzPhase){wkWizPhase(w,t.dataset.wzPhase,t.dataset.wzEnd==='1',t.value);wkWizSync();}
+  else if(t.name==='kickoff_at' && w.dates && Object.keys(w.dates).length && w.kick0 && w.kickoff && w.kick0!==w.kickoff){
+    // 换了交底日期：自己改过的日期跟着平移同样的天数。
+    const delta = dayGap(dayOf(w.kick0),dayOf(w.kickoff));
+    for(const key of Object.keys(w.dates)) w.dates[key] = w.dates[key].map(d=>dayKey(addDays(dayOf(d),delta)));
+    w.kick0 = w.kickoff;
+    const box = document.getElementById('wz-preview');
+    if(box) box.innerHTML = wkWizPreview(w);
+  }
+});
+document.addEventListener('click',event=>{
+  const reset = event.target.closest?.('[data-wz-reset]');
+  if(!reset || !wk.wiz) return;
+  wk.wiz.dates = {};
+  const box = document.getElementById('wz-preview');
+  if(box) box.innerHTML = wkWizPreview(wk.wiz);
+});
+
+/* 任务页的视图：从「显示选项」加上来的视图（表格、甘特图）一直留在上面一排，直到自己点 × 移除；移除以后回到「显示选项」里。记在账号上。 */
+function wkMainViews(page){return page==='tasks' ? TASK_MAIN_VIEWS : page==='ptasks' ? TASK_PROJECT_VIEWS : (VIEWS[page] || []).map(([key])=>key);}
+function wkKeptViews(page){
+  const saved = uiPref('taskViews') || {}, main = wkMainViews(page);
+  return (Array.isArray(saved[page]) ? saved[page] : []).filter(id=>!main.includes(id) && VIEWS[page]?.some(([key])=>key===id));
+}
+function wkKeepView(page,id,on){
+  const saved = {...(uiPref('taskViews') || {})}, list = new Set(wkKeptViews(page));
+  if(on) list.add(id); else list.delete(id);
+  saved[page] = [...list];
+  uiPrefSet('taskViews',saved);
+}
+function viewSeg(page){
+  const view = viewOf(page), main = wkMainViews(page), kept = wkKeptViews(page);
+  const list = [...main.map(id=>VIEWS[page].find(([key])=>key===id)),...VIEWS[page].filter(([key])=>!main.includes(key) && (kept.includes(key) || key===view))].filter(Boolean);
+  return `<div class="seg vw" role="group" aria-label="视图">${list.map(([id,label,symbol])=>`<button type="button" data-action="view-tab" data-page="${page}" data-id="${id}" aria-pressed="${view===id}" title="${label}"${main.includes(id) ? '' : ' class="has-rm"'}>${icon(symbol)}<span>${label}</span></button>${main.includes(id) ? '' : `<button type="button" class="vw-rm" data-action="view-wx-viewrm" data-page="${page}" data-id="${id}" aria-label="移除这个视图" title="移除这个视图，之后可以在「显示选项」里再加上">${icon('close')}</button>`}`).join('')}</div>`;
+}
+{
+  const act1 = wkViewAction;
+  wkViewAction = function(button,name,id){
+    if(name!=='viewadd' && name!=='viewrm') return act1(button,name,id);
+    const page = button.dataset.page || 'tasks';
+    if(!VIEWS[page]?.some(([key])=>key===id)) return true;
+    if(name==='viewadd'){
+      wkKeepView(page,id,true);
+      viewState[page] = id;
+      if(page==='tasks') tasksPrefSet({view:id});
+    }else{
+      wkKeepView(page,id,false);
+      if(viewOf(page)===id){
+        viewState[page] = wkMainViews(page)[0];
+        if(page==='tasks') tasksPrefSet({view:viewState[page]});
+      }
+    }
+    viewState.ganttLeft = null;viewState.displayOpen = false;
+    render();
+    return true;
+  };
+}
+
+/* 项目页页头的进度：一个数、一条，不再分阶段（各阶段走到哪在概览的「阶段进度」里）。 */
+function planFacts(p){
+  const pct = planPercent(p.id);
+  return `<div class="pp-prog fp-prog" title="设计进度按各步骤的比重计算。"><span class="pp-pct"><b>${pct}</b><i>%</i></span>${pctBar(pct,'pp-bar')}</div>`;
+}
+
+// 第五十七版：计划表里的日期，年份没打完就离开格子时，放回原来的日期，不留一个没保存的半截日期。
+document.addEventListener('focusout',event=>{
+  const el = event.target;
+  if(!el.matches?.('input[type=date][data-xs]') || !el.value || el.value >= '2000-01-01') return;
+  const c = typeof planOf==='function' ? planOf(el.dataset.id) : null;
+  el.value = c ? c[el.dataset.xs] || '' : '';
 });

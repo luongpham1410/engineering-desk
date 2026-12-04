@@ -363,7 +363,7 @@ function notifItems(){
       else if(['update','replan'].includes(e.action) && c.owner_id===uid && e.detail.includes('负责人')) once({...base(c,e), id:`p-own-${c.id}`, phrase:'把计划步骤交给了你', need:c.status==='todo'});
       else if(['update','replan'].includes(e.action) && c.owner_id===uid && e.detail.includes('计划')) once({...base(c,e), id:`p-date-${e.id}`, phrase:'改了你的步骤的计划日期', note:e.detail});
     }
-    for(const b of state.plan_blockers || []){
+    for(const b of []){ // 第五十七版：卡点功能去掉了
       const c = planOf(b.card_id);
       if(c && b.author_id!==uid && b.created_at >= cutoff && (c.owner_id===uid || c.can_lead)) once({id:`p-block-${b.id}`, at:b.created_at, actor:b.author_id, phrase:'提了一个卡点', note:b.body, title:planTitle(c), pid:c.project_id, open:['plan',c.id], symbol:'alert', tone:'bad', need:true});
     }

@@ -47,13 +47,15 @@ function threadCommentsHtml(id){
 function threadSection(t,part=''){
   const id = t.id, th = threadOf(id), draft = threadDraftOf(id);
   const canWrite = th ? th.can_write : project(t.project_id)?.status!=='closed';
-  const add = canWrite ? `<label class="button compact th-add">${icon('upload')}<span>添加附件</span><input type="file" multiple data-thread-upload="${id}"></label>` : '';
-  const form = canWrite ? `<form class="th-form" data-thread-form="${id}" novalidate><div class="th-box"><textarea name="body" rows="2" maxlength="2000" placeholder="写评论，输入 @ 提到某人" aria-label="评论">${esc(draft.text)}</textarea><div class="th-bar"><span class="th-tip"><kbd>Ctrl</kbd><kbd>Enter</kbd><span>发送</span></span><button type="submit" class="button primary compact">发送</button></div><p class="sub-error" role="alert" hidden></p></div></form>` : '';
+  // 第五十七版：任务里只留「交图纸」一处上传。图纸以外的文件从评论框旁边的「附件」传，清单排在评论下面。
+  const add = canWrite ? `<label class="button compact th-add" title="图纸以外的文件附在这里，单个不超过 50 MB">${icon('clip')}<span>附件</span><input type="file" multiple data-thread-upload="${id}"></label>` : '';
+  const form = canWrite ? `<form class="th-form" data-thread-form="${id}" novalidate><div class="th-box"><textarea name="body" rows="2" maxlength="2000" placeholder="写评论，输入 @ 提到某人" aria-label="评论">${esc(draft.text)}</textarea><div class="th-bar"><span class="th-tip"><kbd>Ctrl</kbd><kbd>Enter</kbd><span>发送</span></span>${add}<button type="submit" class="button primary compact">发送</button></div><p class="sub-error" role="alert" hidden></p></div></form>` : '';
   const n = (list,fallback) => {const count = th ? list(th).length : fallback;return count ? `<b class="th-n">${count}</b>` : '';};
   // 第三十八版：附件放在弹窗右边的资料栏里，评论留在左边主栏的最下面；part 指明要哪一块。
-  const files = `<section class="detail-section th-sec th-files-sec" data-thread-files="${id}"><h3><span>附件</span>${n(x=>x.files,t.files || 0)}${add}</h3><div class="th-files-body">${threadFilesHtml(id)}</div></section>`;
-  const talk = `<section class="detail-section th-sec th-talk" data-thread-talk="${id}"><h3><span>评论</span>${n(x=>x.comments,t.comments || 0)}</h3><div class="th-talk-body">${threadCommentsHtml(id)}</div>${form}</section>`;
-  return part==='files' ? files : part==='talk' ? talk : `${files}\n${talk}`;
+  const some = th ? th.files.length || (threadUi.busy.get(String(id)) || []).length : t.files;
+  const files = `<div class="th-attached" data-thread-files="${id}"${some ? '' : ' hidden'}><h4><span>附件</span>${n(x=>x.files,t.files || 0)}</h4><div class="th-files-body">${threadFilesHtml(id)}</div></div>`;
+  const talk = `<section class="detail-section th-sec th-talk" data-thread-talk="${id}"><h3><span>评论</span>${n(x=>x.comments,t.comments || 0)}</h3><div class="th-talk-body">${threadCommentsHtml(id)}</div>${form}${files}</section>`;
+  return part==='files' ? '' : talk;
 }
 // 只重画两张清单和数量，不动输入框：正在写的评论和光标都留着。
 function threadPaint(id){
@@ -63,11 +65,13 @@ function threadPaint(id){
   files.querySelector('.th-files-body').innerHTML = threadFilesHtml(key);
   talk.querySelector('.th-talk-body').innerHTML = threadCommentsHtml(key);
   const count = (box,n) => {
-    let b = box.querySelector('h3 .th-n');
+    const head = box.querySelector(':scope>h3,:scope>h4');
+    let b = head.querySelector('.th-n');
     if(!n){b?.remove();return;}
-    if(!b){b = document.createElement('b');b.className = 'th-n';box.querySelector('h3 span').after(b);}
+    if(!b){b = document.createElement('b');b.className = 'th-n';head.querySelector('span').after(b);}
     b.textContent = n;
   };
+  files.hidden = !(th ? th.files.length : 0) && !(threadUi.busy.get(key) || []).length;
   if(th){count(files,th.files.length);count(talk,th.comments.length);}
 }
 async function threadLoad(id,quiet=false){
@@ -243,7 +247,7 @@ document.addEventListener('change',event=>{
   input.value = '';
   threadUpload(input.dataset.threadUpload,files);
 });
-const threadDrop = box => box?.closest?.('[data-thread-files]');
+const threadDrop = box => box?.closest?.('[data-thread-talk]');
 document.addEventListener('dragover',event=>{
   const box = threadDrop(event.target);
   if(!box || !event.dataTransfer?.types?.includes('Files') || !box.querySelector('[data-thread-upload]')) return;
@@ -259,7 +263,7 @@ document.addEventListener('drop',event=>{
   if(!box || !event.dataTransfer?.files?.length || !box.querySelector('[data-thread-upload]')) return;
   event.preventDefault();
   box.classList.remove('is-drop');
-  threadUpload(box.dataset.threadFiles,event.dataTransfer.files);
+  threadUpload(box.dataset.threadTalk,event.dataTransfer.files);
 });
 async function threadDelete(button,kind,id,taskId){
   button.disabled = true;

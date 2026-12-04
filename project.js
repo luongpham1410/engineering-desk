@@ -66,7 +66,8 @@ function projectPage(){
   const hasPlan = typeof projectPlanTab==='function' && Array.isArray(state.plan_cards);
   const tab = ['dash','tasks','drawings','people',...(hasPlan ? ['plan'] : [])].includes(viewState.ptab) ? viewState.ptab : 'dash';
   // 「计划」页签上的数字是还没结束的步骤数。
-  const tabs = [['dash','概览',null],...(hasPlan ? [['plan','计划',planHas(p.id) ? planTop(p.id).filter(planOpen).length : null]] : []),['tasks','任务',tasks.length],['drawings','图纸',units.length],['people','分工',people.length]];
+  // 第五十七版：任务和图纸不再是页签（步骤就是任务，图纸在步骤里交）；从概览的图表点进去还能看到清单，上面有一行回概览。
+  const tabs = [['dash','概览',null],...(hasPlan ? [['plan','计划',planHas(p.id) ? planTop(p.id).filter(planOpen).length : null]] : []),['people','分工',people.length]];
   let ordered = typeof tabOrder==='function' ? tabOrder('project',tabs) : tabs;
   if(hasPlan && typeof tabSaved==='function' && tabSaved('project').length && !tabSaved('project').includes('plan')){
     // 以前排过页签顺序的人：新的「计划」放在概览后面。
@@ -74,7 +75,7 @@ function projectPage(){
     ordered = ordered.filter(item=>item!==plan);
     ordered.splice(ordered.findIndex(item=>item[0]==='dash')+1,0,plan);
   }
-  const tabsHtml = `<div class="pp-tabs" role="tablist" aria-label="项目内容" data-tabs="project">${ordered.map(([id,label,count])=>`<button type="button" role="tab" data-action="view-ptab" data-id="${id}" aria-selected="${tab===id}"><span>${label}</span>${count==null ? '' : `<b>${count}</b>`}</button>`).join('')}</div>`;
+  const tabsHtml = `<div class="pp-tabs" role="tablist" aria-label="项目内容" data-tabs="project">${ordered.map(([id,label,count])=>`<button type="button" role="tab" data-action="view-ptab" data-id="${id}" aria-selected="${tab===id || (id==='dash' && (tab==='tasks' || tab==='drawings'))}"><span>${label}</span>${count==null ? '' : `<b>${count}</b>`}</button>`).join('')}</div>`;
   // 概览里放什么由自己定：入口在页签这一行的右边，只在概览页签出现。
   const custom = tab!=='dash' || !(p.stats?.tasks || units.length) || viewState.plEdit ? '' : `<button type="button" class="button compact pp-custom" data-action="view-project-layout" data-id="${p.id}" title="选择概览里放哪些内容和图表">${icon('settings')}<span>自定义概览</span></button>`;
   const tabRow = `<div class="pp-tabrow">${tabsHtml}${custom}</div>`;
@@ -86,7 +87,7 @@ function projectPage(){
     const page = tab==='tasks' ? 'ptasks' : 'pdrawings';
     const tools = tab==='tasks' ? searchBar(page,'搜索任务名称、项目、负责人',taskStatus,false) : searchBar(page,'搜索图纸包名称、图号、名称、项目',drawingStatus,false);
     const toolbar = tab==='tasks' ? taskToolbar(page) : `<div class="vt-left">${tools}</div><div class="vt-right">${viewSeg(page)}</div>`;
-    body = `<section class="work" aria-label="${tab==='tasks' ? '任务' : '图纸'}"><div class="view-tools vt-one">${toolbar}</div>${tab==='drawings' ? conversionBanner() : ''}<div id="results-${page}" class="view-body view-${viewOf(page)}">${results(page).html}</div></section>${countInit(page)}`;
+    body = `<section class="work" aria-label="${tab==='tasks' ? '任务' : '图纸'}"><div class="pp-drill"><button type="button" class="button compact" data-action="view-ptab" data-id="dash">${icon('back')}<span>概览</span></button><strong>${tab==='tasks' ? '任务' : '图纸'}</strong></div><div class="view-tools vt-one">${toolbar}</div>${tab==='drawings' ? conversionBanner() : ''}<div id="results-${page}" class="view-body view-${viewOf(page)}">${results(page).html}</div></section>${countInit(page)}`;
   }
   return `<div class="pp"><nav class="crumb" aria-label="当前位置"><a href="#projects">项目</a><span aria-hidden="true">/</span><span class="mono">${esc(p.code)}</span></nav>
     ${coverBox(p,'pp-cover',canCover(p) ? `<span class="cv-tools"><button type="button" class="cv-btn" data-action="view-cover-open" data-id="${p.id}">${icon('image')}<span>更换封面</span></button></span>` : '')}
@@ -193,7 +194,7 @@ function checkRow(t,mode){
   return `<li class="ck-row${done ? ' is-done' : ''}"><button type="button" class="ck-box" data-action="view-check" data-id="${id}" data-done="${done ? 1 : 0}" aria-pressed="${done}" aria-label="${done ? '标为未完成' : '标为已完成'}" title="${can ? (done ? '标为未完成' : '标为已完成') : '仅负责人可以更新'}"${can ? '' : ' disabled'}>${icon('check')}</button><div class="ck-main"><button type="button" class="ck-title" data-action="${t.personal ? 'personal' : 'task'}" data-id="${t.id}">${esc(t.title)}</button><span class="ck-meta">${meta.filter(Boolean).join('')}</span></div><span class="ck-due">${!t.personal && t.can_delegate && !done ? `<button type="button" class="cell-edit ck-add" data-action="view-sub-add" data-id="${t.id}" aria-label="添加子任务" title="添加子任务">${icon('plus')}</button>` : ''}${done ? '' : dueLabel(t)}</span></li>`;
 }
 function checklistView(items,page){
-  const mode = CHECK_GROUPS.some(([id])=>id===viewState.group) ? viewState.group : 'due';
+  const mode = CHECK_GROUPS.some(([id])=>id===viewState.group) ? viewState.group : 'project';
   const open = items.filter(t=>t.status!=='done'), done = items.filter(t=>t.status==='done');
   const groups = new Map();
   for(const t of open){

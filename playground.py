@@ -340,6 +340,15 @@ PLANS = {
 }
 
 
+# 里程碑：（名称，离今天几天，说明，到了没有）
+MILESTONES = {
+    'PC-2026-018': [('客户设计评审', -22, '客户到厂评审提资图。', True), ('长周期物料到货', 9, '断路器和电缆到厂，到货后才能装配。', False),
+                    ('工厂验收 FAT', 38, '', False), ('发运', 52, '两台舱一起装船。', False)],
+    'PC-2026-021': [('主变参数返资', -3, '客户答应这一天给主变参数。', False), ('首台模块发运', 18, '', False)],
+    'PC-2026-009': [('现场交图', -5, '合同交图日期。', False)],
+}
+
+
 def plan_samples(db, project_id, person):
     """按 PLANS 造设计计划的样例：都走后台自己的规则，只把备注的时间往前拨。"""
     owner = person(1)
@@ -397,6 +406,12 @@ def plan_samples(db, project_id, person):
         for key, who, body, blocker, ago in plan.get('notes', []):
             note = wf.plan_note_add(db, person(who), cards[key], {'body': body, 'blocker': blocker})
             db.execute('UPDATE plan_notes SET created_at=? WHERE id=?', (stamp(ago, 15), note['id']))
+    # 第五十七版：里程碑——项目里不是任务的日子（客户评审、到货、发运），甘特图、表格和概览上都标出来。
+    for code, items in MILESTONES.items():
+        for title, offset, note, reached in items:
+            made = wf.plan_milestone_save(db, owner, {'title': title, 'due_at': day(offset), 'note': note, 'done': reached}, project_id=project_id[code])
+            if reached:
+                db.execute('UPDATE plan_milestones SET done_at=? WHERE id=?', (stamp(offset, 16), made['id']))
     # 记录里的时间跟着事情走：排期记在计划开始前一周，改期记在原定完成那天。
     for row in db.execute("SELECT e.id,e.action,e.detail,c.start_at,c.due_at FROM plan_events e JOIN plan_cards c ON c.id=e.card_id WHERE e.action IN ('update','replan')").fetchall():
         if row['action'] == 'replan':
@@ -586,6 +601,8 @@ def build(path):
             if not kind and row['parent_id']:
                 kind = db.execute('SELECT task_type FROM tasks WHERE id=?', (row['parent_id'],)).fetchone()[0]
             db.execute('UPDATE tasks SET task_type=? WHERE id=?', (kind, row['id']))
+        # 排了负责人和日期、还没做完的步骤，各有一条任务（和正式使用时一样）。
+        wf.plan_tasks_backfill(db, again=True)
         db.execute("INSERT INTO meta VALUES ('playground','1')")
     counts = {}
     with wf.database(path) as db:

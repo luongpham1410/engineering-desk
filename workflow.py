@@ -241,6 +241,12 @@ CREATE TABLE IF NOT EXISTS plan_notes (
 );
 CREATE INDEX IF NOT EXISTS plan_notes_card ON plan_notes(card_id,id);
 CREATE INDEX IF NOT EXISTS plan_notes_open ON plan_notes(project_id,blocker,closed_at);
+CREATE TABLE IF NOT EXISTS plan_milestones (
+    id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL, title TEXT NOT NULL, due_at TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '', done_at TEXT, created_by INTEGER NOT NULL REFERENCES members(id),
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS plan_milestones_project ON plan_milestones(project_id,due_at);
 '''
 
 
@@ -302,6 +308,24 @@ def initialize(path, demo):
                     seed(db)
                 db.execute("INSERT OR REPLACE INTO meta VALUES ('seed_version',?)", (DEMO_SEED_VERSION,))
             backfill_demo_progress(db)
+        plan_tasks_backfill(db)
+
+
+def plan_tasks_backfill(db, again=False):
+    """第五十七版：排了负责人和日期的步骤都在任务页上有一条任务。以前没开自动生成的项目，这里补一次（again 为真时再补一遍）。"""
+    if not again and db.execute("SELECT 1 FROM meta WHERE key='plan_tasks_all'").fetchone():
+        return 0
+    made = 0
+    for project in db.execute("SELECT id,created_by FROM projects WHERE status='active'").fetchall():
+        pid, creator = project[0], project[1]
+        if not db.execute('SELECT 1 FROM plan_flows WHERE project_id=?', (pid,)).fetchone():
+            continue
+        db.execute('UPDATE plan_flows SET auto_tasks=1 WHERE project_id=?', (pid,))
+        for row in db.execute('SELECT id FROM plan_cards WHERE project_id=? ORDER BY seq,id', (pid,)).fetchall():
+            if plan_task_sync(db, creator, row[0]):
+                made += 1
+    db.execute("INSERT OR REPLACE INTO meta VALUES ('plan_tasks_all','1')")
+    return made
 
 
 def ensure_member_discipline(db):
@@ -409,7 +433,7 @@ def migrate(db):
         db.execute("UPDATE drawing_sets SET status='returned' WHERE id IN (SELECT d.set_id FROM drawings d JOIN prior_seals s ON s.drawing_id=d.id)")
         db.execute("UPDATE drawings SET status='returned',stamped_pdf=NULL,stamp_provider=NULL WHERE id IN(SELECT drawing_id FROM prior_seals) OR set_id IN(SELECT set_id FROM drawings WHERE id IN(SELECT drawing_id FROM prior_seals))")
         db.execute("INSERT INTO meta VALUES ('controlled_migration','1')")
-    for table in ('projects','tasks','personal_tasks','members','drawing_sets','drawings','drawing_versions','drawing_signatures','dispatch_requests','nudges','task_comments','task_files','plan_cards','plan_files','plan_notes','plan_flows','plan_templates'):
+    for table in ('projects','tasks','personal_tasks','members','drawing_sets','drawings','drawing_versions','drawing_signatures','dispatch_requests','nudges','task_comments','task_files','plan_cards','plan_files','plan_notes','plan_flows','plan_templates','plan_milestones'):
         for action in ('INSERT','UPDATE','DELETE'):
             db.execute(f"CREATE TRIGGER IF NOT EXISTS rev_{table}_{action} AFTER {action} ON {table} BEGIN UPDATE meta SET value=CAST(value AS INTEGER)+1 WHERE key='state_revision'; END")
     # 第五十四版：还在进行的项目各铺一份标准设计计划（九张卡片）。已归档的项目不动，重新打开时再铺。
@@ -852,6 +876,16 @@ def save_project(db, user, data, project_id=None):
     basis = data.get('hours_basis', old.get('hours_basis', '')) or ''
     require(basis in ('',) + PLAN_BASIS, '请选择有效的工时口径。')
     templates = plan_template_keys(data.get('templates'), db) if isinstance(data.get('templates'), list) else ['standard']
+    # 第五十七版：新建项目时负责人可以直接改每个步骤的日期，键是「阶段:步骤」，值是 [计划开始, 计划完成]。
+    step_dates = {}
+    if not project_id and isinstance(data.get('plan_dates'), dict):
+        for key, pair in list(data['plan_dates'].items())[:300]:
+            if not (isinstance(key, str) and isinstance(pair, (list, tuple)) and len(pair) == 2):
+                continue
+            first, last = plan_date(pair[0], '计划开始'), plan_date(pair[1], '计划完成')
+            require(first and last, '步骤的计划开始和计划完成都要填。')
+            require(first <= last, '步骤的计划开始不能晚于计划完成。')
+            step_dates[key] = (first, last)
     if not project_id:
         gone = {a['key'] for a in plan_areas(db, True) if a['deleted']}
         require(not gone & set(templates), '选的流程已经被删除，请重新选择。', 409)
@@ -888,11 +922,10 @@ def save_project(db, user, data, project_id=None):
         project_id = db.execute('INSERT INTO projects(code,name,description,status,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?)',
                           (code, name, description, status, user['id'], t, t)).lastrowid
         if status == 'active':
-            plan_seed(db, project_id, user['id'], templates, kickoff, basis or 'first', owners)
-            if data.get('auto_tasks'):
-                db.execute('UPDATE plan_flows SET auto_tasks=1 WHERE project_id=?', (project_id,))
-                for row in db.execute('SELECT id FROM plan_cards WHERE project_id=? ORDER BY seq,id', (project_id,)).fetchall():
-                    plan_task_sync(db, user['id'], row[0])
+            plan_seed(db, project_id, user['id'], templates, kickoff, basis or 'first', owners, step_dates)
+            db.execute('UPDATE plan_flows SET auto_tasks=1 WHERE project_id=?', (project_id,))
+            for row in db.execute('SELECT id FROM plan_cards WHERE project_id=? ORDER BY seq,id', (project_id,)).fetchall():
+                plan_task_sync(db, user['id'], row[0])
     if status == 'active':
         plan_seed(db, project_id, user['id'])
     db.execute('UPDATE projects SET reviewer_id=?,approver_id=?,stamper_id=?,due_at=?,kickoff_at=?,hours_basis=? WHERE id=?',(*route.values(),due,kickoff,basis,project_id))
@@ -921,6 +954,8 @@ def check_route(db, route):
 #   长周期物料请购 必须上传请购清单，再走 自审 → 组长校对 → 审核，和预请购的审批一致。
 #   设计提资图、项目图纸  按图纸类型拆成小卡片，各有负责人和日期；小卡片全做完，这张卡片才算完成。
 PLAN_MODES = ('plain', 'shared', 'approval', 'group')
+# 第五十七版：普通步骤和图纸集是同一种步骤，下面都可以分出分支（子步骤），名下都可以交图纸。
+PLAN_BRANCH = ('plain', 'group')
 # 部门的标准流程。管理员可以在「计划」页里改，改过的存在 plan_flows 里 project_id=0 的那一行；没改过就用这一份。
 PLAN_STANDARD = (
     {'key': 'prepare', 'title': '设计准备', 'share': 40, 'steps': (
@@ -1009,6 +1044,7 @@ def plan_date(value, name):
         datetime.strptime(value, '%Y-%m-%d')
     except ValueError as exc:
         raise Problem(f'请填写有效的{name}。') from exc
+    require('2000-01-01' <= value <= '2100-12-31', f'请填写有效的{name}。')
     return value
 
 
@@ -1054,6 +1090,7 @@ def plan_sync_parent(db, parent_id):
         db.execute("UPDATE plan_cards SET status='active',actual_start=?,actual_end='',updated_at=? WHERE id=?", (first or now()[:10], now(), parent_id))
     else:
         db.execute("UPDATE plan_cards SET status='todo',actual_start='',actual_end='',updated_at=? WHERE id=?", (now(), parent_id))
+    plan_task_sync(db, None, parent_id)
 
 
 def plan_update(db, user, card_id, data):
@@ -1064,7 +1101,7 @@ def plan_update(db, user, card_id, data):
     """
     card, project, rights = plan_card(db, user, card_id, write=True)
     require(rights['update'], '只有这张卡片的负责人、组长或项目负责人可以修改。', 403)
-    grouped = card['mode'] == 'group' and bool(db.execute('SELECT 1 FROM plan_cards WHERE parent_id=? LIMIT 1', (card['id'],)).fetchone())
+    grouped = card['mode'] in PLAN_BRANCH and bool(db.execute('SELECT 1 FROM plan_cards WHERE parent_id=? LIMIT 1', (card['id'],)).fetchone())
     owner = card['owner_id']
     if 'owner_id' in data:
         owner = plan_member(db, data['owner_id'])
@@ -1173,7 +1210,7 @@ def plan_action(db, user, card_id, data):
     action = choice(data, 'action', '操作', PLAN_ACTIONS)
     note = text(data, 'note', '说明', 300)
     t, today, status = now(), now()[:10], card['status']
-    grouped = card['mode'] == 'group' and bool(db.execute('SELECT 1 FROM plan_cards WHERE parent_id=? LIMIT 1', (card['id'],)).fetchone())
+    grouped = card['mode'] in PLAN_BRANCH and bool(db.execute('SELECT 1 FROM plan_cards WHERE parent_id=? LIMIT 1', (card['id'],)).fetchone())
     approval, optional = card['mode'] == 'approval', bool(card['optional'])
     on = plan_date(data.get('on'), '日期') or today
     require(on <= today, '实际日期不能晚于今天。')
@@ -1248,12 +1285,12 @@ def plan_add(db, user, data):
     parent = one(db, 'plan_cards', ident(data.get('parent_id'), '卡片'))
     require(can_view_project(db, user, parent['project_id']), '记录不存在或不可访问。', 404)
     project = open_project(db, parent['project_id'])
-    require(parent['mode'] == 'group' and not parent['parent_id'], '只有图纸类的步骤下面可以加图纸卡片。', 409)
+    require(parent['mode'] in PLAN_BRANCH and not parent['parent_id'], '要审批的步骤和共用草稿下面不能分出分支。', 409)
     require(parent['status'] != 'skipped', '这张卡片已标为不需要，请先重新打开。', 409)
     titles = data.get('titles') if isinstance(data.get('titles'), list) else [data.get('title')]
     titles = [str(value).strip() for value in titles if isinstance(value, str) and value.strip()]
-    require(titles, '请填写图纸类型。')
-    require(all(len(value) <= 60 for value in titles), '图纸类型名称不能超过 60 字。')
+    require(titles, '请填写分支名称。')
+    require(all(len(value) <= 60 for value in titles), '分支名称不能超过 60 字。')
     unit = text(data, 'unit', '单元', 60)
     discipline = data.get('discipline') or ''
     require(discipline in ('',) + DESIGN_DISCIPLINES, '请选择有效的专业。')
@@ -1265,7 +1302,7 @@ def plan_add(db, user, data):
     due = plan_date(data.get('due_at'), '计划完成日期')
     require(not (start and due) or start <= due, '计划完成日期不能早于计划开始日期。')
     count, seq = db.execute('SELECT COUNT(*),COALESCE(MAX(seq),0) FROM plan_cards WHERE parent_id=?', (parent['id'],)).fetchone()
-    require(count + len(titles) <= PLAN_SHEETS_MAX, f'一张卡片下面最多 {PLAN_SHEETS_MAX} 张图纸卡片。', 409)
+    require(count + len(titles) <= PLAN_SHEETS_MAX, f'一个步骤下面最多 {PLAN_SHEETS_MAX} 个分支。', 409)
     taken = {(r[0], r[1]) for r in db.execute('SELECT title,unit FROM plan_cards WHERE parent_id=?', (parent['id'],))}
     t, ids = now(), []
     for title in dict.fromkeys(titles):
@@ -1319,11 +1356,53 @@ def plan_note_add(db, user, card_id, data):
     """卡片上的进展备注；blocker 表示这件事卡住了这张卡片，要有人解决。"""
     card, project, rights = plan_card(db, user, card_id, write=True)
     body = text(data, 'body', '备注', 500, True)
-    blocker = 1 if data.get('blocker') else 0
+    blocker = 0  # 第五十七版：卡点功能去掉了，备注就是留言
     note_id = db.execute('INSERT INTO plan_notes(card_id,project_id,author_id,body,blocker,created_at) VALUES (?,?,?,?,?,?)',
                          (card['id'], card['project_id'], user['id'], body, blocker, now())).lastrowid
     db.execute('UPDATE plan_cards SET updated_at=? WHERE id=?', (now(), card['id']))
     return {'id': note_id}
+
+
+def plan_milestones(db, user, index, scope, params):
+    """看得到的项目的里程碑：项目里不是任务的日子（到货、发运、客户验厂），甘特图、表格和概览都要标出来。"""
+    items = rows(db, f'''SELECT id,project_id,title,due_at,note,done_at,updated_at FROM plan_milestones
+        WHERE project_id IN ({scope}) ORDER BY project_id,due_at,id''', params)
+    for item in items:
+        project = index.get(item['project_id'])
+        item['can_edit'] = bool(project and project['status'] != 'closed' and plan_manager(user, project))
+    return items
+
+
+def plan_milestone_save(db, user, data, project_id=None, milestone_id=None):
+    """加一个里程碑，或者改它的名称、日期、说明、到没到。只有项目负责人和管理员可以改；项目里的人都看得到。"""
+    old = one(db, 'plan_milestones', milestone_id) if milestone_id is not None else None
+    project_id = old['project_id'] if old else project_id
+    require(can_view_project(db, user, project_id), '记录不存在或不可访问。', 404)
+    project = open_project(db, project_id)
+    require(plan_manager(user, project), '只有项目负责人或管理员可以改里程碑。', 403)
+    title = text(data, 'title', '里程碑名称', 60, True) if old is None or 'title' in data else old['title']
+    due = plan_date(data.get('due_at'), '里程碑日期') if old is None or 'due_at' in data else old['due_at']
+    require(due, '请填写里程碑的日期。')
+    note = text(data, 'note', '说明', 200) if old is None or 'note' in data else old['note']
+    done = old['done_at'] if old else None
+    if 'done' in data:
+        done = (done or now()) if data.get('done') else None
+    stamp = now()
+    if old:
+        db.execute('UPDATE plan_milestones SET title=?,due_at=?,note=?,done_at=?,updated_at=? WHERE id=?', (title, due, note, done, stamp, old['id']))
+        return {'id': old['id']}
+    require(db.execute('SELECT COUNT(*) FROM plan_milestones WHERE project_id=?', (project_id,)).fetchone()[0] < 60, '一个项目最多 60 个里程碑。', 409)
+    return {'id': db.execute('INSERT INTO plan_milestones(project_id,title,due_at,note,done_at,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)',
+                             (project_id, title, due, note, done, user['id'], stamp, stamp)).lastrowid}
+
+
+def plan_milestone_delete(db, user, milestone_id):
+    old = one(db, 'plan_milestones', milestone_id)
+    require(can_view_project(db, user, old['project_id']), '记录不存在或不可访问。', 404)
+    project = open_project(db, old['project_id'])
+    require(plan_manager(user, project), '只有项目负责人或管理员可以改里程碑。', 403)
+    db.execute('DELETE FROM plan_milestones WHERE id=?', (old['id'],))
+    return {'id': old['id']}
 
 
 def plan_note_close(db, user, note_id, data):
@@ -1433,7 +1512,7 @@ def plan_flow_clean(data):
             if 'kids' in step:
                 kids = step['kids']
                 require(isinstance(kids, list) and len(kids) <= PLAN_KIDS_MAX and all(isinstance(k, dict) for k in kids), f'「{name}」下面最多 {PLAN_KIDS_MAX} 张默认图纸卡片。')
-                item['kids'] = [{'title': text(k, 'title', '图纸类型', 60, True), 'hours': plan_hours_value(k.get('hours', 0))} for k in kids] if mode == 'group' else []
+                item['kids'] = [{'title': text(k, 'title', '图纸类型', 60, True), 'hours': plan_hours_value(k.get('hours', 0))} for k in kids] if mode in PLAN_BRANCH else []
                 require(len({k['title'] for k in item['kids']}) == len(item['kids']), f'「{name}」下面有重复的图纸卡片。')
             out.append(item)
         total = sum(step['weight'] for step in out)
@@ -1603,7 +1682,7 @@ def plan_state(db, user, index, scope, params):
     cards = rows(db, f'''SELECT c.id,c.project_id,c.parent_id,c.phase,c.kind,c.title,c.unit,c.discipline,c.weight,c.seq,c.mode,c.optional,c.guide,c.owner_id,
             c.start_at,c.due_at,c.actual_start,c.actual_end,c.status,c.checker_id,c.reviewer_id,c.flow_note,c.skip_note,c.changes,c.updated_at,c.hours,c.revisions,c.remark,c.checks,
             (SELECT COUNT(*) FROM plan_files f WHERE f.card_id=c.id) AS files,
-            (SELECT COUNT(*) FROM plan_notes n WHERE n.card_id=c.id AND n.blocker=1 AND n.closed_at IS NULL) AS blockers,
+            0 AS blockers,
             (SELECT n.body FROM plan_notes n WHERE n.card_id=c.id ORDER BY n.id DESC LIMIT 1) AS last_note,
             (SELECT n.created_at FROM plan_notes n WHERE n.card_id=c.id ORDER BY n.id DESC LIMIT 1) AS last_note_at,
             (SELECT COUNT(*) FROM drawings d WHERE d.plan_card_id=c.id OR d.set_id IN (SELECT s.id FROM drawing_sets s WHERE s.plan_card_id=c.id)) AS sheets,
@@ -1659,6 +1738,7 @@ def delete_project(db, user, project_id, data=None):
     for table in ('plan_files', 'plan_notes', 'plan_events'):
         db.execute(f'DELETE FROM {table} WHERE card_id IN (SELECT id FROM plan_cards WHERE project_id=?)', (project_id,))
     db.execute('DELETE FROM plan_flows WHERE project_id=?', (project_id,))
+    db.execute('DELETE FROM plan_milestones WHERE project_id=?', (project_id,))
     db.execute('DELETE FROM plan_cards WHERE project_id=? AND parent_id IS NOT NULL', (project_id,))
     db.execute('DELETE FROM plan_cards WHERE project_id=?', (project_id,))
     for row in drawings:
@@ -2173,7 +2253,7 @@ def update_task(db, user, task_id, data):
 
 
 # 第五十六版的计划页也记了几项（哪种看法、甘特图的刻度、改期时后面的步骤跟不跟、工时列）：不在名单里的话，整份设置都存不上。
-UI_PREF_KEYS = {'home', 'tasks', 'nav', 'accent', 'skin', 'fun', 'project', 'planView', 'planGridMode', 'ganttZoom', 'ganttShift', 'planHours'}
+UI_PREF_KEYS = {'home', 'tasks', 'nav', 'accent', 'skin', 'fun', 'project', 'planView', 'planGridMode', 'ganttZoom', 'ganttShift', 'planHours', 'recent', 'taskViews'}
 
 
 def save_overview_prefs(db, user, data):
@@ -2390,7 +2470,7 @@ def plan_sheet_card(db, card):
     """能挂图纸的步骤：图纸卡片（「设计提资图」「项目图纸」下面的每一张），或者还没有分出图纸卡片的图纸步骤本身。"""
     if card['parent_id']:
         return True
-    return card['mode'] == 'group' and not db.execute('SELECT 1 FROM plan_cards WHERE parent_id=? LIMIT 1', (card['id'],)).fetchone()
+    return card['mode'] in PLAN_BRANCH and not db.execute('SELECT 1 FROM plan_cards WHERE parent_id=? LIMIT 1', (card['id'],)).fetchone()
 
 
 def plan_sheet_stats(db, card_id):
@@ -3768,7 +3848,7 @@ def state(db, user):
             'personal_tasks': rows(db, '''SELECT id,title,description,due_at,status,updated_at FROM personal_tasks
                 WHERE owner_id=? ORDER BY status='done',due_at='',due_at,id DESC''',(uid,)),
             'drawings': [permissions_drawing(d, user, index[d['project_id']]) for d in drawings],
-            'sets': packages, 'plan_cards': plan_cards, 'plan_blockers': plan_blockers, 'plan_flows': plan_flows, 'plan_standard': plan_std, 'plan_templates': plan_templates(db), 'plan_kickoff': {'key': PLAN_KICKOFF['key'], 'title': PLAN_KICKOFF['title'], 'steps': [{**s, 'kids': []} for s in PLAN_KICKOFF['steps']]}, 'plan_feed': plan_feed, 'modules': MODULES, 'feed': activity_feed(db, user, scope, params),
+            'sets': packages, 'plan_cards': plan_cards, 'plan_blockers': [], 'plan_milestones': plan_milestones(db, user, index, scope, params), 'plan_flows': plan_flows, 'plan_standard': plan_std, 'plan_templates': plan_templates(db), 'plan_kickoff': {'key': PLAN_KICKOFF['key'], 'title': PLAN_KICKOFF['title'], 'steps': [{**s, 'kids': []} for s in PLAN_KICKOFF['steps']]}, 'plan_feed': plan_feed, 'modules': MODULES, 'feed': activity_feed(db, user, scope, params),
             # 提醒：近两周别人提醒我的，加上今天我已经提醒过谁（按钮据此变成「今天已提醒」）。
             'nudges': rows(db, '''SELECT id,kind,ref_id,from_id,to_id,created_at FROM nudges
                 WHERE (to_id=:uid AND created_at>=:since) OR (from_id=:uid AND created_at>=:today)
@@ -4073,7 +4153,7 @@ def plan_hours_value(value, name='标准工时'):
     return round(float(value), 1)
 
 
-def plan_seed(db, project_id, actor_id, templates=None, kickoff='', basis='first', owners=None):
+def plan_seed(db, project_id, actor_id, templates=None, kickoff='', basis='first', owners=None, dates=None):
     """给一个项目铺上流程的卡片；已经有卡片的项目不动。
 
     templates：['standard'] 或几个专业；kickoff：交底日期，填了就按模板的标准日期把每一步排好；
@@ -4092,8 +4172,8 @@ def plan_seed(db, project_id, actor_id, templates=None, kickoff='', basis='first
         owner = owners.get(phase['key'])
         for step in phase['steps']:
             seq += 1
-            start, due = plan_dates(kickoff, step['offset'], step['days']) if kickoff else ('', '')
-            kids = step['kids'] if step['mode'] == 'group' else []
+            start, due = (dates or {}).get(f"{phase['key']}:{step['key']}") or (plan_dates(kickoff, step['offset'], step['days']) if kickoff else ('', ''))
+            kids = step['kids'] if step['mode'] in PLAN_BRANCH else []
             # 图纸集的日期和负责人由下面的图纸卡片决定，自己不带。
             card_id = db.execute(sql, (project_id, None, phase['key'], step['key'], step['title'], '', step['weight'], seq, step['mode'], 1 if step['optional'] else 0, step['guide'],
                                        None if kids else owner, '' if kids else start, '' if kids else due, 0 if kids else round(step['hours'] * factor, 1),
@@ -4208,7 +4288,7 @@ def plan_restore(db, user, card_id, data):
     values['hours'] = plan_hours_value(values['hours'])
     require(isinstance(values['revisions'], int) and 0 <= values['revisions'] <= 99 and isinstance(values['changes'], int) and 0 <= values['changes'] <= card['changes'], '没有可以撤销的内容。')
     require(isinstance(values['remark'], str) and len(values['remark']) <= 300 and isinstance(values['skip_note'], str) and len(values['skip_note']) <= 300, '没有可以撤销的内容。')
-    grouped = card['mode'] == 'group' and bool(db.execute('SELECT 1 FROM plan_cards WHERE parent_id=? LIMIT 1', (card['id'],)).fetchone())
+    grouped = card['mode'] in PLAN_BRANCH and bool(db.execute('SELECT 1 FROM plan_cards WHERE parent_id=? LIMIT 1', (card['id'],)).fetchone())
     require(not grouped, '这张卡片的进度由下面的图纸卡片决定。', 409)
     db.execute('UPDATE plan_cards SET owner_id=?,start_at=?,due_at=?,actual_start=?,actual_end=?,status=?,hours=?,revisions=?,remark=?,skip_note=?,changes=?,updated_at=? WHERE id=?',
                (*[values[key] for key in PLAN_RESTORE_KEYS], now(), card['id']))
@@ -4239,8 +4319,8 @@ PLAN_TASK_TYPES = {'longlead': 'purchase_requisition', 'requisition': 'purchase_
 
 
 def plan_auto(db, project_id):
-    row = db.execute('SELECT auto_tasks FROM plan_flows WHERE project_id=?', (project_id,)).fetchone()
-    return bool(row and row[0])
+    """第五十七版起不再分项目开关：有计划的项目，排了负责人和日期的步骤都有一条任务。"""
+    return bool(db.execute('SELECT 1 FROM plan_flows WHERE project_id=?', (project_id,)).fetchone())
 
 
 def plan_task_title(db, card):
@@ -4260,13 +4340,15 @@ def plan_task_sync(db, actor_id, card_id, force=False):
     card = dict(row)
     if not (force or plan_auto(db, card['project_id'])):
         return None
-    if card['mode'] == 'group' and db.execute('SELECT 1 FROM plan_cards WHERE parent_id=? LIMIT 1', (card['id'],)).fetchone():
-        return None
+    branched = card['mode'] in PLAN_BRANCH and db.execute('SELECT 1 FROM plan_cards WHERE parent_id=? LIMIT 1', (card['id'],)).fetchone()
     task = db.execute('SELECT * FROM tasks WHERE plan_card_id=? AND auto=1 ORDER BY id LIMIT 1', (card['id'],)).fetchone()
     t = now()
     if card['status'] in ('done', 'skipped'):
         if task and task['status'] != 'done':
             db.execute("UPDATE tasks SET status='done',progress=100,updated_at=? WHERE id=?", (t, task['id']))
+        return None
+    # 有分支的步骤，任务落在各个分支上；分支出现以前已经有的那条任务留着，继续跟着步骤走，步骤完成时一起完成。
+    if branched and task is None:
         return None
     if card['owner_id'] is None or not card['due_at']:
         return None
@@ -4293,7 +4375,7 @@ def plan_task_back(db, user, task, status):
     if not row:
         return
     card, t, today = dict(row), now(), now()[:10]
-    if card['mode'] == 'group' and db.execute('SELECT 1 FROM plan_cards WHERE parent_id=? LIMIT 1', (card['id'],)).fetchone():
+    if card['mode'] in PLAN_BRANCH and db.execute('SELECT 1 FROM plan_cards WHERE parent_id=? LIMIT 1', (card['id'],)).fetchone():
         return
     if status == 'progress' and card['status'] == 'todo':
         db.execute("UPDATE plan_cards SET status='active',actual_start=?,updated_at=? WHERE id=?", (today, t, card['id']))

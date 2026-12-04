@@ -806,6 +806,10 @@ class Handler(BaseHTTPRequestHandler):
                 result = wf.plan_restore(db, user, int(plan_match[1]), data)
             elif method == 'POST' and (plan_match := re.fullmatch(r'/api/plan-notes/([1-9][0-9]{0,14})/reopen', path)):
                 result = wf.plan_note_reopen(db, user, int(plan_match[1]))
+            elif method == 'POST' and (plan_match := re.fullmatch(r'/api/projects/([1-9][0-9]{0,14})/milestones', path)):
+                result = wf.plan_milestone_save(db, user, data, project_id=int(plan_match[1]))
+            elif method in ('PATCH', 'DELETE') and (plan_match := re.fullmatch(r'/api/milestones/([1-9][0-9]{0,14})', path)):
+                result = wf.plan_milestone_delete(db, user, int(plan_match[1])) if method == 'DELETE' else wf.plan_milestone_save(db, user, data, milestone_id=int(plan_match[1]))
             elif method == 'POST' and path == '/api/plan-standard':
                 result = wf.plan_standard_save(db, user, data)
             elif method == 'POST' and path == '/api/plan-templates':

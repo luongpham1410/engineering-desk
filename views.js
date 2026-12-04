@@ -4,7 +4,7 @@
    只读取 state 里已有的记录；唯一的写操作是看板拖动任务，走的是任务详情里同一个接口。 */
 
 // 视图的「页」有四个：全局的 tasks、drawings，以及项目页里的 ptasks、pdrawings。各记各的视图和筛选条件。
-const viewState = {tasks:'check', drawings:'list', ptasks:'list', pdrawings:'func', ptab:'dash', pid:null, group:'due', doneOpen:false,
+const viewState = {tasks:'check', drawings:'list', ptasks:'list', pdrawings:'func', ptab:'dash', pid:null, group:'project', doneOpen:false,
   scale:'month', collapsed:new Set(), openSubs:new Set(), calMonth:null, calDays:new Map(), scoped:false, ganttLeft:null};
 const VIEWS = {
   tasks:[['check','清单','checklist'],['list','表格','table'],['board','看板','board'],['gantt','甘特图','gantt'],['calendar','日历','calendar']],
@@ -26,7 +26,7 @@ const GANTT_LEFT = 380;
 const GANTT_DAY = {week:36, month:16, quarter:6};
 
 function resetViews(){
-  Object.assign(viewState,{tasks:'check',drawings:'list',ptasks:'list',pdrawings:'func',ptab:'dash',pid:null,group:'due',doneOpen:false,scale:'month',calMonth:null,scoped:false,ganttLeft:null});
+  Object.assign(viewState,{tasks:'check',drawings:'list',ptasks:'list',pdrawings:'func',ptab:'dash',pid:null,group:'project',doneOpen:false,scale:'month',calMonth:null,scoped:false,ganttLeft:null});
   viewState.collapsed.clear();
   viewState.calDays.clear();
   viewState.openSubs.clear();

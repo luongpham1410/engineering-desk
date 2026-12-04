@@ -135,7 +135,7 @@ with wf.database(path, write=True) as db:
     check('several drawing cards can be added at once', len(made['ids']) == 3 and card(made['ids'][0])['unit'] == '前 4 台')
     fails('the same drawing type twice in one unit is refused', lambda: wf.plan_add(db, owner, {'parent_id': group, 'title': '框架', 'unit': '前 4 台'}), 409)
     check('the same type in another unit is fine', len(wf.plan_add(db, owner, {'parent_id': group, 'title': '框架', 'unit': '后 4 台', 'discipline': lead['discipline']})['ids']) == 1)
-    fails('cards only go under the two drawing cards', lambda: wf.plan_add(db, owner, {'parent_id': cards['bom']['id'], 'title': '底座'}), 409)
+    fails('a step that needs approval takes no branches', lambda: wf.plan_add(db, owner, {'parent_id': cards['longlead']['id'], 'title': '底座'}), 409)
     fails('the parent takes its dates from the drawing cards', lambda: wf.plan_update(db, owner, group, {'due_at': day(30)}), 409)
     fails('the parent cannot be finished by hand', lambda: wf.plan_action(db, owner, group, {'action': 'done'}), 409)
     a, b, c3 = made['ids']
@@ -159,12 +159,9 @@ with wf.database(path, write=True) as db:
     note = wf.plan_note_add(db, designer, cards['bom']['id'], {'body': '消防方案未确定，BOM 无法定稿', 'blocker': True})
     st = wf.state(db, owner)
     row = next(c for c in st['plan_cards'] if c['id'] == cards['bom']['id'])
-    check('an open blocker shows on the card and in the list', row['blockers'] == 1 and any(n['id'] == note['id'] for n in st['plan_blockers']))
+    check('the blockers function is gone: a note flagged as a blocker is kept as a plain comment', row['blockers'] == 0 and st['plan_blockers'] == [] and wf.one(db, 'plan_notes', note['id'])['blocker'] == 0)
     check('the latest note travels with the card', row['last_note'].startswith('消防'))
-    fails('a stranger cannot resolve a blocker', lambda: wf.plan_note_close(db, outsider, note['id'], {}), 404)
-    wf.plan_note_close(db, owner, note['id'], {'note': '客户已确认消防方案'})
-    check('resolving clears it from the open list', not any(n['id'] == note['id'] for n in wf.state(db, owner)['plan_blockers']))
-    fails('a blocker cannot be resolved twice', lambda: wf.plan_note_close(db, owner, note['id'], {}), 409)
+    fails('a plain comment cannot be resolved like a blocker', lambda: wf.plan_note_close(db, owner, note['id'], {}), 409)
     plain = wf.plan_note_add(db, designer, cards['bom']['id'], {'body': '11 月 17 日：图纸已提交，等待返资'})
     fails('only the author or the project lead deletes a note', lambda: wf.plan_note_delete(db, lead, plain['id']), 403)
     wf.plan_note_delete(db, designer, plain['id'])
@@ -290,7 +287,7 @@ with wf.database(path, write=True) as db:
     taken = {designer['id'], proj['reviewer_id'], proj['approver_id'], proj['stamper_id']}
     checker = next(r[0] for r in db.execute('SELECT id FROM members WHERE active=1 ORDER BY id') if r[0] not in taken)
     base = {'project_id': pid, 'title': '联动检查图', 'description': '', 'checker_id': checker}
-    fails('a step that is not a drawing step takes no drawings', lambda: wf.create_drawing(db, designer, {**base, 'code': 'PL-000', 'task_id': f"s:{cards['bom']['id']}"}), 409)
+    fails('a step that needs approval takes no drawings', lambda: wf.create_drawing(db, designer, {**base, 'code': 'PL-000', 'task_id': f"s:{cards['longlead']['id']}"}), 409)
     fails('someone who does not own the step cannot file drawings under it', lambda: wf.link_plan_card(db, outsider, pid, sheet), 403)
     check('refused links leave the step not started', card(sheet)['status'] == 'todo')
     d1 = wf.create_drawing(db, designer, {**base, 'code': 'PL-001', 'task_id': f's:{sheet}'})
@@ -419,11 +416,7 @@ with wf.database(path, write=True) as db:
     check('editing a template leaves existing projects alone', card(next(c for c in row6 if c['kind'] == 'hbuy')['id'])['hours'] == 0)
     # 卡点撤销
     wf.plan_note_add(db, designer, pack['id'], {'body': '等唛头', 'blocker': True})
-    nid = db.execute('SELECT id FROM plan_notes WHERE card_id=? ORDER BY id DESC LIMIT 1', (pack['id'],)).fetchone()[0]
-    wf.plan_note_close(db, designer, nid, {})
-    fails('someone else cannot reopen my resolved blocker', lambda: wf.plan_note_reopen(db, owner, nid), 409)
-    wf.plan_note_reopen(db, designer, nid)
-    check('a resolved blocker can be put back', wf.one(db, 'plan_notes', nid)['closed_at'] is None)
+    check('a comment on a branch is stored', db.execute('SELECT blocker FROM plan_notes WHERE card_id=? ORDER BY id DESC LIMIT 1', (pack['id'],)).fetchone()[0] == 0)
     for t in wf.rows(db, 'SELECT id FROM tasks WHERE project_id=? ORDER BY id DESC', (sixth,)):
         db.execute('DELETE FROM tasks WHERE id=?', (t['id'],))
     wf.delete_project(db, owner, sixth, {'confirm': 'PLAN-T-6'})
@@ -497,6 +490,59 @@ with wf.database(path, write=True) as db:
     check('plan view choices are saved with the account', kept['ui']['planView'] == 'gantt' and kept['ui']['ganttZoom'] == 'week')
     fails('an unknown interface setting is still refused', lambda: wf.save_overview_prefs(db, owner, {'ui': {'whatever': 1}}))
 
+    # ---- 第五十七版：里程碑、普通步骤下的分支、新建项目时改日期、新的界面设置 ----
+    ms = wf.plan_milestone_save(db, owner, {'title': '设备到货', 'due_at': day(12), 'note': '到货后装配'}, project_id=new_id)['id']
+    seen = wf.plan_milestones(db, owner, {new_id: wf.one(db, 'projects', new_id)}, ':p0', {'p0': new_id})
+    check('a milestone is stored with its date and the project lead can edit it', [(x['title'], x['due_at'], x['done_at'], x['can_edit']) for x in seen] == [('设备到货', day(12), None, True)])
+    seen = wf.plan_milestones(db, designer, {pid: wf.one(db, 'projects', pid)}, ':p0', {'p0': new_id})
+    check('other people see a milestone without the right to edit it', [x['can_edit'] for x in seen] == [False])
+    fails('someone outside the project cannot add a milestone', lambda: wf.plan_milestone_save(db, outsider, {'title': '发运', 'due_at': day(30)}, project_id=new_id), 404)
+    fails('a designer on the project cannot add a milestone', lambda: wf.plan_milestone_save(db, designer, {'title': '发运', 'due_at': day(30)}, project_id=pid), 403)
+    fails('a milestone needs a date', lambda: wf.plan_milestone_save(db, owner, {'title': '发运'}, project_id=new_id))
+    fails('a milestone needs a name', lambda: wf.plan_milestone_save(db, owner, {'title': ' ', 'due_at': day(30)}, project_id=new_id))
+    wf.plan_milestone_save(db, owner, {'done': True}, milestone_id=ms)
+    row = wf.one(db, 'plan_milestones', ms)
+    check('marking a milestone reached keeps its name and date', bool(row['done_at']) and (row['title'], row['due_at'], row['note']) == ('设备到货', day(12), '到货后装配'))
+    wf.plan_milestone_save(db, owner, {'due_at': day(20), 'done': False}, milestone_id=ms)
+    row = wf.one(db, 'plan_milestones', ms)
+    check('a milestone can be moved and reopened', (row['due_at'], row['done_at']) == (day(20), None))
+    spare = wf.plan_milestone_save(db, owner, {'title': '发运', 'due_at': day(40)}, project_id=new_id)['id']
+    wf.plan_milestone_delete(db, owner, spare)
+    check('a milestone can be deleted', db.execute('SELECT COUNT(*) FROM plan_milestones WHERE project_id=?', (new_id,)).fetchone()[0] == 1)
+    fresh = {c['kind']: c for c in wf.rows(db, 'SELECT * FROM plan_cards WHERE project_id=? AND parent_id IS NULL', (new_id,))}
+    twigs = wf.plan_add(db, owner, {'parent_id': fresh['cost']['id'], 'titles': ['内部评审', '客户评审']})['ids']
+    check('a simple step takes branches', len(twigs) == 2 and wf.one(db, 'plan_cards', twigs[0])['parent_id'] == fresh['cost']['id'] and fresh['cost']['mode'] == 'plain')
+    fails('a branch takes no branches of its own', lambda: wf.plan_add(db, owner, {'parent_id': twigs[0], 'titles': ['再分']}), 409)
+    dated = wf.save_project(db, owner, {'code': 'PLAN-T-D', 'name': '改日期项目', 'description': '', 'status': 'active', 'kickoff_at': day(0),
+                                        'plan_dates': {'prepare:dfmea': [day(10), day(14)], 'nowhere:none': [day(1), day(2)]}})
+    spans = {c['kind']: (c['start_at'], c['due_at']) for c in wf.rows(db, 'SELECT * FROM plan_cards WHERE project_id=? AND parent_id IS NULL', (dated,))}
+    check('step dates edited while creating a project are saved; the others keep the standard dates', spans['dfmea'] == (day(10), day(14)) and all(spans['cost']))
+    fails('a step cannot start after it ends when a project is created', lambda: wf.save_project(db, owner, {'code': 'PLAN-T-E', 'name': '日期反了', 'description': '', 'status': 'active', 'kickoff_at': day(0), 'plan_dates': {'prepare:dfmea': [day(5), day(1)]}}))
+    kept = wf.save_overview_prefs(db, owner, {'ui': {'recent': [dated, new_id], 'taskViews': {'tasks': ['gantt']}}})
+    check('recent projects and kept task views are saved with the account', kept['ui']['recent'] == [dated, new_id] and kept['ui']['taskViews'] == {'tasks': ['gantt']})
+
+    # ---- 第五十七版：步骤不用开关就有任务；有分支的步骤，原来那条任务跟着步骤走 ----
+    plain = {c['kind']: c for c in wf.rows(db, 'SELECT * FROM plan_cards WHERE project_id=? AND parent_id IS NULL', (dated,))}
+    step_task = lambda card_id: db.execute('SELECT * FROM tasks WHERE plan_card_id=? AND auto=1', (card_id,)).fetchone()  # noqa: E731
+    check('an unassigned step has no task', step_task(plain['dfmea']['id']) is None)
+    wf.plan_update_card(db, owner, plain['dfmea']['id'], {'owner_id': designer['id']})
+    made = step_task(plain['dfmea']['id'])
+    check('assigning a step puts it on the Tasks page without any switch', made is not None and (made['assignee_id'], made['due_at'], made['status']) == (designer['id'], day(14), 'pending'))
+    kids = wf.plan_add(db, owner, {'parent_id': plain['dfmea']['id'], 'titles': ['团队评审', '客户评审'], 'owner_id': designer['id'], 'due_at': day(14)})['ids']
+    check('each branch gets its own task', all(step_task(k) is not None for k in kids))
+    check('the task made before the step had branches stays open', step_task(plain['dfmea']['id'])['status'] != 'done')
+    for k in kids:
+        wf.plan_action(db, designer, k, {'action': 'start'})
+        wf.plan_action(db, designer, k, {'action': 'done'})
+    check('finishing every branch finishes the step and its own task', wf.one(db, 'plan_cards', plain['dfmea']['id'])['status'] == 'done' and step_task(plain['dfmea']['id'])['status'] == 'done' and all(step_task(k)['status'] == 'done' for k in kids))
+    db.execute('UPDATE plan_cards SET owner_id=? WHERE id=?', (designer['id'], plain['cost']['id']))
+    db.execute("DELETE FROM meta WHERE key='plan_tasks_all'")
+    count = wf.plan_tasks_backfill(db)
+    check('the one-time catch-up gives older assigned steps a task', count >= 1 and step_task(plain['cost']['id']) is not None)
+    check('the catch-up runs once', wf.plan_tasks_backfill(db) == 0)
+
+    fails('a plan date with a half-typed year is refused', lambda: wf.plan_update_card(db, owner, plain['requisition']['id'], {'due_at': '0002-12-18'}))
+
     # ---- 归档后只读 ----
     db.execute("UPDATE projects SET status='closed' WHERE id=?", (pid,))
     fails('an archived project is read only', lambda: wf.plan_action(db, owner, cards['bom']['id'], {'action': 'start'}), 409)
@@ -504,6 +550,7 @@ with wf.database(path, write=True) as db:
     db.execute("UPDATE projects SET status='active' WHERE id=?", (pid,))
     wf.delete_project(db, owner, new_id, {'confirm': 'PLAN-T-1'})
     check('deleting a project removes its plan', not db.execute('SELECT 1 FROM plan_cards WHERE project_id=?', (new_id,)).fetchone())
+    check('deleting a project removes its milestones', not db.execute('SELECT 1 FROM plan_milestones WHERE project_id=?', (new_id,)).fetchone())
     db.rollback()
 
 print(f'{sum(ok)}/{len(ok)} checks passed')
