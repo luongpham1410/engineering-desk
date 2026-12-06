@@ -463,7 +463,7 @@ function render(){
   const moreNav = [...(canViewDirectory() ? ['members'] : []),...(canSearchGeneral() || typeof libView==='function' ? ['general'] : []),'contracts'];
   // 侧栏「新建」：四个发起动作在任何页面都够得着，页面标题区只留本页的主操作。
   const hasActive = state.projects.some(p => p.status !== 'closed');
-  const create = [canRootTask() && hasActive ? ['派发任务','new-task','task'] : null, typeof canProject==='function' && canProject() ? ['新建项目','new-project','folder'] : null, canDraw() && hasActive ? ['上传图纸包','drawing-batch','folder'] : null, canDraw() && hasActive ? ['新建单张图纸','new-drawing','file'] : null, ['新建个人任务','new-personal','clock']].filter(Boolean);
+  const create = [canRootTask() && hasActive ? ['派发任务','new-task','task'] : null, typeof canProject==='function' && canProject() ? ['新建项目','new-project','folder'] : null, canDraw() && hasActive ? ['上传文件','drawing-batch','upload'] : null, canDraw() && hasActive ? ['新建单张图纸','new-drawing','file'] : null, ['新建个人任务','new-personal','clock']].filter(Boolean);
   // 外壳照 Jira 的排法：顶栏左边是收起按钮和名称，中间是搜索和「新建」，右边是工具和账号；侧栏是页面、项目列表、资料三段。
   // 快捷操作只有这一个按钮：点开是全部新建动作。「连续翻图」没人用，第三十七版从这里去掉了（图纸包和项目里仍然可以翻图）。
   const menuItem = ([text,action,symbol]) => `<button type="button" class="menu-item" role="menuitem" data-action="${action}">${icon(symbol)}<span>${text}</span></button>`;

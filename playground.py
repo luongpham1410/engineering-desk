@@ -429,6 +429,62 @@ def plan_samples(db, project_id, person):
             db.execute('UPDATE plan_events SET created_at=? WHERE id=?', (found[1] + 'T16:30:00', row['id']))
 
 
+def rebalance(db):
+    """第五十八版：一个人通常同时在两三个项目里，样例里不能一个人挂五六个项目。
+
+    算每个人手上「还没做完的事」分布在几个进行中的项目里：步骤（叶子卡片）和手工派的任务都算。
+    成员和组长超过 3 个时，把他在事情最少的那几个项目里的活交给同组里项目还少的人（先找已经在这个项目里的）。
+    名下有没盖完章图纸的项目不动（图纸的设计人换不了）；林新、唐工是专门用来看「内容很少」的样例，不参与。
+    """
+    from collections import defaultdict
+    keep_out = {27, 28}
+    cap = {'member': 3, 'lead': 3}
+    people = {r['id']: dict(r) for r in wf.rows(db, "SELECT * FROM members WHERE active=1 AND role IN ('member','lead')")}
+
+    def load():
+        work = defaultdict(lambda: defaultdict(list))
+        for c in wf.rows(db, "SELECT c.id,c.project_id,c.owner_id FROM plan_cards c JOIN projects p ON p.id=c.project_id WHERE p.status='active' AND c.status IN ('todo','active') "
+                            "AND c.owner_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM plan_cards k WHERE k.parent_id=c.id)"):
+            work[c['owner_id']][c['project_id']].append(('card', c['id']))
+        for t in wf.rows(db, "SELECT t.id,t.project_id,t.assignee_id FROM tasks t JOIN projects p ON p.id=t.project_id WHERE p.status='active' AND t.status<>'done' AND t.auto=0 AND t.assignee_id IS NOT NULL"):
+            work[t['assignee_id']][t['project_id']].append(('task', t['id']))
+        fixed = defaultdict(set)
+        for r in db.execute("SELECT author_id,project_id FROM drawings WHERE status<>'stamped' UNION SELECT author_id,project_id FROM drawing_sets WHERE status<>'stamped'").fetchall():
+            fixed[r[0]].add(r[1])
+        for r in db.execute("SELECT t.assignee_id,t.project_id FROM tasks t WHERE EXISTS (SELECT 1 FROM drawings d WHERE d.task_id=t.id) OR EXISTS (SELECT 1 FROM drawing_sets s WHERE s.task_id=t.id)").fetchall():
+            fixed[r[0]].add(r[1])
+        return work, fixed
+
+    for _ in range(60):
+        work, fixed = load()
+        over = [(pid, len(work[pid]) - cap[people[pid]['role']]) for pid in people if pid not in keep_out and len(work[pid]) > cap[people[pid]['role']]]
+        if not over:
+            break
+        moved = False
+        for who, extra in sorted(over, key=lambda x: -x[1]):
+            projects = sorted((p for p in work[who] if p not in fixed[who]), key=lambda p: len(work[who][p]))
+            for project in projects[:extra]:
+                team = people[who]['team']
+                pool = [m for m in people.values() if m['id'] not in keep_out and m['id'] != who and m['team'] == team and m['role'] == 'member'
+                        and (project in work[m['id']] or len(work[m['id']]) < 3)]
+                if not pool:
+                    continue
+                pool.sort(key=lambda m: (project not in work[m['id']], len(work[m['id']]), m['id']))
+                to = pool[0]['id']
+                for kind, item in work[who][project]:
+                    if kind == 'card':
+                        db.execute('UPDATE plan_cards SET owner_id=? WHERE id=?', (to, item))
+                        wf.plan_task_sync(db, None, item)
+                    else:
+                        db.execute('UPDATE tasks SET assignee_id=?,received_at=NULL WHERE id=?', (to, item))
+                moved = True
+                break
+            if moved:
+                break
+        if not moved:
+            break
+
+
 def build(path):
     path = Path(path)
     wf.initialize(path, True)
@@ -603,6 +659,7 @@ def build(path):
             db.execute('UPDATE tasks SET task_type=? WHERE id=?', (kind, row['id']))
         # 排了负责人和日期、还没做完的步骤，各有一条任务（和正式使用时一样）。
         wf.plan_tasks_backfill(db, again=True)
+        rebalance(db)
         db.execute("INSERT INTO meta VALUES ('playground','1')")
     counts = {}
     with wf.database(path) as db:

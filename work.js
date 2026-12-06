@@ -550,7 +550,7 @@ function wkSheet(p){
     const sum = hours ? planTop(p.id,ph.key).flatMap(c=>planGrouped(c) ? planKids(c.id) : [c]).reduce((s,c)=>s+(c.hours || 0),0) : 0;
     return `<tr class="xs-ph"><th colspan="${cols}"><span class="xs-ph-in"><span class="fp-ph-no">${i+1}</span><strong>${esc(ph.title)}</strong><small>占项目 ${ph.share}%</small>${sum ? `<small>${sum} 工时</small>` : ''}<span class="grow"></span>${pctBar(planPhasePct(p.id,ph.key),'fp-ph-bar')}<b>${planPhasePct(p.id,ph.key)}%</b></span></th></tr>${html}`;
   }).join('');
-  return `<div class="xs-scroll" tabindex="0" role="region" aria-label="计划表"><table class="xs-t${hours ? ' has-hours' : ''}"><colgroup><col class="xs-c-name"><col class="xs-c-own"><col class="xs-c-d"><col class="xs-c-d"><col class="xs-c-st">${hours ? '<col class="xs-c-h"><col class="xs-c-h">' : ''}<col class="xs-c-rm"><col class="xs-c-act"></colgroup>${head}<tbody>${body}</tbody></table></div><p class="xs-hint">${icon('edit')}<span>格子可以直接改，改完自动保存；改错了点上面的撤销。</span></p>`;
+  return `<div class="xs-scroll" tabindex="0" role="region" aria-label="计划表"><table class="xs-t${hours ? ' has-hours' : ''}"><colgroup><col class="xs-c-name"><col class="xs-c-own"><col class="xs-c-d"><col class="xs-c-d"><col class="xs-c-st">${hours ? '<col class="xs-c-h"><col class="xs-c-h">' : ''}<col class="xs-c-rm"><col class="xs-c-act"></colgroup>${head}<tbody>${body}</tbody></table></div><p class="xs-hint">${icon('edit')}<span>格子可以直接改，改完自动保存。</span></p>`;
 }
 
 /* ---- 一个步骤展开以后：清单、任务、图纸、文件、进展和卡点都在这一块 ---- */

@@ -50,6 +50,7 @@ SIGN_ROLE_NAMES = {'design': '设计', 'check': '标准化', 'review': '审核',
 # keeping one upload from exhausting the server, not about drawing complexity.
 MAX_FILE = 200 * 1024 * 1024
 MAX_BATCH = 300
+# 审签要在图框里签名、盖章，只有这些图纸格式走得通；其他文件由界面归到步骤或任务的附件里（第五十八版）。
 FILE_TYPES = {'.pdf', '.dwg', '.dxf', '.step', '.stp', '.sldprt', '.sldasm', '.slddrw'}
 # Formats that the local CAD pipeline turns into a reviewable PDF.
 CONVERTIBLE = {'.dwg'}
@@ -890,7 +891,8 @@ def save_project(db, user, data, project_id=None):
         gone = {a['key'] for a in plan_areas(db, True) if a['deleted']}
         require(not gone & set(templates), '选的流程已经被删除，请重新选择。', 409)
     owners = data.get('owners') if isinstance(data.get('owners'), dict) else {}
-    owners = {str(key): plan_member(db, value) for key, value in owners.items() if value not in (None, '')}
+    # 第五十八版：键可以是阶段（这一段的步骤都交给他），也可以是「阶段:步骤」或「阶段:步骤:第几个分支」（一步一个人）。
+    owners = {str(key): plan_member(db, value) for key, value in list(owners.items())[:400] if value not in (None, '')}
     route = {key: ident(data.get(key, old.get(key)), key, optional=True) for key in ROUTE}
     if any(route.values()):
         check_route(db, route)
@@ -1096,8 +1098,8 @@ def plan_sync_parent(db, parent_id):
 def plan_update(db, user, card_id, data):
     """改负责人、计划日期；图纸类型卡片还能改名称、单元和专业。
 
-    计划日期第一次填、或者还没开始时调整，不用写原因。卡片已经开始、或者原定的完成日期已经过了再改，
-    就算一次「改期」：必须写原因，卡片上的改期次数加一，原来靠表格备注里写「延期 2 次」的事在这里有了记录。
+    计划日期随时可以改，不用写原因。卡片已经开始、或者原定的完成日期已经过了再改，
+    就算一次「改期」：卡片上的改期次数加一，原来靠表格备注里写「延期 2 次」的事在这里有了记录。
     """
     card, project, rights = plan_card(db, user, card_id, write=True)
     require(rights['update'], '只有这张卡片的负责人、组长或项目负责人可以修改。', 403)
@@ -1124,7 +1126,7 @@ def plan_update(db, user, card_id, data):
     reason = text(data, 'reason', '改期原因', 200)
     today = now()[:10]
     replan = bool(card['due_at']) and due != card['due_at'] and (card['status'] != 'todo' or card['due_at'] < today)
-    require(not replan or reason, '这张卡片已经开始或已过原定日期，改期需要写明原因。')
+    # 第五十八版：改期不再要求写原因（写了照样记下来）；改期次数照记。
     notes = []
     if moved:
         new = f"{start or '未定'} 至 {due or '未定'}"
@@ -2253,7 +2255,7 @@ def update_task(db, user, task_id, data):
 
 
 # 第五十六版的计划页也记了几项（哪种看法、甘特图的刻度、改期时后面的步骤跟不跟、工时列）：不在名单里的话，整份设置都存不上。
-UI_PREF_KEYS = {'home', 'tasks', 'nav', 'accent', 'skin', 'fun', 'project', 'planView', 'planGridMode', 'ganttZoom', 'ganttShift', 'planHours', 'recent', 'taskViews'}
+UI_PREF_KEYS = {'home', 'tasks', 'nav', 'accent', 'skin', 'fun', 'project', 'planView', 'planGridMode', 'ganttZoom', 'ganttShift', 'planHours', 'recent', 'taskViews', 'projectsView2'}
 
 
 def save_overview_prefs(db, user, data):
@@ -2625,6 +2627,43 @@ def prepare_folder(db, user, data):
     db.execute("UPDATE drawing_sets SET status='draft',revision=revision+1,updated_at=? WHERE id=?", (now(), set_id))
     db.execute("UPDATE drawings SET status='draft' WHERE set_id=?", (set_id,))
     return {'set_id': set_id, 'token': token}
+
+
+def draft_discard(db, user, drawing_id):
+    """第五十八版：传错了的草稿图纸可以拿掉。
+
+    只限还没送审过的图纸包里的图纸：送审过的图纸要留着审签记录，不能删。包里最后一张也拿掉以后，空包一起删。
+    """
+    d = one(db, 'drawings', drawing_id)
+    open_project(db, d['project_id'])
+    require(d['author_id'] == user['id'] or manages(user), '只有上传的人可以移除草稿。', 403)
+    require(bool(d['set_id']), '单张图纸不能在这里移除。', 409)
+    s = one(db, 'drawing_sets', d['set_id'])
+    sent = db.execute("SELECT 1 FROM set_events WHERE set_id=? AND action IN ('submitted','restarted') LIMIT 1", (s['id'],)).fetchone()
+    require(s['status'] == 'draft' and d['status'] == 'draft' and not sent, '这份图纸已经送审过，不能移除；要改请上传新版本。', 409)
+    tables = [r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
+    for table in tables:
+        if table != 'drawings' and any(c[1] == 'drawing_id' for c in db.execute(f'PRAGMA table_info("{table}")').fetchall()):
+            db.execute(f'DELETE FROM "{table}" WHERE drawing_id=?', (d['id'],))
+    db.execute("DELETE FROM stage_signoffs WHERE kind='drawing' AND item_id=?", (d['id'],))
+    db.execute('DELETE FROM drawings WHERE id=?', (d['id'],))
+    plan = db.execute('SELECT * FROM folder_uploads WHERE set_id=?', (s['id'],)).fetchone()
+    if plan:
+        expected, received = json.loads(plan['expected']), json.loads(plan['received'])
+        for key in [k for k, v in received.items() if v == d['id']]:
+            received.pop(key, None)
+            expected.pop(key, None)
+        db.execute('UPDATE folder_uploads SET expected=?,received=? WHERE set_id=?', (json.dumps(expected), json.dumps(received), s['id']))
+    left = db.execute('SELECT COUNT(*) FROM drawings WHERE set_id=?', (s['id'],)).fetchone()[0]
+    if not left:
+        db.execute('DELETE FROM folder_uploads WHERE set_id=?', (s['id'],))
+        db.execute('DELETE FROM set_events WHERE set_id=?', (s['id'],))
+        db.execute('DELETE FROM drawing_bundles WHERE set_id=?', (s['id'],))
+        db.execute("DELETE FROM stage_signoffs WHERE kind='set' AND item_id=?", (s['id'],))
+        db.execute('DELETE FROM drawing_sets WHERE id=?', (s['id'],))
+    else:
+        db.execute('UPDATE drawing_sets SET updated_at=? WHERE id=?', (now(), s['id']))
+    return {'ok': True, 'left': left}
 
 
 def submit_set(db, user, set_id, note='', token=None, revision=None):
@@ -4169,8 +4208,8 @@ def plan_seed(db, project_id, actor_id, templates=None, kickoff='', basis='first
     sql = ('INSERT INTO plan_cards(project_id,parent_id,phase,kind,title,discipline,weight,seq,mode,optional,guide,owner_id,start_at,due_at,hours,offset_days,span_days,created_by,created_at,updated_at) '
            'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
     for phase in phases:
-        owner = owners.get(phase['key'])
         for step in phase['steps']:
+            owner = owners.get(f"{phase['key']}:{step['key']}", owners.get(phase['key']))
             seq += 1
             start, due = (dates or {}).get(f"{phase['key']}:{step['key']}") or (plan_dates(kickoff, step['offset'], step['days']) if kickoff else ('', ''))
             kids = step['kids'] if step['mode'] in PLAN_BRANCH else []
@@ -4180,7 +4219,7 @@ def plan_seed(db, project_id, actor_id, templates=None, kickoff='', basis='first
                                        step['offset'], step['days'], actor_id, t, t)).lastrowid
             for n, kid in enumerate(kids, 1):
                 db.execute(sql, (project_id, card_id, phase['key'], 'sheet', kid['title'], disciplines.get(phase['key'], ''), 0, n, 'plain', 0, '',
-                                 owner, start, due, round(kid['hours'] * factor, 1), step['offset'], step['days'], actor_id, t, t))
+                                 owners.get(f"{phase['key']}:{step['key']}:{n}", owner), start, due, round(kid['hours'] * factor, 1), step['offset'], step['days'], actor_id, t, t))
     db.execute('INSERT OR REPLACE INTO plan_flows(project_id,phases,custom,updated_by,updated_at,templates) VALUES (?,?,0,?,?,?)',
                (project_id, json.dumps([{'key': p['key'], 'title': p['title'], 'share': p['share']} for p in phases], ensure_ascii=False), actor_id, t,
                 '' if keys == ['standard'] else json.dumps(keys)))
@@ -4359,7 +4398,7 @@ def plan_task_sync(db, actor_id, card_id, force=False):
         task_id = insert_dispatched_task(db, card['project_id'], None, title, card['guide'] or '', card['owner_id'], actor_id, card['due_at'], status, PLAN_TASK_TYPES.get(kind, ''))
         db.execute('UPDATE tasks SET plan_card_id=?,auto=1 WHERE id=?', (card['id'], task_id))
         return task_id
-    received = task['received_at'] if task['assignee_id'] == card['owner_id'] else (t if card['owner_id'] == actor_id else None)
+    received = (task['received_at'] or (t if card['owner_id'] == actor_id and status == 'progress' else None)) if task['assignee_id'] == card['owner_id'] else (t if card['owner_id'] == actor_id else None)
     new_status = status if task['status'] == 'done' or (task['status'] == 'pending' and status == 'progress') else task['status']
     if (task['assignee_id'], task['due_at'], task['title'], task['status']) != (card['owner_id'], card['due_at'], title, new_status):
         db.execute('UPDATE tasks SET assignee_id=?,due_at=?,title=?,status=?,progress=CASE WHEN ?=\'done\' THEN 100 WHEN status=\'done\' THEN 0 ELSE progress END,received_at=?,updated_at=? WHERE id=?',

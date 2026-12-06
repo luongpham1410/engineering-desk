@@ -560,7 +560,7 @@ function taskBoard(items,page='tasks'){
   // 每一段的开头把项目亮出来：封面、名称、编号、几条任务，右边是这个项目的进度。点名称出项目弹窗。
   const head = (key,list) => {
     const p = key==='personal' ? null : fromId(state.projects,key);
-    if(!p) return `<h3 class="kb-pj"><span class="kb-grip" title="拖动调整顺序" aria-hidden="true">${icon('grip')}</span><strong>${key==='personal' ? '个人任务' : esc(projectName(Number(key)))}</strong><b>${list.length}</b></h3>`;
+    if(!p) return `<h3 class="kb-pj"><span class="kb-grip" title="拖动调整顺序" aria-hidden="true">${icon('grip')}</span><strong>${key==='personal' ? '我的个人任务' : esc(projectName(Number(key)))}</strong><b>${list.length}</b></h3>`;
     const percent = projectPercent(p);
     return `<h3 class="kb-pj"><span class="kb-grip" title="拖动调整顺序" aria-hidden="true">${icon('grip')}</span><button type="button" class="kb-pjname" data-action="project" data-id="${p.id}" title="${esc(p.name)}">${projectTile(p)}<strong>${esc(p.name)}</strong></button><span class="mono">${esc(p.code)}</span><b>${list.length}</b><span class="kb-pjpct">${pctBar(percent)}<span>${percent}%</span></span></h3>`;
   };
@@ -577,7 +577,9 @@ function calItem(e){
   const kind = !show.type ? '' : t?.task_type ? taskTypeLabel(t.task_type) : ({'view-plan-card':'步骤',project:'项目截止',personal:'个人任务'})[e.action] || '';
   // 计划步骤的名称各个项目都一样（「物料清单」「输出文件夹」），不写项目分不清是哪个的；没打开「项目」那一行时把项目名接在后面。
   const name = e.tail && !proj ? `${e.title} · ${e.tail}` : e.title;
-  const tip = `${esc(name)}${m ? `｜${esc(m.name)}` : ''}`;
+  // 悬停提示是拼起来的一整句，界面是英文时词典对不上，这里先把名称换成英文再拼。
+  const tr = s => window.I18N && I18N.lang()==='en' ? I18N.t(String(s)) : s;
+  const tip = `${esc(e.tail && !proj ? `${tr(e.title)} · ${tr(e.tail)}` : tr(e.title))}${m ? `｜${esc(m.name)}` : ''}`;
   if(!proj && !kind) return `<button type="button" class="cal-item ${e.tone}" data-action="${e.action}" data-id="${e.id}" title="${tip}">${e.symbol ? icon(e.symbol) : ''}<span class="ci-t">${esc(name)}</span>${m ? `<span class="ci-who">${avatar(m)}</span>` : ''}</button>`;
   // 打开了「项目」或「类型」：一条一张小卡片，一行只写一件事（名称、项目、谁和类型），不再把几样东西挤在一行里各截一半。
   const meta = m || kind ? `<span class="ci-l ci-meta">${m ? `${avatar(m)}<span>${esc(m.name)}</span>` : ''}${kind ? `<span class="ci-kind">${kind}</span>` : ''}</span>` : '';

@@ -64,9 +64,8 @@ with wf.database(path, write=True) as db:
     check('before the card starts, the owner can adjust the date without a reason', card(cards['cost']['id'])['due_at'] == day(6) and card(cards['cost']['id'])['changes'] == 0)
     wf.plan_action(db, designer, cards['cost']['id'], {'action': 'start', 'on': day(-3)})
     check('starting records the actual start date', card(cards['cost']['id'])['actual_start'] == day(-3) and card(cards['cost']['id'])['status'] == 'active')
-    fails('once started, moving the date needs a reason', lambda: wf.plan_update(db, designer, cards['cost']['id'], {'due_at': day(9)}))
-    wf.plan_update(db, designer, cards['cost']['id'], {'due_at': day(9), 'reason': '客户报价晚到'})
-    check('a replan with a reason is counted', card(cards['cost']['id'])['changes'] == 1 and card(cards['cost']['id'])['due_at'] == day(9))
+    wf.plan_update(db, designer, cards['cost']['id'], {'due_at': day(9)})
+    check('once started, moving the date needs no reason and is counted', card(cards['cost']['id'])['changes'] == 1 and card(cards['cost']['id'])['due_at'] == day(9))
     fails('an actual date cannot be in the future', lambda: wf.plan_action(db, designer, cards['cost']['id'], {'action': 'done', 'on': day(2)}))
     wf.plan_action(db, designer, cards['cost']['id'], {'action': 'done', 'on': day(-1)})
     check('finishing records the actual finish date', card(cards['cost']['id'])['actual_end'] == day(-1) and card(cards['cost']['id'])['status'] == 'done')
@@ -542,6 +541,34 @@ with wf.database(path, write=True) as db:
     check('the catch-up runs once', wf.plan_tasks_backfill(db) == 0)
 
     fails('a plan date with a half-typed year is refused', lambda: wf.plan_update_card(db, owner, plain['requisition']['id'], {'due_at': '0002-12-18'}))
+
+    # ---- 第五十八版：一个阶段几个人、上传错的草稿可以拿掉、界面设置 ----
+    split = wf.save_project(db, owner, {'code': 'PLAN-T-58', 'name': '分工检查项目', 'description': '', 'status': 'active', 'kickoff_at': day(0),
+                                        'owners': {'prepare': lead['id'], 'prepare:dfmea': designer['id']},
+                                        'reviewer_id': project['reviewer_id'], 'approver_id': project['approver_id'], 'stamper_id': project['stamper_id']})
+    split_cards = {c['kind']: c for c in wf.rows(db, 'SELECT * FROM plan_cards WHERE project_id=? AND parent_id IS NULL', (split,))}
+    check('a phase owner takes the steps that have no owner of their own', split_cards['briefing']['owner_id'] == lead['id'] and split_cards['cost']['owner_id'] == lead['id'])
+    check('a step owner set in the New project form wins over the phase owner', split_cards['dfmea']['owner_id'] == designer['id'])
+    check('a phase with nobody chosen is left unassigned', split_cards['bom']['owner_id'] is None)
+    check('the step owner gets the step on the Tasks page', bool(db.execute('SELECT 1 FROM tasks WHERE plan_card_id=? AND auto=1 AND assignee_id=?', (split_cards['dfmea']['id'], designer['id'])).fetchone()))
+    wf.save_overview_prefs(db, owner, {'ui': {'projectsView2': 'gantt'}})
+    check('the project list view choice is saved with the account', wf.json.loads(m(owner['id'])['overview_prefs'])['ui'].get('projectsView2') == 'gantt')
+    route = wf.one(db, 'projects', split)
+    if route['reviewer_id'] and route['approver_id'] and route['stamper_id'] and designer['id'] not in (route['reviewer_id'], route['approver_id'], route['stamper_id']):
+        checker = next(r[0] for r in db.execute("SELECT id FROM members WHERE active=1 AND id NOT IN (?,?,?,?) ORDER BY id", (designer['id'], route['reviewer_id'], route['approver_id'], route['stamper_id'])))
+        prep = wf.prepare_folder(db, designer, {'project_id': split, 'root': '草稿检查', 'checker_id': checker, 'files': [{'name': 'A-1.pdf', 'folder': '', 'size': 10}, {'name': 'A-2.pdf', 'folder': '', 'size': 10}]})
+        made = [wf.batch_upload(db, designer, split, n, b'%PDF-1.4 x', '', '', {'checker_id': checker}, '草稿检查', prep['token']) for n in ('A-1.pdf', 'A-2.pdf')]
+        # 和 server.py 一样：每收到一个文件，在上传清单里记下它。
+        got = {f'/{n}': r['drawing_id'] for n, r in zip(('A-1.pdf', 'A-2.pdf'), made)}
+        db.execute('UPDATE folder_uploads SET received=? WHERE set_id=?', (wf.json.dumps(got), prep['set_id']))
+        fails('only the uploader can remove a draft', lambda: wf.draft_discard(db, outsider, made[0]['drawing_id']), 403)
+        left = wf.draft_discard(db, designer, made[0]['drawing_id'])
+        check('removing one draft leaves the rest of the package', left['left'] == 1 and not db.execute('SELECT 1 FROM drawings WHERE id=?', (made[0]['drawing_id'],)).fetchone())
+        wf.submit_set(db, designer, prep['set_id'], token=prep['token'])
+        check('a package can be submitted after a draft was removed', wf.one(db, 'drawing_sets', prep['set_id'])['status'] == 'checking')
+        fails('a submitted drawing cannot be removed', lambda: wf.draft_discard(db, designer, made[1]['drawing_id']), 409)
+    else:
+        check('the check project needs a complete sign-off route without the designer', False)
 
     # ---- 归档后只读 ----
     db.execute("UPDATE projects SET status='closed' WHERE id=?", (pid,))

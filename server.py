@@ -96,6 +96,8 @@ ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'),
           '/plan.js': ('plan.js', 'text/javascript; charset=utf-8'),
           '/work.css': ('work.css', 'text/css; charset=utf-8'),
           '/work.js': ('work.js', 'text/javascript; charset=utf-8'),
+          '/desk.css': ('desk.css', 'text/css; charset=utf-8'),
+          '/desk.js': ('desk.js', 'text/javascript; charset=utf-8'),
           '/review': ('review.html', 'text/html; charset=utf-8'),
           '/review.js': ('review.js', 'text/javascript; charset=utf-8'),
           '/review.css': ('review.css', 'text/css; charset=utf-8'),
@@ -794,6 +796,8 @@ class Handler(BaseHTTPRequestHandler):
                 result = {'id': wf.create_drawing(db, user, data)}
             elif method == 'POST' and path == '/api/sets/prepare':
                 result = wf.prepare_folder(db, user, data)
+            elif method == 'POST' and (draft_match := re.fullmatch(r'/api/drawings/([1-9][0-9]{0,14})/discard', path)):
+                result = wf.draft_discard(db, user, int(draft_match[1]))
             elif method == 'POST' and path == '/api/plan':
                 result = wf.plan_add(db, user, data)
             elif method == 'POST' and (plan_match := re.fullmatch(r'/api/projects/([1-9][0-9]{0,14})/plan', path)):

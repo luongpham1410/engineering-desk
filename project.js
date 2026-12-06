@@ -87,7 +87,7 @@ function projectPage(){
     const page = tab==='tasks' ? 'ptasks' : 'pdrawings';
     const tools = tab==='tasks' ? searchBar(page,'搜索任务名称、项目、负责人',taskStatus,false) : searchBar(page,'搜索图纸包名称、图号、名称、项目',drawingStatus,false);
     const toolbar = tab==='tasks' ? taskToolbar(page) : `<div class="vt-left">${tools}</div><div class="vt-right">${viewSeg(page)}</div>`;
-    body = `<section class="work" aria-label="${tab==='tasks' ? '任务' : '图纸'}"><div class="pp-drill"><button type="button" class="button compact" data-action="view-ptab" data-id="dash">${icon('back')}<span>概览</span></button><strong>${tab==='tasks' ? '任务' : '图纸'}</strong></div><div class="view-tools vt-one">${toolbar}</div>${tab==='drawings' ? conversionBanner() : ''}<div id="results-${page}" class="view-body view-${viewOf(page)}">${results(page).html}</div></section>${countInit(page)}`;
+    body = `<section class="work" aria-label="${tab==='tasks' ? '任务' : '图纸'}"><div class="pp-drill"><button type="button" class="button compact" data-action="view-ptab" data-id="dash">${icon('back')}<span>概览</span></button><strong>${tab==='tasks' ? '这个项目的任务' : '这个项目的图纸'}</strong></div><div class="view-tools vt-one">${toolbar}</div>${tab==='drawings' ? conversionBanner() : ''}<div id="results-${page}" class="view-body view-${viewOf(page)}">${results(page).html}</div></section>${countInit(page)}`;
   }
   return `<div class="pp"><nav class="crumb" aria-label="当前位置"><a href="#projects">项目</a><span aria-hidden="true">/</span><span class="mono">${esc(p.code)}</span></nav>
     ${coverBox(p,'pp-cover',canCover(p) ? `<span class="cv-tools"><button type="button" class="cv-btn" data-action="view-cover-open" data-id="${p.id}">${icon('image')}<span>更换封面</span></button></span>` : '')}
@@ -172,8 +172,8 @@ function allocationView(rows){
 /* ---------- 任务清单 ---------- */
 const CHECK_GROUPS = [['due','截止日期'],['project','项目'],['assigner','派发人']];
 function checkGroup(t,mode){
-  if(mode==='project') return t.personal ? ['~','个人任务'] : [`${projectName(t.project_id)}#${t.project_id}`,projectName(t.project_id)];
-  if(mode==='assigner') return t.personal ? ['~','个人任务'] : [`${memberName(t.created_by)}#${t.created_by}`,memberName(t.created_by)];
+  if(mode==='project') return t.personal ? ['~','我的个人任务'] : [`${projectName(t.project_id)}#${t.project_id}`,projectName(t.project_id)];
+  if(mode==='assigner') return t.personal ? ['~','我的个人任务'] : [`${memberName(t.created_by)}#${t.created_by}`,memberName(t.created_by)];
   if(!t.due_at) return ['4','未设截止'];
   const left = daysLeft(t.due_at);
   return left < 0 ? ['0','已逾期'] : left===0 ? ['1','今天'] : left <= 7 ? ['2','7 天内'] : ['3','以后'];

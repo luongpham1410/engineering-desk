@@ -26,7 +26,7 @@ function agoParts(value){
   if(days < 7) return [`${days} 天前`,''];
   return [`${then.getMonth()+1}-${String(then.getDate()).padStart(2,'0')}`,''];
 }
-function ago(value){return `<time datetime="${esc(value)}" title="${esc(time(value,true))}">${agoParts(value)[0]}</time>`;}
+function ago(value){return `<time datetime="${esc(value)}" title="${esc(time(value,true).replace(/<[^>]+>/g,''))}">${agoParts(value)[0]}</time>`;}
 function weekLabel(start){const d = dayOf(start);return `${d.getMonth()+1}/${d.getDate()}`;}
 // 纵轴的上限：取一个整齐的数，而且一半也是整数（刻度写 0、一半、上限）。
 function niceMax(value){
@@ -170,7 +170,7 @@ function dashAttention(p){
   const jump = (tab,text) => `<button type="button" class="wk-more" data-action="view-ptab" data-id="${tab}"><span>${text}</span></button>`;
   const lateAll = Math.max(st.tasks_late || 0,late.length);
   const body = [
-    group('逾期任务',lateAll,late.slice(0,3).map(taskRow),lateAll > Math.min(3,late.length) ? jump('tasks',late.length > 3 ? `其余 ${lateAll-3} 条` : `另有 ${lateAll-late.length} 条你没有查看权限`) : '',' is-late'),
+    group('逾期任务',lateAll,late.slice(0,3).map(taskRow),late.length > 3 ? jump('tasks',`其余 ${lateAll-3} 条`) : lateAll > late.length ? `<p class="wk-more is-note"><span>另有 ${lateAll-late.length} 条你没有查看权限</span></p>` : '',' is-late'),
     group('审签滞留',stalled.length,stalled.slice(0,3).map(unitRow),stalled.length > 3 ? jump('drawings',`其余 ${stalled.length-3} 件`) : ''),
     group('被退回的图纸',returned.length,returned.slice(0,2).map(unitRow),returned.length > 2 ? jump('drawings',`其余 ${returned.length-2} 件`) : ''),
     group('未签收的任务',unack.length,unack.slice(0,2).map(taskRow),unack.length > 2 ? jump('tasks',`其余 ${unack.length-2} 条`) : ''),

@@ -134,6 +134,9 @@ jobs:
           $workJs = (Invoke-WebRequest "$base/work.js" -UseBasicParsing).StatusCode
           $workCss = (Invoke-WebRequest "$base/work.css" -UseBasicParsing).StatusCode
           if ($planJs -ne 200 -or $planCss -ne 200 -or $workJs -ne 200 -or $workCss -ne 200 -or $page -notmatch 'plan\.js' -or $page -notmatch 'plan\.css' -or $page -notmatch 'work\.js' -or $page -notmatch 'work\.css') { throw 'The design plan and plan workspace files (plan.js, plan.css, work.js, work.css) are not served or not loaded by the page.' }
+          $deskJs = (Invoke-WebRequest "$base/desk.js" -UseBasicParsing).StatusCode
+          $deskCss = (Invoke-WebRequest "$base/desk.css" -UseBasicParsing).StatusCode
+          if ($deskJs -ne 200 -or $deskCss -ne 200 -or $page -notmatch 'desk\.js' -or $page -notmatch 'desk\.css') { throw 'The step window and version 58 interface files (desk.js, desk.css) are not served or not loaded by the page.' }
           if ($cover -ne 200 -or $hover -ne 200 -or $covers -ne 200 -or $page -notmatch 'cover\.js' -or $page -notmatch 'hover\.js' -or $page -notmatch 'covers\.css') { throw 'The project cover and hover card files (cover.js, hover.js, covers.css) are not served or not loaded by the page.' }
           if ($views -ne 200 -or $style -ne 200 -or $project -ne 200) { throw 'The view script, the project page script or the style sheet of the redesigned interface is not served.' }
           if ($app -notmatch 'lk-top' -or $page -notmatch 'views\.js' -or $page -notmatch 'project\.js') { throw 'The pages are not the redesigned interface.' }

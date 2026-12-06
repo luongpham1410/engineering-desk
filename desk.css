@@ -1,0 +1,711 @@
+/* 第五十八版的样式，写在 work.css 之后。 */
+
+/* ---- 步骤窗口（和任务窗口一个样子） ---- */
+dialog.dk-dialog .dialog-head{gap:10px}
+dialog.dk-dialog .dk-key{display:inline-flex;align-items:center;gap:8px;flex:none;font-size:12.5px;color:var(--muted)}
+dialog.dk-dialog .dk-key .jc-key{font-family:var(--mono,ui-monospace,monospace)}
+dialog.dk-dialog .dk-of{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+dialog.dk-dialog .dk-of::after{content:"/";margin-left:8px;color:var(--line)}
+.dk-top{display:grid;gap:8px;padding:14px 16px;border:1px solid var(--hair);border-radius:8px;background:var(--raised)}
+.dk-top-a{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.dk-top-a>.tag{margin-right:4px}
+.dk-top-a .fp-menu{margin-left:auto}
+.dk-line{margin:0;font-size:13.5px;line-height:1.55;color:var(--text)}
+.dk-top.is-warn .dk-line{color:var(--fg-AE2E24)}
+.dk-top.is-draft{border-color:var(--ln-1868DB);background:var(--bg-E9F2FE)}
+dialog.dk-dialog .dl-main>.detail-section{margin-top:22px}
+.dk-todo ol{margin:0;padding-left:20px;display:grid;gap:4px;font-size:14px;line-height:1.55}
+.dk-explain{margin:0 0 10px;font-size:13px;line-height:1.55;color:var(--muted)}
+
+/* 图纸和文件 */
+.dk-files>h3{display:flex;align-items:center;gap:10px}
+.dk-files>h3 .sub-meter{margin-left:4px}
+.dk-files>h3>.dk-up,.dk-files>h3>.tl-menu{margin-left:auto}
+.dk-files>h3>.dk-up+.tl-menu{margin-left:0}
+.dk-up,.dk-drop{position:relative;cursor:pointer}
+.dk-up input,.dk-drop input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.dk-up:focus-within,.dk-drop:focus-within{outline:2px solid var(--focus);outline-offset:2px}
+.dk-drop{display:flex;align-items:center;gap:14px;padding:16px 18px;border:1px dashed var(--field-line);border-radius:8px;background:var(--panel);transition:border-color var(--t-fast,.12s),background var(--t-fast,.12s)}
+.dk-drop:hover,.dk-files.is-over .dk-drop{border-color:var(--action);background:var(--bg-E9F2FE)}
+.dk-files.is-over{outline:2px dashed var(--action);outline-offset:4px;border-radius:8px}
+.dk-drop-i{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:8px;background:var(--bg-E9F2FE);color:var(--fg-1868DB)}
+.dk-drop-i svg{width:20px;height:20px}
+.dk-drop-t{flex:1 1 auto;display:grid;gap:2px;min-width:0}
+.dk-drop-b{flex:none;pointer-events:none}
+.dk-drop:hover .dk-drop-b{border-color:var(--action);color:var(--action)}
+@container (max-width:460px){.dk-drop-b{display:none}}
+.dk-drop-t b{font-size:14.5px;font-weight:600;color:var(--text)}
+.dk-drop-t small{font-size:12.5px;line-height:1.5;color:var(--muted)}
+dialog.tk-dialog .dl-main>.dk-files:not(:has(.dx)){padding:20px 0 0;border:0;border-top:1px solid var(--ln-E4E5E7);background:none}
+.dk-route{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:10px 0 0;padding:10px 12px;border-radius:8px;background:var(--raised);font-size:13px}
+.dk-route-k{color:var(--muted);margin-right:2px}
+.dk-hop{display:inline-flex;align-items:baseline;gap:6px;min-width:0}
+.dk-hop small{font-size:12px;color:var(--muted)}
+.dk-hop b{font-weight:600;color:var(--text)}
+.dk-route>i{width:14px;height:1px;background:var(--line)}
+.dk-route-pick{height:28px;max-width:150px;padding:0 24px 0 8px;font-size:13px}
+.dk-warn{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px;padding:10px 12px;border-radius:8px;background:var(--bg-FFECEB);color:var(--fg-AE2E24);font-size:13px}
+.dk-warn svg{flex:none;width:16px;height:16px}
+.dk-warn.is-info{background:var(--raised);color:var(--fg-505258)}
+.dk-warn>span{flex:1 1 220px}
+.dk-busy{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(80px,160px);align-items:center;gap:12px;margin:0 0 10px;padding:10px 12px;border:1px solid var(--hair);border-radius:8px}
+.dk-busy>span:nth-child(2){display:grid;min-width:0}
+.dk-busy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.dk-draft .dx-head{display:flex;align-items:center;gap:8px}
+.dk-draft .doc-title{font-weight:600}
+.dk-draft-tag{margin-left:auto}
+.dk-sheets{list-style:none;display:grid;gap:2px;margin:8px 0 0;padding:0}
+.dk-sheet{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;padding:4px 6px;border-radius:6px}
+.dk-sheet:hover{background:var(--hover)}
+.dk-sheet-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0;border:0;background:none;color:var(--text);font:inherit;font-size:13.5px;text-align:left;cursor:pointer}
+.dk-sheet-n:hover{color:var(--fg-1868DB);text-decoration:underline}
+.dk-submit{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin:10px 0 0;padding:10px 12px;border:1px solid var(--ln-1868DB);border-radius:8px;background:var(--bg-E9F2FE);font-size:13px}
+.dk-other{margin-top:14px}
+.dk-other>h4{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:13px;font-weight:600;color:var(--muted)}
+
+/* 分支：原地添加 */
+.dk-addkid{display:grid;grid-template-columns:minmax(140px,1fr) minmax(110px,150px) auto auto;align-items:center;gap:8px;margin-top:8px}
+.dk-addkid input,.dk-addkid select{height:32px;min-width:0}
+.dk-addkid .sub-error{grid-column:1/-1;margin:0}
+.dk-addbtn{display:inline-flex;align-items:center;gap:6px;height:32px;margin-top:10px;padding:0 12px 0 9px;border:1px dashed var(--field-line);border-radius:6px;background:var(--panel);color:var(--fg-1868DB);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
+.dk-addbtn:hover{border-style:solid;border-color:var(--fg-1868DB);background:var(--bg-E9F2FE)}
+.dk-addbtn svg{width:16px;height:16px}
+
+/* 留言和记录 */
+.dk-note textarea{min-height:64px}
+.dk-hist{margin-top:22px;border-top:1px solid var(--hair);padding-top:12px}
+.dk-hist>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;font-size:14px;font-weight:600;color:var(--muted)}
+.dk-hist>summary::-webkit-details-marker{display:none}
+.dk-hist>summary svg{width:14px;height:14px;transform:none;transition:transform var(--t-fast,.12s)}
+.dk-hist[open]>summary svg{transform:rotate(90deg)}
+.dk-hist .fp-events{margin-top:10px}
+
+/* 右边：负责人和日期直接改 */
+dialog.dk-dialog .dl-side .fr dd{display:flex;align-items:center;min-height:32px}
+dialog.dk-dialog .dl-side .dk-date{width:100%;max-width:160px;height:32px}
+dialog.dk-dialog .dk-due{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+dialog.dk-dialog .dl-side .fr>div{grid-template-columns:112px minmax(0,1fr);align-items:center}
+dialog.dk-dialog .dl-side .fr dt{line-height:20px}
+dialog.dk-dialog .dk-who{width:100%;max-width:168px}
+:root:root[data-theme] dialog.dk-dialog .dk-who .combo-btn.xs-who-b{width:100%;height:32px;padding:0 8px;border:1px solid var(--field-line);border-radius:6px;background:var(--panel);justify-content:flex-start}
+:root:root[data-theme] dialog.dk-dialog .dk-who .combo-btn.xs-who-b:hover{border-color:var(--fg-1868DB)}
+dialog.dk-dialog .dl-side .dk-date{max-width:168px}
+@media (max-width:860px){.dk-addkid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.dk-addkid button{justify-self:start}}
+
+/* ---- 图例：一律放在图的上面 ---- */
+.dk-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:0 0 12px;padding:8px 12px;border:1px solid var(--hair);border-radius:8px;background:var(--panel);font-size:12.5px;line-height:20px;color:var(--muted)}
+.dk-legend>span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.dk-legend .st-ico{flex:none}
+.dk-lg-sep{width:1px;height:14px;background:var(--hair)}
+
+/* ---- 流程图 ---- */
+/* 每一步前面一个箭头；第一步前面是一个小圆点（起点）。换行后的第一步前面的箭头表示「接着上一行」。 */
+
+/* 分支：从步骤往下一根竖线，横着一排卡片，像组织架构图 */
+/* 竖线：每一行画自己这一段。不是最后一行的，从上一行的底一直画到自己的底；最后一行只画到自己的横线。 */
+/* 没有分支的步骤：指到卡片上才出现「添加分支」，免得每张卡片下面都挂一个按钮。 */
+
+/* ---- 甘特图 ---- */
+@media (max-width:1100px){.wg{--wg-name:236px}}
+@media (max-width:860px){.wg{--wg-name:190px}}
+.wg-bar{cursor:pointer}
+.wg-bar.can-drag{cursor:grab}
+.dk-hint{margin:0 0 8px}
+.wg-m-none{position:absolute;top:50%;transform:translateY(-50%);white-space:nowrap;font-size:12.5px;color:var(--muted)}
+.dk-mile-btn svg{width:15px;height:15px}
+
+/* ---- 概览：各阶段一行，正在做的那一段宽 ---- */
+.dk-wo{container-type:inline-size;container-name:dkwo}
+.dk-wo .wo-head{flex-wrap:wrap;row-gap:6px}
+.dk-wo-facts{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-left:6px;font-size:13px;color:var(--muted)}
+.dk-wo-facts b{font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}
+.dk-wo-facts .is-bad,.dk-wo-facts .is-bad b{color:var(--fg-AE2E24)}
+.dk-lanes{display:grid;grid-template-columns:var(--dk-cols);gap:12px;align-items:stretch;padding:14px 16px 16px}
+.dk-lanes .wo-lane.is-focus{grid-column:auto}
+.dk-lanes .wo-lane.is-picked{box-shadow:none}
+.dk-small{position:relative;transition:border-color var(--t-fast,.12s)}
+.dk-small .wo-dots{flex-wrap:wrap;row-gap:6px}
+.dk-small .wo-now .wo-step{min-width:0}
+.dk-expand{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;margin-top:auto;padding:2px 6px;border:0;border-radius:6px;background:none;color:var(--fg-1868DB);font:inherit;font-size:12.5px;cursor:pointer}
+.dk-expand:hover{background:var(--hover)}
+.dk-expand svg{width:13px;height:13px}
+.dk-big .wo-nows{grid-template-columns:repeat(auto-fit,minmax(380px,1fr))}
+/* 步骤下面的小字（负责人、逾期几天）放不下就换行，不压到旁边一步上。 */
+.dk-big .wo-node-s{flex-wrap:wrap;row-gap:2px;padding-right:8px}
+.dk-big .wo-node-t{padding-right:8px}
+.dk-big .wo-node-t{-webkit-line-clamp:3}
+.dk-big .wo-node-s em{white-space:normal}
+/* 主区窄的时候：正在做的那一段占满一行，其余的在下面并排。 */
+/* 两个阶段时一直排在同一行（正在做的宽），窄到 600 以下才上下排；三个以上的阶段在 900 以下把正在做的放满一行，其余并排在下面。 */
+@container dkwo (max-width:900px){
+  .dk-big .wo-track{grid-template-columns:repeat(auto-fill,minmax(80px,1fr))}
+  .dk-wo .wo-head>.dk-wo-facts{order:5;flex-basis:100%;margin-left:0}
+}
+@container dkwo (max-width:600px){
+  .dk-lanes:not(.dk-many){grid-template-columns:minmax(0,1fr)}
+  .dk-lanes:not(.dk-many) .wo-lane.is-focus{order:-1}
+}
+.dk-wo>.dk-ms{margin:0 16px 16px}
+
+/* ---- 里程碑一排 ---- */
+.dk-ms{padding:12px 14px;border:1px solid var(--hair);border-radius:8px;background:var(--panel)}
+.fp>.dk-ms{margin:0 0 12px}
+.dk-ms>header{display:flex;align-items:center;gap:8px;min-height:28px}
+.dk-ms h4{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:14px;font-weight:600;color:var(--text)}
+.dk-ms h4 svg{width:16px;height:16px;color:var(--fg-1868DB)}
+.dk-ms-x{margin:6px 0 0;font-size:13px;line-height:1.55;color:var(--muted);max-width:780px}
+.dk-ms-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.dk-chip{min-height:32px;padding:0 12px 0 10px;border-radius:8px;font-size:13px}
+.dk-chip .xm-d{width:10px;height:10px}
+.dk-chip small.is-late{color:var(--fg-AE2E24);font-weight:600}
+.dk-chip small.is-done{color:var(--fg-216E4E)}
+.dk-mileform{display:grid;grid-template-columns:minmax(180px,1fr) 170px auto auto;align-items:end;gap:10px;margin-top:10px;padding:12px;border:1px solid var(--fg-1868DB);border-radius:8px;background:var(--bg-E9F2FE)}
+.dk-mf{display:grid;gap:4px;min-width:0;font-size:12.5px;font-weight:600;color:var(--text)}
+.dk-mf input{height:34px;min-width:0;border:1px solid var(--field-line);border-radius:6px;background:var(--panel);padding:0 10px;font:inherit;font-size:14px;font-weight:400;color:var(--text)}
+.dk-mf input:focus{outline:2px solid var(--focus);outline-offset:0;border-color:var(--focus)}
+.dk-mileform .button{height:34px}
+.dk-mileform .sub-error{grid-column:1/-1;margin:0}
+.dk-mf-tip{grid-column:1/-1;margin:0;font-size:12.5px;line-height:18px;color:var(--fg-505258)}
+@media (max-width:760px){.dk-mileform{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.dk-mf{grid-column:1/-1}}
+.dk-small .wo-now{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+.dk-small .wo-now .wo-step{display:grid;grid-template-columns:auto minmax(0,1fr) auto;row-gap:2px;align-items:center}
+.dk-small .wo-now .wo-step>em{grid-column:2/-1;justify-self:start}
+.dk-small .wo-now .wo-step{padding-right:10px}
+.dk-small .wo-now .wo-face{display:inline-grid;place-items:center;width:26px}
+.dk-small .wo-step-t>span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* ---- 间距：项目页签和下面的看法切换、工具条之间留出一截，不再贴在一起（所有外观都一样） ---- */
+:root:root .pp-tabrow,:root:root .pp-tabs:not(.pp-tabrow>.pp-tabs){margin-bottom:20px}
+:root:root .fp.xs>.fp-tools{margin-bottom:14px;row-gap:10px}
+:root:root .fp.xs>.dk-ms{margin-bottom:14px}
+.dk-tools .dk-shift{margin-left:auto}
+.xs-t .xs-x{display:none}
+.xs-t .xs-title{cursor:pointer}
+.xs-t .xs-title:hover strong{color:var(--fg-1868DB);text-decoration:underline}
+
+/* ---- 新建项目第三步：一个阶段几个人 ---- */
+.dkw{display:grid;gap:12px}
+.dkw-ph{padding:12px 14px;border:1px solid var(--hair);border-radius:8px;background:var(--panel)}
+.dkw-ph>header{display:flex;align-items:baseline;gap:10px;margin:0 0 8px}
+.dkw-ph h4{margin:0;font-size:14px;font-weight:600}
+.dkw-n{font-size:12.5px;color:var(--muted)}
+.dkw-team{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.dkw-chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 4px 0 4px;border:1px solid var(--ln-D3D5D9);border-radius:15px;background:var(--raised);font-size:13px}
+.dkw-chip .avatar{width:22px;height:22px;font-size:10px}
+.dkw-chip button{display:grid;place-items:center;width:22px;height:22px;padding:0;border:0;border-radius:50%;background:none;color:var(--muted);cursor:pointer}
+.dkw-chip button:hover{background:var(--hover);color:var(--text)}
+.dkw-chip button svg{width:12px;height:12px}
+/* 清单挂在这一行的左边，不跟着「加人」按钮走：勾一个人以后按钮右移，清单不动。 */
+.dkw-team{position:relative}
+.dkw-menu{position:static}
+.dkw-list{width:280px;max-height:300px;overflow:auto;padding:6px}
+.dkw-find{position:sticky;top:-6px;z-index:1;display:flex;align-items:center;gap:6px;margin:-6px -6px 4px;padding:8px 10px;border-bottom:1px solid var(--hair);background:var(--panel)}
+.dkw-find svg{flex:none;width:15px;height:15px;color:var(--muted)}
+:root:root[data-theme] .dkw-find input{flex:1 1 auto;min-width:0;height:28px;min-height:0;padding:0 2px;border:0;border-radius:0;background:none;box-shadow:none;outline:0;font:inherit;font-size:13.5px;color:var(--text)}
+.dkw-find:focus-within{border-bottom-color:var(--focus)}
+.dkw-opt[hidden],.dkw-grp[hidden],.dkw-none[hidden]{display:none}
+.dkw-none{margin:10px 8px;font-size:13px;color:var(--muted)}
+.dkw-grp{margin:6px 8px 2px;font-size:12px;font-weight:600;color:var(--muted)}
+.dkw-opt{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;font-size:13.5px;cursor:pointer}
+.dkw-opt:hover{background:var(--hover)}
+.dkw-opt .avatar{width:22px;height:22px;font-size:10px}
+.dkw-opt small{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:90px}
+.dkw-note{margin:8px 0 0;font-size:13px;color:var(--muted)}
+.dkw-steps{width:100%;margin-top:10px;border-collapse:collapse}
+.dkw-steps th,.dkw-steps td{padding:5px 0;border-top:1px solid var(--hair);text-align:left;vertical-align:middle}
+.dkw-steps th{font-size:13.5px;font-weight:500}
+.dkw-steps th small,.dkw-steps th span{display:block}
+.dkw-steps th small{font-size:12px;font-weight:400;color:var(--muted)}
+.dkw-steps td{width:190px;padding-left:12px}
+.dkw-steps select{width:100%;height:32px}
+.dkw-menu>summary{display:inline-flex;align-items:center;gap:6px;list-style:none;white-space:nowrap}
+.dkw-menu>summary::-webkit-details-marker{display:none}
+.dkw-menu>summary svg{width:14px;height:14px}
+.dkw-menu .menu-list{left:0;right:auto;top:calc(100% + 4px)}
+.dk-drop-lg{margin:4px 0 0;padding:20px 18px}
+.dk-up-list{margin-top:10px;padding:10px 12px;border:1px solid var(--hair);border-radius:8px}
+.dk-up-sum{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 6px;font-size:13px;color:var(--muted)}
+.dk-up-sum b{color:var(--text)}
+.dk-up-list ul{list-style:none;display:grid;gap:4px;margin:0;padding:0}
+.dk-up-list li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;font-size:13.5px}
+.dk-up-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dk-up-list small{color:var(--muted)}
+#dk-up-route .dk-route{margin-top:12px}
+#dk-up-route .dk-warn{margin:12px 0 0}
+.fp-reason{display:none !important}
+
+/* ---- 时间轴（人员排期、项目甘特图）：三处同一个样子 ---- */
+.dk-tl-legend{margin:0;padding:9px 16px;border:0;border-bottom:1px solid var(--ln-E4E5E7);border-radius:8px 8px 0 0;background:none}
+.dk-lg-sep{flex:none;width:1px;height:14px;background:var(--ln-D3D5D9)}
+.dk-legend>.dk-lg-hint{flex:1 1 260px;min-width:0;white-space:normal;color:var(--muted)}
+.dk-tl .fp-ld-scroll{border-radius:0 0 8px 8px}
+.dk-tl .fp-ld-head,.dk-tl .fp-ld-head .fp-ld-name{border-radius:0}
+.dk-tl .fp-ld-name{width:232px}
+.dk-tl:has(.dk-pg-name) .fp-ld-name{width:312px}
+.dk-tl{container-type:inline-size}
+@container (max-width:860px){
+  .dk-tl .fp-ld-box{min-width:620px}
+  .dk-tl .fp-ld-name{width:196px}
+  .dk-tl:has(.dk-pg-name) .fp-ld-name{width:232px}
+  .dk-tl-legend .dk-lg-sep{display:none}
+  .dk-tl-legend .dk-lg-hint{flex-basis:100%}
+}
+.dk-tl-scale{height:46px}
+.dk-tl-scale.is-months{height:44px}
+.dk-tl-months,.dk-tl-weeks{position:absolute;left:0;right:0}
+.dk-tl-months{top:0;height:24px}
+.dk-tl-weeks{top:22px;height:22px}
+.dk-tl-months>span{position:absolute;top:0;bottom:0;display:flex;align-items:center;padding-left:8px;border-left:1px solid var(--ln-D3D5D9);overflow:hidden}
+.dk-tl-months>span:first-child{border-left:0}
+.dk-tl-months b{font-size:12px;line-height:16px;font-weight:600;color:var(--fg-292A2E);white-space:nowrap}
+.dk-tl-weeks>span{position:absolute;top:0;bottom:0;display:flex;align-items:center;padding-left:8px;font-size:11.5px;line-height:16px;color:var(--fg-505258);font-variant-numeric:tabular-nums}
+.dk-tl .fp-ld-row .fp-ld-track{background-image:none}
+.dk-tl-line{position:absolute;top:0;bottom:0;border-left:1px solid var(--ln-E4E5E7);opacity:.75;pointer-events:none}
+.dk-tl-line.is-month{border-left-color:var(--ln-D3D5D9);opacity:1}
+.dk-sw{flex:none;display:inline-block;width:18px;height:10px;border-radius:3px;background:var(--bg-1868DB)}
+.dk-sw.plan{background:var(--panel);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--bg-1868DB) 55%,var(--panel))}
+.dk-sw.done{background:color-mix(in srgb,var(--ok) 30%,var(--panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ok) 60%,var(--panel))}
+.dk-sw.late{background:var(--danger)}
+.dk-sw.is-fill{width:26px;background:linear-gradient(to right,var(--bg-1868DB) 55%,color-mix(in srgb,var(--bg-1868DB) 36%,var(--panel)) 55%)}
+.dk-tl .dk-bar{position:absolute;height:22px;padding:0 8px;border-radius:5px;overflow:hidden;flex-wrap:wrap;align-content:flex-start;gap:0 8px}
+.dk-tl .dk-bar>span{position:relative;z-index:1;flex:0 1 auto;min-width:0;max-width:100%;line-height:22px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dk-tl .dk-bar>span>.dk-alert{margin:0 7px 0 1px;vertical-align:1px}
+.dk-tl .dk-bar>small{position:relative;z-index:1;flex:0 0 auto;line-height:22px;white-space:nowrap;font-size:11.5px;opacity:.86}
+.dk-tl .dk-bar.is-short{padding:0;min-width:10px}
+.dk-tl .dk-bar.done{background:color-mix(in srgb,var(--ok) 30%,var(--panel));color:var(--fg-292A2E);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ok) 60%,var(--panel))}
+.dk-tl .dk-bar.run:has(.dk-fill){background:color-mix(in srgb,var(--bg-1868DB) 36%,var(--panel))}
+.dk-bar .dk-fill{position:absolute;left:0;top:0;bottom:0;background:var(--bg-1868DB)}
+.dk-tl-now{position:absolute;bottom:0;width:0;height:0;margin-left:-5px;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid var(--danger)}
+.dk-sw-now{flex:none;display:inline-block;width:2px;height:13px;margin:0 3px;border-radius:1px;background:var(--danger)}
+.dk-tl-none{position:absolute;left:12px;top:0;bottom:0;display:flex;align-items:center;font-size:12.5px;color:var(--muted)}
+.dk-out{position:absolute;z-index:1;display:inline-flex;align-items:center;gap:6px;max-width:210px;height:22px;margin:0 0 0 7px;padding:0;border:0;background:none;color:var(--fg-292A2E);font:inherit;font-size:12px;line-height:22px;font-weight:600;white-space:nowrap;cursor:pointer}
+.dk-out.is-left{margin:0 7px 0 0}
+.dk-out>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.dk-out>em{flex:none;font-style:normal;color:var(--fg-AE2E24)}
+.dk-out:hover>span{color:var(--fg-1868DB);text-decoration:underline}
+.dk-alert{flex:none;position:relative;z-index:1;display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--danger);box-shadow:0 0 0 2px var(--panel)}
+.dk-legend .dk-alert{box-shadow:none}
+.dk-diamond,.dk-diamond-k{width:10px;height:10px;background:var(--fg-292A2E);transform:rotate(45deg)}
+.dk-diamond{position:absolute;z-index:2;margin:-5px 0 0 -5px;box-shadow:0 0 0 2px var(--panel)}
+.dk-diamond-k{flex:none;display:inline-block;margin:0 3px;width:9px;height:9px}
+.dk-diamond.is-done{background:var(--ok)}
+.dk-diamond.is-late{background:var(--danger)}
+.dk-pg-name{flex:1 1 auto;display:flex;align-items:center;gap:10px;min-width:0}
+.dk-pg-name>span{display:grid;gap:1px;min-width:0}
+.dk-pg-name .text-button{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font-weight:600}
+.dk-pg-name small{font-size:12px;line-height:16px;color:var(--muted)}
+.dk-pg-name .pj-cv{flex:none;width:30px;height:30px;border-radius:6px}
+
+/* ---- 项目列表：看法切换和表格 ---- */
+.dk-pbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin:0 0 12px}
+.dk-pbar>.chips{margin:0}
+.dk-pbar>.dk-pv{margin-left:auto;margin-right:12px}
+.dk-pt{overflow-x:auto;container-type:inline-size}
+.table.pjt.dk-ptable{min-width:740px;table-layout:fixed}
+.dk-ptable th:nth-child(2){width:122px}
+.dk-ptable th:nth-child(3){width:190px}
+.dk-ptable th:nth-child(4){width:122px}
+.dk-ptable th:nth-child(5){width:70px}
+.dk-ptable th:nth-child(6){width:150px}
+.dk-ptable th:nth-child(7){width:106px}
+.dk-pt-od{display:none;margin-top:2px;font-size:12px;line-height:16px;color:var(--fg-AE2E24);white-space:nowrap}
+@container (max-width:900px){
+  .dk-ptable :is(th,td):is(:nth-child(5),:nth-child(6)){display:none}
+  .dk-pt-od{display:block}
+  .table.pjt.dk-ptable{min-width:640px}
+  .dk-ptable th:nth-child(2){width:106px}
+  .dk-ptable th:nth-child(3){width:158px}
+  .dk-ptable th:nth-child(4){width:104px}
+  .dk-ptable th:nth-child(7){width:118px}
+  .dk-ptable .dk-faces{gap:0}
+  .dk-ptable .dk-faces .pc-face+.pc-face{margin-left:-6px}
+  :root[data-theme] .dk-ptable .dk-faces .pc-face .avatar{box-shadow:0 0 0 2px var(--panel)}
+  .dk-ptable :is(th,td){padding-left:10px;padding-right:10px}
+}
+@container (max-width:700px){.dk-ptable :is(th,td):nth-child(2){display:none}.table.pjt.dk-ptable{min-width:500px}}
+.dk-ptable td{vertical-align:middle}
+.dk-ptable .pjt-text{min-width:0}
+.dk-ptable td:first-child .subline{display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden}
+.dk-pt-state{padding:0 6px;border-radius:3px;background:var(--lz-gray,var(--raised));font-size:11.5px;line-height:16px;color:var(--fg-505258)}
+.dk-ptable tr.is-closed .pj-cv{filter:saturate(.35);opacity:.8}
+.dk-pt-now{min-width:0}
+.dk-pt-step{display:flex;align-items:center;gap:6px;max-width:100%;padding:0;border:0;background:none;color:var(--text);font:inherit;font-size:13.5px;text-align:left;cursor:pointer}
+.dk-pt-step>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dk-pt-step:hover>span{color:var(--fg-1868DB);text-decoration:underline}
+.dk-pt-now small{display:block;margin-left:22px;font-size:12px;line-height:16px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dk-pt-pct{display:grid;grid-template-columns:minmax(0,1fr) 38px;align-items:center;gap:8px}
+.dk-pt-pct b{font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+.dk-pt-mile{display:flex;align-items:center;gap:7px;min-width:0}
+.dk-pt-mile>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dk-pt-mile+.subline{display:block;margin-left:17px}
+.dk-ptable .subline.late{color:var(--fg-AE2E24)}
+.dk-faces .avatar{width:24px;height:24px;font-size:10.5px}
+.dk-faces .pc-more{margin-left:5px;font-size:12px}
+
+/* ---- 成员页 ---- */
+.dkm{display:grid;gap:28px;padding:18px 16px 16px}
+.dkm-group>header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:0 0 12px}
+.dkm-group h2{margin:0;font-size:15px;line-height:22px;font-weight:600;color:var(--text)}
+.dkm-group>header>span{font-size:12.5px;color:var(--muted)}
+.dkm-group>header>span.late{color:var(--fg-AE2E24);font-weight:600}
+.dkm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.dkm-card{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;align-content:start;padding:14px 14px 12px;border:1px solid var(--hair);border-radius:10px;background:var(--panel);transition:border-color var(--t-fast,.12s),box-shadow var(--t-fast,.12s)}
+.dkm-card:hover{border-color:var(--ln-1868DB);box-shadow:0 2px 10px rgba(9,30,66,.08)}
+.dkm-card.is-off{opacity:.6}
+.dkm-hit{position:absolute;inset:0;z-index:0;border:0;border-radius:10px;background:none;cursor:pointer}
+.dkm-hit:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.dkm-card>header{display:flex;align-items:center;gap:10px;min-width:0;pointer-events:none}
+.dkm-card>header .avatar{width:40px;height:40px;font-size:14px;flex:none}
+.dkm-id{display:grid;min-width:0;flex:1}
+.dkm-id strong{font-size:15px;line-height:20px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dkm-id small{font-size:12.5px;line-height:18px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dkm-edit{position:relative;z-index:1;pointer-events:auto}
+.dkm-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0;pointer-events:none}
+.dkm-stats>div{display:grid;gap:0;padding:7px 10px 8px;border-radius:8px;background:var(--raised)}
+.dkm-stats dt{font-size:12px;line-height:16px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dkm-stats dd{margin:0;font-size:18px;font-weight:600;line-height:24px;font-variant-numeric:tabular-nums;color:var(--text)}
+.dkm-stats dd.late{color:var(--fg-AE2E24)}
+.dkm-pjs{display:grid;gap:6px;min-width:0}
+.dkm-k{font-size:12.5px;line-height:18px;color:var(--muted);pointer-events:none}
+.dkm-pjl{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;margin:0 -6px;padding:0;list-style:none;min-width:0}
+.dkm-pj{position:relative;z-index:1;display:flex;align-items:center;gap:8px;width:100%;min-width:0;height:32px;padding:0 6px;border:0;border-radius:6px;background:none;color:var(--text);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.dkm-pj:hover{background:var(--raised)}
+.dkm-pj:hover>span{color:var(--fg-1868DB)}
+.dkm-pj .pj-cv{flex:none;width:22px;height:22px;border-radius:4px}
+.dkm-pj>span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dkm-pj>small{flex:none;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.dkm-pj>em{flex:none;font-style:normal;font-size:12px;font-weight:600;color:var(--fg-AE2E24)}
+.dkm-pjl>li{min-width:0}
+.dkm-more{padding:2px 6px 0 36px;font-size:12.5px;color:var(--muted);pointer-events:none}
+.org-stats small{font-size:12px;color:var(--muted)}
+:root:root[data-theme] .org-stats{grid-template-columns:150px 92px 104px 104px;gap:2px 12px}
+@media (max-width:1100px){:root:root[data-theme] .org-stats{grid-template-columns:150px 110px}}
+/* 三个以上的阶段，窄的时候：正在做的那一段占一整行，其余的在下面平分一行。 */
+@container dkwo (max-width:900px){
+  .dk-lanes.dk-many{display:flex;flex-wrap:wrap}
+  .dk-lanes.dk-many>.wo-lane{flex:1 1 200px;min-width:0}
+  .dk-lanes.dk-many>.wo-lane.is-focus{flex:1 1 100%;order:-1}
+}
+
+/* ---- 状态标签不用全大写：和下拉框里的「Done」「In progress」是同一种写法，也更好读 ---- */
+:root[data-theme] .tag,:root[data-theme] .tag.st{height:18px;padding:0 6px;font-size:11.5px;font-weight:600;line-height:18px;text-transform:none}
+.kb-name{text-transform:none;font-size:12.5px}
+/* ---- 新建项目第三步：三个审签岗位排成一行 ---- */
+dialog.wz-dialog .wz-route{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:720px){dialog.wz-dialog .wz-route{grid-template-columns:minmax(0,1fr)}}
+/* ---- 小头像里两个字要放得下：22 像素的圆会把字的两角切掉 ---- */
+.wg-face .avatar,.xs-who-b .avatar{width:24px;height:24px;min-width:24px;font-size:10px}
+
+/* ---- 任务窗口和步骤窗口同一个样子：最上面一块是状态和主按钮 ---- */
+dialog.tk-dialog .dl-main>.tk-head{padding:12px 14px;border:1px solid var(--hair);border-radius:8px;background:var(--raised)}
+.dk-files>h3>.tl-menu>summary{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+
+/* ---- 清单里的任务：标题前面不带方框图标（看着像能打勾，其实不能）；子任务的小钩留着，表示它挂在别的任务下面 ---- */
+.wk-row>i.ty,.ht-row>i.ty{display:none}
+.wk-row>.ht-text,.ht-row>.ht-text{flex:1 1 auto;min-width:0}
+.wk-row>i.ty+.ht-text,.ht-row>i.ty+.ht-text{grid-column:1/span 2}
+/* 「即将到期」和旁边的「需要处理」一样：行直接排在卡片里，不再套一层框。 */
+:root:root[data-theme] .dc-next .pk-list{margin:0 -8px;border:0;border-radius:0;background:none;box-shadow:none;overflow:visible}
+:root:root[data-theme] .dc-next .pk-list .ht-row{padding:6px 8px;border-radius:6px}
+:root:root[data-theme] .dc-next .dc-body{padding-top:6px}
+
+/* ---- 计划表：日期写成短的，点了才变成输入框 ---- */
+.dk-dwrap{position:relative;display:block;min-width:0}
+.dk-dshow{position:absolute;inset:0;z-index:1;display:flex;align-items:center;padding:0 6px;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums;color:var(--fg-292A2E);white-space:nowrap;pointer-events:none}
+.dk-dshow.is-none{color:var(--muted)}
+:root:root[data-theme] .xs-t .dk-dwrap>input.xs-date:not(:focus){color:transparent}
+.dk-dwrap:focus-within>.dk-dshow{visibility:hidden}
+:root:root[data-theme] .xs-t .dk-dwrap>input.xs-date:focus{position:relative;z-index:2;width:max(100%,116px);padding:0 5px}
+.xs-r.is-late .dk-dwrap:has(>input[data-xs=due_at])>.dk-dshow{color:var(--fg-AE2E24);font-weight:600}
+.xs-stbox.is-stack{flex-direction:column;align-items:flex-start;gap:1px}
+.xs-stbox.is-stack>.fp-wait{max-width:100%;line-height:15px}
+
+/* 快到期（三天以内）写成加重的正文色；红色只留给已经逾期的。 */
+.fp-dev.soon{color:var(--text);font-weight:600}
+
+/* 任务窗口：位置计数不换行；窗口窄时「加子任务」分成两行（名称一行；负责人、日期、按钮一行），日期不再被切掉。 */
+.tk-pos{white-space:nowrap}
+@media (min-width:761px) and (max-width:1140px){
+  :root[data-theme] dialog .sub-new{grid-template-columns:20px minmax(0,1fr) 140px auto 32px}
+  :root[data-theme] dialog .sub-new input[name=title]{grid-column:2/-1}
+  :root[data-theme] dialog .sub-new>.combo{grid-column:2}
+}
+
+/* 首页截止日历的颜色说明：在日历上面，靠左。 */
+.hw-foot.dk-hw-key{justify-content:flex-start;flex-wrap:wrap;padding:8px 16px;border-top:0;border-bottom:1px solid var(--hair)}
+/* 首页「等别人」：行首的任务图标不显示以后，名称和下面一行都从左边起。 */
+.home-side .wt-row>i.ty+.ht-text>.ht-title{grid-column:1/4}
+.home-side .wt-row>i.ty+.ht-text>.ht-sub{grid-column:1/3}
+
+/* 新建项目第一步：旁边一栏有说明时，这一栏的输入框不再被拉高，两个日期框一样高、顶端对齐。 */
+dialog.wz-dialog .form-grid>.field{align-content:start}
+/* 新建项目第二步：日期框再宽一点，粗体的阶段日期不再贴着日历图标。 */
+.wz-table input.wz-d{width:132px}
+
+/* 项目里的任务表：名称放不下时换到第二行，不再切成半句。 */
+.table.tt .tt-line>.text-button{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;text-align:left}
+/* 任务窗口里的子任务行（窗口宽 861 到 1140 时）：空着的列不再占地方，名称拿到剩下的宽度。 */
+@media (min-width:861px) and (max-width:1140px){
+  :root:root[data-theme] dialog .sub-row{grid-template-columns:20px minmax(0,1fr) auto auto auto 44px;gap:8px}
+}
+
+/* 计划表在窄窗口里：列收紧，「备注」一列收起来（步骤窗口右边同样能看能改），不用横着滚。
+   阶段那一行跟着看得见的宽度走，进度不会滚到外面去。 */
+@container (max-width:800px){
+  .xs-t:not(.has-hours){min-width:620px;width:calc(100% + 1px)}
+  .xs-t:not(.has-hours) .xs-c-own{width:116px}
+  .xs-t:not(.has-hours) .xs-c-d{width:90px}
+  .xs-t:not(.has-hours) .xs-c-st{width:126px}
+  .xs-t:not(.has-hours) .xs-c-act{width:36px}
+  .xs-t:not(.has-hours) .xs-c-rm{width:1px;visibility:collapse}
+}
+.xs-ph-in{position:sticky;left:0;box-sizing:border-box;width:100cqw;max-width:100cqw}
+dialog.dk-dialog .dl-side textarea.dk-rmk{display:block;width:100%;min-height:52px;max-height:128px;padding:6px 10px;font-size:13px;line-height:20px;resize:none;field-sizing:content}
+dialog.dk-dialog .dl-side .dk-rmk-ro{overflow-wrap:anywhere}
+/* 步骤窗口里每一节上面的分隔线是直的（旧样式给「送审清单」那一节留了圆角）。 */
+dialog.dk-dialog .detail-section{border-radius:0}
+/* 项目甘特图左边的项目名放不下就折成两行，不截成半句。 */
+.dk-pg-name .text-button{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;line-height:17px;overflow-wrap:anywhere}
+/* 任务看板：三列在 1000 和 820 像素宽的窗口里也排得下，不用横着滚。 */
+:root[data-theme] .kb[data-board=tasks]:not(.wb-kb):not(.kb-by-type){grid-template-columns:repeat(3,minmax(204px,380px))}
+/* 步骤窗口右边的日期和表格、甘特图写成一个样（11-19）；点进去才是浏览器的日期框。 */
+dialog.dk-dialog .dl-side .dk-dside{width:100%;max-width:168px}
+dialog.dk-dialog .dl-side .dk-dside>.dk-dshow{padding:0 10px}
+:root:root[data-theme] dialog.dk-dialog .dl-side .dk-dside>input.dk-date:not(:focus){color:transparent}
+/* 计划表里还没派人的一格：只写「未指定」，不放问号头像，整句话放得下。 */
+.xs-t .xs-who.is-none .avatar{display:none}
+:root:root[data-theme] .xs-t .xs-who.is-none .combo-btn.xs-who-b{padding-left:8px}
+/* 任务窗口里子任务的名字放不下就折成两行，不截成半句。 */
+:root:root[data-theme] dialog .sub-title.sub-cell{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;line-height:18px;text-align:left;overflow-wrap:anywhere}
+/* 审签五步的名字长短不一（Standardization 最长）：每格按内容分宽度，不把最长的切掉。 */
+@media (min-width:641px){.ds-flow{grid-auto-columns:minmax(0,auto);justify-content:space-between}}
+
+/* ================= 第五十八版第三轮（v58c） ================= */
+
+/* ---------- 23. 流程图：等宽网格 + 一层 SVG 连线 ---------- */
+.wf{display:flex;flex-direction:column;gap:14px;min-width:0}
+.wf .wf-legend{margin:0}
+.wf-lg{flex:none;display:inline-block;width:22px;height:0;border-top:2px solid var(--ln-B7B9BE,#B7B9BE);border-radius:1px}
+.wf-lg.is-on{border-top-color:var(--fg-1868DB)}
+.wf-lane{min-width:0;border:1px solid var(--ln-D3D5D9);border-radius:10px;background:var(--bg-FFF)}
+.wf-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-height:46px;padding:8px 16px;border-bottom:1px solid var(--ln-E4E5E7)}
+.wf-head h3{margin:0;font-size:14px;line-height:20px;font-weight:600;color:var(--fg-292A2E)}
+.wf-sub,.wf-count{font-size:12.5px;line-height:18px;color:var(--fg-505258);white-space:nowrap}
+.wf-head .fp-ph-bar{flex:0 0 96px}
+.wf-head .fp-phase-pct{min-width:38px;text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
+.wf-body{position:relative;padding:22px 30px 24px}
+.wf-wires{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.wf-w{fill:none;stroke:var(--ln-B7B9BE,#B7B9BE);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.wf-w.is-on{stroke:var(--fg-1868DB)}
+.wf-w.is-tree{stroke:var(--ln-8C8F97,#8C8F97)}
+.wf-w.is-add{stroke-dasharray:2 4}
+.wf-w.is-dim{opacity:.35}
+.wf-grid,.wf-kids{display:grid;grid-template-columns:repeat(var(--wf-n),minmax(0,1fr));gap:34px 28px;margin:0;padding:0;list-style:none}
+.wf-grid{position:relative;grid-auto-flow:row dense}
+.wf-cell{position:relative;display:flex;min-width:0}
+.wf-fork{grid-column:1/-1;min-width:0}
+.wf-kid{display:flex;min-width:0}
+.wf-kid.is-form{grid-column-end:span 2}
+:root:root[data-theme] .wf-card{flex:1;min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:6px;min-height:94px;margin:0;padding:11px 12px 10px;border:1px solid var(--ln-D3D5D9);border-radius:10px;background:var(--bg-FFF);box-shadow:none;color:var(--fg-292A2E);font:inherit;text-align:left;cursor:pointer;transition:border-color var(--t-fast,.12s),box-shadow var(--t-fast,.12s)}
+:root:root[data-theme] .wf-card:hover{border-color:var(--ln-1868DB);box-shadow:0 2px 8px rgb(9 30 66 / .12)}
+:root:root[data-theme] .wf-card:focus-visible{outline:2px solid var(--fg-1868DB);outline-offset:2px}
+:root:root[data-theme] .wf-card:is(.is-active,.is-check,.is-review){border-color:var(--fg-1868DB);box-shadow:inset 0 0 0 1px var(--fg-1868DB)}
+:root:root[data-theme] .wf-card:is(.is-active,.is-check,.is-review):hover{box-shadow:inset 0 0 0 1px var(--fg-1868DB),0 2px 8px rgb(9 30 66 / .12)}
+:root:root[data-theme] .wf-card.is-skipped{border-style:dashed;background:none}
+.wf-t{display:flex;align-items:flex-start;gap:7px;min-width:0}
+.wf-t>i{flex:none;margin-top:2px}
+.wf-t>strong{min-width:0;font-size:13.5px;line-height:19px;font-weight:600;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.wf-card:is(.is-done,.is-skipped) .wf-t>strong{font-weight:500;color:var(--fg-505258)}
+.wf-unit{margin:-4px 0 0 23px;font-size:12px;line-height:16px;color:var(--fg-505258);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wf-mid{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;min-width:0}
+.wf-who{display:inline-flex;align-items:center;gap:6px;min-width:0;font-size:12.5px;line-height:20px;color:var(--fg-505258)}
+.wf-who>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root:root[data-theme] .wf-who .avatar{flex:none;width:20px;height:20px;min-width:20px;font-size:9px;border-radius:50%}
+.wf-who .pc-faces{flex:none}
+.wf-who.is-none{color:var(--muted)}
+.wf-rules{display:inline-flex;gap:4px;margin-left:auto}
+.wf-foot{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;margin-top:auto;font-size:12px;line-height:18px;color:var(--fg-505258);font-variant-numeric:tabular-nums}
+.wf-date{white-space:nowrap}
+.wf-note{font-weight:600}
+.wf-note.is-late{color:var(--fg-AE2E24)}
+.wf-note:is(.is-run,.is-wait){color:var(--fg-1868DB)}
+.wf-cell.is-dim .wf-card,.wf-kid.is-dim .wf-card{opacity:.4}
+:root:root[data-theme] .wf-sprout{position:absolute;left:50%;bottom:-13px;z-index:2;transform:translateX(-50%);display:inline-flex;align-items:center;gap:3px;height:24px;min-height:0;padding:0 10px 0 6px;border:1px solid var(--ln-D3D5D9);border-radius:12px;background:var(--bg-FFF);box-shadow:0 1px 3px rgb(9 30 66 / .12);color:var(--fg-505258);font:inherit;font-size:12px;line-height:22px;white-space:nowrap;cursor:pointer;opacity:0;pointer-events:none;transition:opacity var(--t-fast,.12s)}
+:root:root[data-theme] .wf-cell:hover .wf-sprout,:root:root[data-theme] .wf-cell:focus-within .wf-sprout{opacity:1;pointer-events:auto}
+:root:root[data-theme] .wf-sprout:hover{border-color:var(--ln-1868DB);color:var(--fg-1868DB)}
+.wf-sprout svg{width:12px;height:12px}
+@media (hover:none){:root:root[data-theme] .wf-sprout{opacity:1;pointer-events:auto}}
+:root:root[data-theme] .wf-add{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:94px;margin:0;padding:0 12px;border:1px dashed var(--ln-8C8F97,#8C8F97);border-radius:10px;background:none;box-shadow:none;color:var(--fg-505258);font:inherit;font-size:13px;cursor:pointer}
+:root:root[data-theme] .wf-add:hover{border-color:var(--ln-1868DB);color:var(--fg-1868DB);background:var(--bg-FFF)}
+.wf-add svg{width:14px;height:14px}
+.wf-kid.is-form{align-items:center}
+.wf-kid.is-form .dk-addkid{flex:1;flex-wrap:wrap;margin:0;padding:12px;border:1px solid var(--fg-1868DB);border-radius:10px;background:var(--bg-FFF)}
+
+/* ---------- 24. 甘特图 ---------- */
+/* 行不再自成一层：阶段行的底色在最下面，「今天」线和里程碑、截止日期的虚线在它上面，条和左边的名称再在线上面。 */
+.wg-list{z-index:auto}
+.wg-ph .wg-track{background:var(--bg-F8F8F8)}
+.wg-over .wg-track{background-color:transparent}
+.wg-ms .wg-track{background:none}
+/* 条上的名称跟着横向滚动留在看得见的地方，不被左边那一栏切掉半个词 */
+.wg-bar-t{position:sticky;left:calc(var(--wg-name) + 8px);flex:0 1 auto;max-width:100%}
+.wg[data-w="26"] .wg-ticks>i.is-today{color:#fff;font-weight:700}
+.wg[data-w="26"] .wg-ticks>i.is-today::before{content:"";position:absolute;inset:2px 2px;z-index:-1;border-radius:6px;background:var(--bg-1868DB)}
+.wg-ticks>i{isolation:isolate}
+.wg[data-w="26"] .wg-set{margin-left:24px}
+.wg[data-w="12"] .wg-set{margin-left:10px}
+:root:root[data-theme] .wg-m-none{position:sticky;left:calc(var(--wg-name) + 14px)!important;top:auto;z-index:2;transform:none;display:inline-block;max-width:calc(100cqw - var(--wg-name) - 28px);line-height:35px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top}
+.wg-scroll{container-type:inline-size}
+
+/* ---------- 12b. 概览：没放大的阶段 ---------- */
+.dk-small{gap:10px}
+.dk-pick{cursor:pointer;margin:-4px -6px 0;padding:4px 6px;border-radius:6px}
+.dk-pick:hover{background:var(--hover)}
+.dk-pick:focus-visible{outline:2px solid var(--fg-1868DB);outline-offset:1px}
+.dk-pick h4{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.dk-pick-go{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:5px;color:var(--fg-505258)}
+.dk-pick:hover .dk-pick-go{color:var(--fg-1868DB)}
+.dk-pick-go svg{width:14px;height:14px}
+.dk-small .wo-bar{flex:none;width:100%}
+.wo-minis{display:grid;gap:2px;margin:0 -6px;padding:0;list-style:none}
+:root:root[data-theme] .wo-mini{display:flex;align-items:flex-start;gap:8px;width:100%;min-height:0;margin:0;padding:5px 6px;border:0;border-radius:6px;background:none;box-shadow:none;color:var(--fg-292A2E);font:inherit;font-size:13px;line-height:18px;text-align:left;cursor:pointer}
+:root:root[data-theme] .wo-mini:hover{background:var(--hover)}
+.wo-mini>i{flex:none;margin-top:1px}
+.wo-mini>span{min-width:0;overflow-wrap:anywhere}
+.wo-mini:is(.is-done,.is-skipped)>span{color:var(--fg-505258)}
+
+/* ---------- 25. 步骤和任务：右边的侧栏 ---------- */
+:root:root[data-theme] dialog.dk-peek{position:fixed;inset:0 0 0 auto;width:clamp(440px,42vw,540px);max-width:100vw;height:100vh;height:100dvh;max-height:none;margin:0;border:0;border-left:1px solid var(--ln-D3D5D9);border-radius:0;box-shadow:-12px 0 32px rgb(9 30 66 / .14);overflow:hidden}
+:root:root[data-theme] dialog.dk-peek[open]{display:flex;flex-direction:column;animation:dk-peek-in .18s cubic-bezier(.2,.8,.2,1)}
+:root:root[data-theme] dialog.dk-peek.dk-peek-swap[open]{animation:none}
+:root:root[data-theme] dialog.dk-peek.is-closing{animation:dk-peek-out .13s ease-in forwards}
+:root:root[data-theme] dialog.dk-peek::backdrop{background:transparent;backdrop-filter:none;animation:none}
+@keyframes dk-peek-in{from{transform:translateX(28px);opacity:0}to{transform:none;opacity:1}}
+@keyframes dk-peek-out{to{transform:translateX(28px);opacity:0}}
+@media (prefers-reduced-motion:reduce){:root:root[data-theme] dialog.dk-peek[open],:root:root[data-theme] dialog.dk-peek.is-closing{animation:none}}
+:root:root[data-theme] dialog.dk-peek .dialog-head{flex:none;flex-wrap:wrap;gap:4px 8px;padding:14px 14px 12px 20px;border-bottom:1px solid var(--ln-E4E5E7)}
+:root:root[data-theme] dialog.dk-peek .dialog-head:has(.dk-key){display:grid;grid-template-columns:minmax(0,1fr);grid-auto-flow:column;grid-auto-columns:auto;align-items:start;gap:2px 4px}
+:root:root[data-theme] dialog.dk-peek .dialog-head .dk-key{grid-area:1/1;min-height:20px;min-width:0}
+:root:root[data-theme] dialog.dk-peek .dialog-head:has(.dk-key) h2{grid-area:2/1}
+:root:root[data-theme] dialog.dk-peek .dialog-head:has(.dk-key)>.button{grid-row:1/span 2;align-self:start}
+:root:root[data-theme] dialog.dk-peek .dialog-head h2{flex:1 1 0;min-width:0;font-size:17px;line-height:24px;white-space:normal;overflow-wrap:anywhere}
+:root:root[data-theme] dialog.dk-peek .dialog-body{flex:1;min-height:0;max-height:none;overflow:auto;padding:16px 20px 28px}
+:root:root[data-theme] dialog.dk-peek .dl{display:flex;flex-direction:column;gap:0;align-items:stretch}
+:root:root[data-theme] dialog.dk-peek .dl-main{display:contents}
+:root:root[data-theme] dialog.dk-peek .dl-main>*{order:3;min-width:0}
+:root:root[data-theme] dialog.dk-peek .dl-main>:is(.dk-top,.tk-head,.fp-returned,.fp-hint){order:1}
+:root:root[data-theme] dialog.dk-peek .dl-main>.description{order:2}
+:root:root[data-theme] dialog.dk-peek .dl-side{order:2;position:static;margin:14px 0 0;padding:0;border:0;border-radius:0;background:none}
+:root:root[data-theme] dialog.dk-peek .dk-drop{flex-wrap:wrap;gap:10px 12px;padding:14px}
+:root:root[data-theme] dialog.dk-peek .dk-drop-t{flex:1 1 200px}
+:root:root[data-theme] dialog.dk-peek .dk-drop-b{margin-left:auto}
+:root:root[data-theme] dialog.dk-peek .dl-side .fr>div{grid-template-columns:120px minmax(0,1fr);align-items:center;min-height:36px;padding:2px 0;border:0}
+:root:root[data-theme] dialog.dk-peek .dl-main>.detail-section{margin-top:18px;padding-top:16px;border-top:1px solid var(--ln-E4E5E7)}
+.dk-peek-tog svg{width:16px;height:16px}
+
+/* 侧栏里的子任务：一条两行——上面是名称和操作，下面是负责人、日期、状态 */
+:root:root[data-theme] dialog.dk-peek .sub-row{grid-template-columns:20px minmax(0,1fr) auto auto;grid-template-areas:"ck name name acts" ". who due state";gap:2px 10px;align-items:center}
+:root:root[data-theme] dialog.dk-peek .sub-row>:first-child{grid-area:ck}
+:root:root[data-theme] dialog.dk-peek .sub-row>.sub-name{grid-area:name;min-width:0}
+:root:root[data-theme] dialog.dk-peek .sub-row>:is(.sub-who,.sub-combo){grid-area:who;justify-self:start;min-width:0;max-width:100%}
+:root:root[data-theme] dialog.dk-peek .sub-row>.sub-due{grid-area:due;display:inline-flex}
+:root:root[data-theme] dialog.dk-peek .sub-row>.sub-state{grid-area:state;justify-self:end}
+:root:root[data-theme] dialog.dk-peek .sub-row>.sub-acts{grid-area:acts;justify-self:end}
+:root:root[data-theme] dialog.dk-peek .sub-row .sub-who>:not(.avatar):not(.pc-face){display:inline}
+:root:root[data-theme] dialog.dk-peek .sub-new{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+:root:root[data-theme] dialog.dk-peek .sub-new>input[name=title]{flex:1 1 calc(100% - 40px);min-width:0}
+:root:root[data-theme] dialog.dk-peek .sub-new>.combo{flex:1 1 150px;min-width:130px}
+:root:root[data-theme] dialog.dk-peek .sub-new>input[name=due]{flex:0 1 150px;min-width:130px}
+:root:root[data-theme] dialog.dk-peek .sub-new>.sub-error{flex:1 1 100%}
+:root:root[data-theme] dialog.dk-peek .fp-krow{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name state" "owner plan";gap:2px 10px;align-items:center;padding:8px 12px}
+:root:root[data-theme] dialog.dk-peek .fp-krow>.fp-name{grid-area:name;min-width:0}
+:root:root[data-theme] dialog.dk-peek .fp-krow>.fp-state{grid-area:state;justify-self:end}
+:root:root[data-theme] dialog.dk-peek .fp-krow>.fp-owner{grid-area:owner;min-width:0;padding-left:24px}
+:root:root[data-theme] dialog.dk-peek .fp-krow>.fp-plan{grid-area:plan;justify-self:end;white-space:nowrap}
+:root:root[data-theme] dialog.dk-peek .dialog-head:has(.dk-key)>.dialog-crumb{grid-area:1/1;justify-self:start;margin:0 0 4px}
+:root:root[data-theme] dialog.dk-peek .dialog-head:has(.dk-key):has(.dialog-crumb) .dk-key{grid-area:2/1}
+:root:root[data-theme] dialog.dk-peek .dialog-head:has(.dk-key):has(.dialog-crumb) h2{grid-area:3/1}
+:root:root[data-theme] dialog.dk-peek .dialog-head:has(.dk-key):has(.dialog-crumb)>.button{grid-row:1/span 3}
+:root:root[data-theme] dialog.dk-peek .dialog-head:not(:has(.dk-key))>.dialog-crumb{max-width:150px}
+:root:root[data-theme] dialog.dk-peek .fp-krow>.fp-owner :is(.who,.who>span,.fp-who,.fp-who>span){max-width:none}
+/* 侧边窗口里的进度：横着排一行，省出一屏的高度；圆点之间用线连起来 */
+:root:root[data-theme] dialog.dk-peek .tk-steps.is-side{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:0;margin:0 0 6px;padding:0 0 14px;border:0;border-bottom:1px solid var(--hair);border-radius:0;background:none;box-shadow:none}
+:root:root[data-theme] dialog.dk-peek .tk-steps.is-side li{display:grid;grid-template-columns:20px minmax(0,1fr);grid-template-rows:20px auto auto;column-gap:0;row-gap:2px;padding:0 8px 0 0;overflow:visible}
+:root:root[data-theme] dialog.dk-peek .tk-steps.is-side li::after{position:static;grid-column:2;grid-row:1;align-self:center;width:auto;height:2px;margin:0 2px 0 8px}
+:root:root[data-theme] dialog.dk-peek .tk-steps.is-side li:last-child::after{display:none}
+:root:root[data-theme] dialog.dk-peek .tk-steps.is-side b{grid-column:1/-1;grid-row:2;margin-top:4px;background:none}
+:root:root[data-theme] dialog.dk-peek .tk-steps.is-side small{grid-column:1/-1;grid-row:3;justify-content:flex-start;text-align:left}
+/* 分隔线两头不带圆角（几种外观会给这些块加圆角，线的两头就翘起来了） */
+:root:root[data-theme] dialog.dk-dialog :is(.dl-main,.dl)>.detail-section{border-radius:0}
+:root:root[data-theme] dialog.dk-peek .tk-steps.is-side li{align-content:start}
+:root:root[data-theme] dialog.dk-peek .tk-steps.is-side small{overflow-wrap:normal;word-break:normal}
+:root:root[data-theme] dialog.dk-peek .tk-steps.is-side small>span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+/* 看不到的那几条只是一句说明，不是按钮（点进去也看不到） */
+:root:root[data-theme] p.wk-more.is-note{margin:0;color:var(--fg-505258);cursor:default;text-decoration:none}
+/* 任务卡片的最后一行：编号永远写全；右边的几项放不下时换到下一行，不再把编号挤成「T-1…」 */
+:root:root[data-theme] .jc>footer{flex-wrap:wrap;row-gap:6px}
+:root:root[data-theme] .jc>footer>.jc-key{flex:none;overflow:visible}
+:root:root[data-theme] .jc>footer>.kb-facts{flex:0 1 auto;min-width:0;flex-wrap:wrap;justify-content:flex-end;row-gap:4px}
+:root:root[data-theme] .jc>footer>.kb-facts{column-gap:4px}
+:root:root[data-theme] .jc>footer>.kb-facts>.due{flex:0 1 auto;min-width:0}
+:root:root[data-theme] .jc>footer>.kb-facts>.due>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 侧边窗口里的图纸和文件：图名写两行；审签路线排成两列，按 1、2、3、4 编号（窄的地方横线会掉到行尾）；
+   其他文件的名字占一整行，大小、上传人、时间放第二行 */
+:root:root[data-theme] dialog.dk-peek .dk-sheet{align-items:start}
+:root:root[data-theme] dialog.dk-peek .dk-sheet>.type{margin-top:1px}
+:root:root[data-theme] dialog.dk-peek .dk-sheet-n{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere;line-height:20px}
+:root:root[data-theme] dialog.dk-peek .dk-route{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px;counter-reset:dk-hop}
+:root:root[data-theme] dialog.dk-peek .dk-route>.dk-route-k{grid-column:1/-1;margin:0}
+:root:root[data-theme] dialog.dk-peek .dk-route>i{display:none}
+:root:root[data-theme] dialog.dk-peek .dk-route>.dk-hop{counter-increment:dk-hop;display:flex;flex-wrap:wrap;gap:0 6px}
+:root:root[data-theme] dialog.dk-peek .dk-route>.dk-hop::before{content:counter(dk-hop);flex:none;width:16px;font-size:12px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+:root:root[data-theme] dialog.dk-peek .dk-route>.dk-hop>b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root:root[data-theme] dialog.dk-peek .th-file{grid-template-columns:24px minmax(0,1fr) auto;row-gap:0;padding-top:6px;padding-bottom:6px}
+:root:root[data-theme] dialog.dk-peek .th-file>.th-meta{grid-column:2/-1;grid-row:2;font-size:12px}
+:root:root[data-theme] dialog.dk-peek .th-file>.th-acts{grid-column:3;grid-row:1}
+:root:root[data-theme] dialog.dk-peek .th-file.is-confirm{grid-template-columns:minmax(0,1fr) auto auto}
+
+/* ===== 第五十八版第四轮（v58d）===== */
+/* 流程图：连线一种颜色；卡片的样子只跟状态走 */
+:root:root[data-theme] .wf{gap:24px}
+.wf-w{stroke:var(--ln-8C8F97,#8C8F97)}
+.wf-w.is-head{fill:var(--ln-8C8F97,#8C8F97);stroke-width:1;stroke-linejoin:round}
+.wf-w.is-tree{stroke:var(--ln-8C8F97,#8C8F97)}
+:root:root[data-theme] .wf-card{border-color:var(--ln-B7B9BE,#B7B9BE)}
+:root:root[data-theme] .wf-card.is-done{border-color:var(--ln-E4E5E7);background:color-mix(in srgb,var(--bg-F0F1F2) 60%,var(--bg-FFF))}
+:root:root[data-theme] .wf-card:is(.is-active,.is-check,.is-review){border-color:var(--fg-1868DB);box-shadow:inset 0 0 0 1px var(--fg-1868DB);background:var(--bg-FFF)}
+:root:root[data-theme] .wf-card.is-late:not(.is-done){border-color:var(--fg-C9372C);box-shadow:inset 0 0 0 1px var(--fg-C9372C);background:var(--bg-FFF)}
+:root:root[data-theme] .wf-card.is-late:not(.is-done):hover{box-shadow:inset 0 0 0 1px var(--fg-C9372C),0 2px 8px rgb(9 30 66 / .12)}
+:root:root[data-theme] .wf-card.is-skipped{border-style:dashed;border-color:var(--ln-B7B9BE,#B7B9BE);background:none}
+.wf-card.is-todo .wf-t>strong{font-weight:500}
+.wf-note.is-ready{color:var(--fg-292A2E)}
+/* 图例：四个小卡片，和图里的卡片一个样子 */
+.wf-sw{flex:none;display:inline-block;width:22px;height:14px;border:1px solid var(--ln-B7B9BE,#B7B9BE);border-radius:4px;background:var(--bg-FFF)}
+.wf-sw.is-done{border-color:var(--ln-E4E5E7);background:color-mix(in srgb,var(--bg-F0F1F2) 60%,var(--bg-FFF))}
+.wf-sw.is-run{border:2px solid var(--fg-1868DB)}
+.wf-sw.is-late{border:2px solid var(--fg-C9372C)}
+/* 一个阶段接着上一个阶段做：两条道之间一个向下的箭头 */
+.wf-lane.is-next{position:relative}
+.wf-lane.is-next::before{content:"";position:absolute;left:50%;top:-24px;width:0;height:17px;border-left:1.5px solid var(--ln-8C8F97,#8C8F97)}
+.wf-lane.is-next::after{content:"";position:absolute;left:50%;top:-9px;width:0;height:0;margin-left:-3.25px;border:4px solid transparent;border-top:7px solid var(--ln-8C8F97,#8C8F97);border-bottom:0}
+/* 流程的终点：交付日期 */
+.wf-end{position:relative;align-self:center;display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 8px;min-height:36px;padding:6px 16px;border:1px solid var(--ln-B7B9BE,#B7B9BE);border-radius:18px;background:var(--bg-FFF);font-size:13px;line-height:20px;color:var(--fg-505258)}
+.wf-end::before{content:"";position:absolute;left:50%;top:-25px;width:0;height:18px;border-left:1.5px solid var(--ln-8C8F97,#8C8F97)}
+.wf-end::after{content:"";position:absolute;left:50%;top:-9px;width:0;height:0;margin-left:-3.25px;border:4px solid transparent;border-top:7px solid var(--ln-8C8F97,#8C8F97);border-bottom:0}
+.wf-end svg{flex:none;width:15px;height:15px;color:var(--fg-505258)}
+.wf-end b{font-weight:600;color:var(--fg-292A2E);font-variant-numeric:tabular-nums}
+.wf-end-n::before{content:"";display:inline-block;width:1px;height:12px;margin-right:8px;background:var(--ln-B7B9BE,#B7B9BE);vertical-align:-1px}
+.wf-end.is-late .wf-end-n{color:var(--fg-AE2E24);font-weight:600}
+/* 通用图纸库：文件名一栏给够宽度（原来和「所在文件夹」平分，名字折成三行），大小和日期各占自己的字宽 */
+.lb-main{container-type:inline-size}
+.lb-main .table{table-layout:fixed;width:100%}
+.lb-main .table th:nth-child(2){width:24%}
+.lb-main .table th:nth-child(3){width:76px}
+.lb-main .table th:nth-child(4){width:104px}
+.lb-main .table th:nth-child(5){width:126px}
+.lb-main .table td.lb-where,.lb-main .table td:nth-child(2){overflow-wrap:anywhere;line-height:18px}
+@container (max-width:560px){.lb-main .table :is(th,td):nth-child(2){display:none}}
+/* 概览里缩小的阶段：「当前阶段」单独一行，名称不被挤成两行。 */
+.dk-small .dk-pick{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:4px 8px}
+.dk-small .dk-pick .wo-cur{grid-column:1/-1;justify-self:start;margin:0}
+.dk-small .dk-pick h4{min-width:0;margin:0}
