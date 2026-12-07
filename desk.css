@@ -709,3 +709,15 @@ dialog.dk-dialog .dl-side .dk-dside>.dk-dshow{padding:0 10px}
 .dk-small .dk-pick{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:4px 8px}
 .dk-small .dk-pick .wo-cur{grid-column:1/-1;justify-self:start;margin:0}
 .dk-small .dk-pick h4{min-width:0;margin:0}
+/* 侧栏直接拖着排：分隔线有一圈好按的地方；拿起来的那一项有底色。 */
+.lk-side>hr.lk-div[data-side-key]{box-sizing:content-box;flex:none;height:1px;margin:0 12px;padding:8px 0;border:0;background:var(--hair);background-clip:content-box;cursor:grab}
+.lk.is-rail .lk-side>hr.lk-div[data-side-key]{margin:0 10px}
+:root[data-theme] .lk-side>[data-side-key].is-lifted{border-radius:6px;background:var(--bg-FFF)}
+:root[data-theme] .lk-side>hr[data-side-key].is-lifted{background:var(--fg-1868DB);background-clip:content-box;box-shadow:none}
+.lk-side.is-sorting .lk-add,.lk-side.is-sorting .lk-secbtn{visibility:hidden}
+
+/* 30. 弹窗底部的按钮栏要压住正文里吸顶的表头（表头 z-index 2 之前会盖住按钮，点不到）。 */
+:root[data-theme] dialog .dialog-actions{z-index:3}
+:root[data-theme] dialog p.muted+.form-grid{margin-top:14px}
+/* 两列表单里，一边有说明文字时另一边的输入框不要被拉高。 */
+:root[data-theme] dialog .form-grid>.field{align-content:start}

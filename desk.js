@@ -693,7 +693,7 @@ function wkMileChip(m){
 function wkMileOpen(pid,id){
   const m = id ? (state.plan_milestones || []).find(x=>x.id===Number(id)) : null, p = project(Number(m ? m.project_id : pid));
   if(!p) return;
-  if(!m){dk.mile = p.id;refreshViews();document.querySelector(`form[data-dk-mile="${p.id}"] [name=title]`)?.focus();return;}
+  if(!m){dk.mile = p.id;if(typeof viewState==='object' && !['dash','plan'].includes(viewState.ptab || 'dash')){viewState.ptabNext = 'plan';viewState.ptab = 'plan';}refreshViews();document.querySelector(`form[data-dk-mile="${p.id}"] [name=title]`)?.focus();return;}
   const content = `<p class="fp-form-tip">项目必须赶上的关键日子。到了就勾上「已经达成」。</p>${field('title','名称',m.title,{required:true,attrs:'maxlength="60" autocomplete="off"'})}${field('due_at','日期',m.due_at,{type:'date',required:true})}${field('note','说明（可不填）',m.note || '',{attrs:'maxlength="200" autocomplete="off" placeholder="例如：客户在现场验收"'})}<label class="fp-check"><input type="checkbox" name="done"${m.done_at ? ' checked' : ''}><span>已经达成</span></label>`;
   openDialog('编辑里程碑',content,{form:'wk-mile',id:m.id,projectId:p.id,footer:`<button type="button" class="button danger xm-del" data-action="view-wx-miledel" data-id="${m.id}">删除</button><span class="grow"></span>${btn('取消','close')}<button type="submit" class="button primary">保存</button>`});
 }
@@ -1194,7 +1194,7 @@ function dkProjGantt(items){
     for(const m of wkPeople()){
       if(f.disc && wkDiscOf(m)!==f.disc) continue;
       let list = [...(map.get(m.id)?.values() || [])];
-      if(q && !`${m.name} ${m.team || ''} ${m.account || ''}`.toLowerCase().includes(q)){
+      if(q && !`${m.name} ${m.team || ''} ${planT(m.team || '')} ${m.account || ''}`.toLowerCase().includes(q)){
         list = list.filter(r=>`${r.p.name} ${r.p.code} ${planT(r.p.name)}`.toLowerCase().includes(q));
         if(!list.length) continue;
       }
@@ -1614,7 +1614,7 @@ document.addEventListener('keydown',event=>{
    步骤、阶段、里程碑的名字是画页面时翻译的（planT），从英文换回中文时页面上的字不会自己变回来，
    流程图、甘特图、概览里就留着英文名。换语言时把当前页面重画一遍；开着的步骤或任务窗口也重画。 */
 document.addEventListener('i18n:change',()=>{
-  if(typeof state==='undefined' || !state.user) return;
+  if(typeof state==='undefined' || !state?.user) return;
   try{
     render();
     const view = dialog.open ? dialog.dataset.view || '' : '';
@@ -1663,3 +1663,42 @@ document.addEventListener('click',event=>{
 /* ---------- 28. 图纸记录里的三种动作有了名字 ----------
    12 月 3 日那一版里多了「上传文件」「添加批注」「受控发放」三种记录。从那一版接过来的图纸带着这些记录，以前只显示成「处理图纸」。 */
 Object.assign(actions,{uploaded:'上传了文件',annotated:'添加批注',issued:'受控发放'});
+
+/* ---------- 29. 侧栏直接拖着排 ----------
+   以前要进「自定义侧栏」才能调顺序。现在按住侧栏里的一项拖就行（和首页栏目、页签一样的拿起来、让开、落下）；
+   分隔线也能拖。存的是同一份设置，「自定义侧栏」里的顺序跟着变。隐藏的入口留在原来的位置上。
+   做法：侧栏原来是几段 <nav> 夹着分隔线，拖动要求各项是并排的兄弟节点，所以把每一项拆成自己的一段。 */
+{
+  const prev = sideNavHtml;
+  sideNavHtml = function(link,list){
+    const t = document.createElement('template');
+    t.innerHTML = prev(link,list);
+    const out = [];
+    for(const node of [...t.content.children]){
+      if(node.matches('nav.lk-nav:not(.lk-projects)')){
+        for(const a of [...node.children]){
+          const nav = node.cloneNode(false);
+          const key = (a.getAttribute('href') || '').replace(/^#/,'');
+          if(key) nav.dataset.sideKey = key;
+          nav.append(a);
+          out.push(nav.outerHTML);
+        }
+      }else{
+        if(node.matches('hr.lk-div')) node.dataset.sideKey = '-';
+        else if(node.matches('.lk-projects')) node.dataset.sideKey = 'projects';
+        out.push(node.outerHTML);
+      }
+    }
+    return out.join('');
+  };
+}
+function dkSideSave(keys){
+  sideApply(prefs=>{
+    const shown = new Set(keys);
+    let i = 0;
+    prefs.order = prefs.order.map(key=>shown.has(key) ? keys[i++] : key);
+  });
+}
+LIFT_SORTS.push({item:'.lk-side>[data-side-key]',box:'.lk-side',handle:'.lk-link:not(.lk-proj):not(.lk-all),hr.lk-div',grab:'.lk-link',key:el=>el.dataset.sideKey,done:keys=>dkSideSave(keys)});
+// 链接自带的拖放（拖出一个网址）会把这次拖动打断：侧栏里不要。
+document.addEventListener('dragstart',event=>{if(event.target.closest?.('.lk-side')) event.preventDefault();});

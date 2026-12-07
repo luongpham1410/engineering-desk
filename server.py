@@ -1075,7 +1075,7 @@ class Handler(BaseHTTPRequestHandler):
             wf.require(wf.can_view_project(db, user, project_id), '项目不存在或不可访问。', 404)
             stored = agreements.load(db, project_id)
             return self.respond({'project_id': project_id, 'kinds': kinds, **stored})
-        wf.require(parts[0].isdigit(), '地址不对。', 404)
+        wf.require(parts[0].isascii() and parts[0].isdigit(), '地址不对。', 404)
         project_id = int(parts[0])
         wf.require(wf.can_view_project(db, user, project_id), '项目不存在或不可访问。', 404)
         action = parts[1] if len(parts) > 1 else ''
@@ -1099,6 +1099,7 @@ class Handler(BaseHTTPRequestHandler):
         if action == 'files' and len(parts) > 2:
             wf.require(method == 'DELETE', '不支持的操作。', 405)
             wf.require(parts[2].isdigit(), '地址不对。', 404)
+            wf.require(wf.one(db, 'projects', project_id)['status'] != 'closed', '项目已归档，不可修改。', 409)
             with wf.database(self.server.db_path, write=True) as wdb:
                 agreements.delete_file(wdb, project_id, int(parts[2]))
                 files = agreements.list_files(wdb, project_id)
@@ -1205,7 +1206,10 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/health/modules':
             return {'database':'ok','modules':dict(MODULE_ERRORS),'pdf':converter.file_available('sample.pdf'),'cad':converter.available()},()
         if path == '/api/seal.png':
-            return converter.seal_image().read_bytes(), (), 'image/png'
+            try:
+                return converter.seal_image().read_bytes(), (), 'image/png'
+            except converter.Failure as exc:
+                raise wf.Problem(str(exc) or '还没有配置印章。', 404) from exc
         job = JOB_MATCH.fullmatch(path)
         if job:
             row=db.execute('SELECT * FROM stamp_jobs WHERE id=?',(job[1],)).fetchone()

@@ -328,7 +328,8 @@ function notifItems(){
   for(const t of state.tasks){
     if(t.assignee_id===uid && t.created_by!==uid && t.created_at >= cutoff) list.push({id:`t-new-${t.id}`, at:t.created_at, actor:t.created_by, phrase:t.parent_id != null ? '给你派发了子任务' : '给你派发了任务', title:t.title, pid:t.project_id, open:['task',t.id], symbol:'task', need:t.status!=='done' && !t.received_at});
     if(t.created_by===uid && t.assignee_id!==uid && t.status==='done' && t.updated_at >= cutoff) list.push({id:`t-done-${t.id}`, at:t.updated_at, actor:t.assignee_id, phrase:'完成了你派发的任务', title:t.title, pid:t.project_id, open:['task',t.id], symbol:'check', tone:'good'});
-    if(t.assignee_id===uid && t.status!=='done' && t.due_at){
+    // 计划步骤带出来的任务：到期和逾期由下面「计划步骤」那一段提醒，这里不再提醒第二遍。
+    if(t.assignee_id===uid && t.status!=='done' && t.due_at && !(t.auto && t.plan_card_id!=null && typeof planScope==='function' && Array.isArray(state.plan_cards))){
       const due = dayOf(String(t.due_at).slice(0,10)), left = daysLeft(String(t.due_at).slice(0,10)), now = new Date();
       const lateAt = localIso(addDays(due,1)), soonAt = localIso(new Date(due.getFullYear(),due.getMonth(),due.getDate()-1,9));
       if(left < 0 && lateAt >= cutoff) list.push({id:`due-late-${t.id}-${String(t.due_at).slice(0,10)}`, at:lateAt, system:true, phrase:'任务已逾期', days:-left, title:t.title, pid:t.project_id, open:['task',t.id], symbol:'alert', tone:'bad', need:true});

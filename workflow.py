@@ -434,7 +434,7 @@ def migrate(db):
         db.execute("UPDATE drawing_sets SET status='returned' WHERE id IN (SELECT d.set_id FROM drawings d JOIN prior_seals s ON s.drawing_id=d.id)")
         db.execute("UPDATE drawings SET status='returned',stamped_pdf=NULL,stamp_provider=NULL WHERE id IN(SELECT drawing_id FROM prior_seals) OR set_id IN(SELECT set_id FROM drawings WHERE id IN(SELECT drawing_id FROM prior_seals))")
         db.execute("INSERT INTO meta VALUES ('controlled_migration','1')")
-    for table in ('projects','tasks','personal_tasks','members','drawing_sets','drawings','drawing_versions','drawing_signatures','dispatch_requests','nudges','task_comments','task_files','plan_cards','plan_files','plan_notes','plan_flows','plan_templates','plan_milestones'):
+    for table in ('projects','tasks','personal_tasks','members','drawing_sets','drawings','drawing_versions','drawing_signatures','dispatch_requests','nudges','task_comments','task_files','plan_cards','plan_files','plan_notes','plan_flows','plan_templates','plan_milestones','annotations','drawing_markup_layers','drawing_events'):
         for action in ('INSERT','UPDATE','DELETE'):
             db.execute(f"CREATE TRIGGER IF NOT EXISTS rev_{table}_{action} AFTER {action} ON {table} BEGIN UPDATE meta SET value=CAST(value AS INTEGER)+1 WHERE key='state_revision'; END")
     # 第五十四版：还在进行的项目各铺一份标准设计计划（九张卡片）。已归档的项目不动，重新打开时再铺。
@@ -645,7 +645,14 @@ def delete_member(db, user, member_id):
         UNION ALL SELECT 1 FROM drawings
               WHERE author_id=? OR checker_id=? OR reviewer_id=? OR approver_id=? OR stamper_id=?
         UNION ALL SELECT 1 FROM projects WHERE created_by=?
-        UNION ALL SELECT 1 FROM personal_tasks WHERE owner_id=? LIMIT 1''', (member_id,) * 9).fetchone()
+        UNION ALL SELECT 1 FROM personal_tasks WHERE owner_id=?
+        UNION ALL SELECT 1 FROM plan_cards WHERE ? IN (owner_id,checker_id,reviewer_id,body_by,created_by)
+        UNION ALL SELECT 1 FROM plan_events WHERE actor_id=?
+        UNION ALL SELECT 1 FROM plan_notes WHERE ? IN (author_id,closed_by)
+        UNION ALL SELECT 1 FROM plan_files WHERE uploader_id=?
+        UNION ALL SELECT 1 FROM plan_milestones WHERE created_by=?
+        UNION ALL SELECT 1 FROM task_comments WHERE author_id=?
+        UNION ALL SELECT 1 FROM task_files WHERE uploader_id=? LIMIT 1''', (member_id,) * 16).fetchone()
     db.execute('DELETE FROM sessions WHERE user_id=?', (member_id,))
     db.execute('DELETE FROM route_cosigners WHERE member_id=?', (member_id,))
     db.execute('UPDATE members SET manager_id=NULL WHERE manager_id=?', (member_id,))
@@ -711,6 +718,10 @@ def update_member(db, user, member_id, data):
         if not active:
             require(member_id != user['id'], '不能停用自己的账号。', 409)
             require(member['role'] != 'owner', '不能停用超级管理员。', 409)
+            waiting = db.execute('''SELECT COUNT(*) FROM drawings d JOIN projects p ON p.id=d.project_id WHERE p.status<>'closed' AND (
+                (d.status='checking' AND d.checker_id=:m) OR (d.status='reviewing' AND d.reviewer_id=:m)
+                OR (d.status='approving' AND d.approver_id=:m) OR (d.status='awaiting_stamp' AND d.stamper_id=:m))''', {'m': member_id}).fetchone()[0]
+            require(not waiting, f'还有 {waiting} 张图纸等这位成员审签，请先在项目里换人，再停用账号。', 409)
             if member['role'] == 'admin' and user['role'] != 'developer':
                 left = db.execute("SELECT COUNT(*) FROM members WHERE role='admin' AND active=1 AND id<>?",
                                   (member_id,)).fetchone()[0]
@@ -736,6 +747,7 @@ def change_password(db, user, data):
     current = data.get('current')
     require(isinstance(current, str), '请填写当前密码。')
     stored = one(db, 'members', user['id'])['password_hash']
+    require(':' in (stored or ''), '这个账号还没有设置密码，请联系管理员。', 409)
     require(secrets.compare_digest(password_hash(current, stored.split(':', 1)[0]), stored),
             '当前密码不正确。', 403)
     fresh = data.get('password')
@@ -874,6 +886,7 @@ def save_project(db, user, data, project_id=None):
         validate_deadline(due)
     # 第五十六版：交底日期、工时口径；新建时还有用哪几份模板、各专业先交给谁、要不要自动建任务。
     kickoff = plan_date(data.get('kickoff_at', old.get('kickoff_at', '')), '交底日期')
+    require(not (kickoff and due) or kickoff <= due[:10], '项目截止日期不能早于启动日期。')
     basis = data.get('hours_basis', old.get('hours_basis', '')) or ''
     require(basis in ('',) + PLAN_BASIS, '请选择有效的工时口径。')
     templates = plan_template_keys(data.get('templates'), db) if isinstance(data.get('templates'), list) else ['standard']
@@ -1108,6 +1121,7 @@ def plan_update(db, user, card_id, data):
     if 'owner_id' in data:
         owner = plan_member(db, data['owner_id'])
         require(owner == card['owner_id'] or rights['manage'], '只有组长或项目负责人可以更换负责人。', 403)
+        require(owner in (None, card['owner_id']) or rights['manager'] or owner in plan_team(db, user), '组长只能把步骤交给本组的人；别的组的人请项目负责人安排。', 403)
     start = plan_date(data['start_at'], '计划开始日期') if 'start_at' in data else card['start_at']
     due = plan_date(data['due_at'], '计划完成日期') if 'due_at' in data else card['due_at']
     moved = start != card['start_at'] or due != card['due_at']
@@ -1255,7 +1269,7 @@ def plan_action(db, user, card_id, data):
         checker = plan_member(db, data.get('checker_id'), '校对人')
         reviewer = plan_member(db, data.get('reviewer_id'), '审核人')
         require(checker and reviewer, '请选择校对的组长和审核人。')
-        require(len({user['id'], checker, reviewer}) == 3, '提交人、校对人和审核人须是三位不同的人。', 409)
+        require(checker != reviewer and not {checker, reviewer} & {user['id'], card['owner_id']}, '提交人、校对人和审核人须是三位不同的人。', 409)
         db.execute("UPDATE plan_cards SET status='check',checker_id=?,reviewer_id=?,flow_note='',actual_start=CASE WHEN actual_start='' THEN ? ELSE actual_start END,updated_at=? WHERE id=?",
                    (checker, reviewer, today, t, card['id']))
         label = f'自审完成，提交 {plan_name(db, checker)} 校对'
@@ -1300,6 +1314,7 @@ def plan_add(db, user, data):
     probe = {'discipline': discipline, 'owner_id': owner}
     rights = plan_rights(user, project, probe, plan_team(db, user))
     require(rights['manage'], '只有项目负责人，或本专业的组长，可以加图纸卡片。', 403)
+    require(owner is None or rights['manager'] or owner in plan_team(db, user), '组长只能把步骤交给本组的人；别的组的人请项目负责人安排。', 403)
     start = plan_date(data.get('start_at'), '计划开始日期')
     due = plan_date(data.get('due_at'), '计划完成日期')
     require(not (start and due) or start <= due, '计划完成日期不能早于计划开始日期。')
@@ -1320,6 +1335,26 @@ def plan_add(db, user, data):
     return {'ids': ids}
 
 
+def plan_tasks_drop(db, card_ids):
+    """步骤删掉了，它带出来的那条任务跟着走：没做完、下面也没挂东西的删掉；其余的留作记录，不再跟着步骤。"""
+    marks = ','.join('?' * len(card_ids))
+    for row in db.execute(f'SELECT id,status FROM tasks WHERE auto=1 AND plan_card_id IN ({marks})', list(card_ids)).fetchall():
+        task_id = row['id']
+        kept = (row['status'] == 'done'
+                or db.execute('SELECT 1 FROM tasks WHERE parent_id=? LIMIT 1', (task_id,)).fetchone()
+                or db.execute('SELECT 1 FROM drawings WHERE task_id=? LIMIT 1', (task_id,)).fetchone()
+                or db.execute('SELECT 1 FROM drawing_sets WHERE task_id=? LIMIT 1', (task_id,)).fetchone()
+                or db.execute('SELECT 1 FROM dispatch_requests WHERE ? IN (task_id,parent_id) LIMIT 1', (task_id,)).fetchone())
+        if kept:
+            db.execute('UPDATE tasks SET plan_card_id=NULL,auto=0,updated_at=? WHERE id=?', (now(), task_id))
+            continue
+        db.execute("DELETE FROM nudges WHERE kind='task' AND ref_id=?", (task_id,))
+        db.execute('DELETE FROM task_mentions WHERE comment_id IN (SELECT id FROM task_comments WHERE task_id=?)', (task_id,))
+        db.execute('DELETE FROM task_comments WHERE task_id=?', (task_id,))
+        db.execute('DELETE FROM task_files WHERE task_id=?', (task_id,))
+        db.execute('DELETE FROM tasks WHERE id=?', (task_id,))
+
+
 def plan_delete(db, user, card_id):
     card, project, rights = plan_card(db, user, card_id, write=True)
     require(card['parent_id'], '流程里的步骤请在「编辑流程」里删除；本项目不需要时可以标为不需要。', 409)
@@ -1330,6 +1365,7 @@ def plan_delete(db, user, card_id):
         db.execute(f'DELETE FROM {table} WHERE card_id=?', (card['id'],))
     for table in ('drawings', 'drawing_sets'):
         db.execute(f'UPDATE {table} SET plan_card_id=NULL WHERE plan_card_id=?', (card['id'],))
+    plan_tasks_drop(db, [card['id']])
     db.execute('DELETE FROM plan_cards WHERE id=?', (card['id'],))
     plan_log(db, parent, user['id'], 'remove', f"删除图纸卡片：{card['title']}" + (f"（{card['unit']}）" if card['unit'] else ''))
     plan_sync_parent(db, parent['id'])
@@ -1550,6 +1586,7 @@ def plan_card_drop(db, card_id):
         db.execute(f'DELETE FROM {table} WHERE card_id IN ({marks})', ids)
     for table in ('drawings', 'drawing_sets'):
         db.execute(f'UPDATE {table} SET plan_card_id=NULL WHERE plan_card_id IN ({marks})', ids)
+    plan_tasks_drop(db, ids)
     db.execute('DELETE FROM plan_cards WHERE parent_id=?', (card_id,))
     db.execute('DELETE FROM plan_cards WHERE id=?', (card_id,))
 
@@ -1616,7 +1653,7 @@ def plan_flow_save(db, user, project_id, data):
 
 def plan_standard_save(db, user, data):
     """管理员修改部门的标准流程。之后新建的项目用新流程；还没排过计划、也没自定义过的进行中项目跟着换成新流程。"""
-    admin(user)
+    require(manages(user) or user['role'] == 'developer', '只有一级管理员可以执行此操作。', 403)
     template = data.get('template') or 'standard'
     require(template == 'standard' or any(a['key'] == template for a in plan_areas(db)), '没有这份流程。', 404)
     if template != 'standard':
@@ -1754,6 +1791,7 @@ def delete_project(db, user, project_id, data=None):
     db.execute('DELETE FROM drawing_bundles WHERE project_id=?', (project_id,))
     db.execute('DELETE FROM drawings WHERE project_id=?', (project_id,))
     db.execute('DELETE FROM drawing_sets WHERE project_id=?', (project_id,))
+    db.execute("DELETE FROM nudges WHERE kind='task' AND ref_id IN (SELECT id FROM tasks WHERE project_id=?)", (project_id,))
     db.execute('DELETE FROM task_mentions WHERE comment_id IN (SELECT c.id FROM task_comments c JOIN tasks t ON t.id=c.task_id WHERE t.project_id=?)', (project_id,))
     db.execute('DELETE FROM task_comments WHERE task_id IN (SELECT id FROM tasks WHERE project_id=?)', (project_id,))
     db.execute('DELETE FROM task_files WHERE task_id IN (SELECT id FROM tasks WHERE project_id=?)', (project_id,))
@@ -2051,6 +2089,9 @@ def edit_task(db, user, task_id, data):
     require(isinstance(data, dict) and data and set(data) <= {'title', 'description', 'due_at', 'assignee_id', 'plan_card_id', 'refs', 'description_html'}, '这里只能修改任务的名称、说明、截止日期、负责人、所属步骤和参考图纸。')
     require(project['status'] != 'closed', '项目已关闭，任务不能再修改。', 409)
     require(task['status'] != 'done', '任务已经完成，不能再修改。需要改的话先重新打开任务。', 409)
+    # 计划步骤带出来的任务：名称、负责人、日期都跟着步骤走，在这里改会和步骤对不上。
+    stepped = task['auto'] and task['plan_card_id'] and db.execute('SELECT 1 FROM plan_cards WHERE id=?', (task['plan_card_id'],)).fetchone()
+    require(not (stepped and set(data) & {'title', 'due_at', 'assignee_id', 'plan_card_id'}), '这条任务跟着计划步骤走，名称、负责人和日期请在步骤里改。', 409)
     require(permissions_task(task, user, project)['can_edit'], '只有派发人或管理员可以修改任务的名称、说明和截止日期。', 403)
     title = text(data, 'title', '任务标题', 160, True) if 'title' in data else task['title']
     description = text(data, 'description', '任务内容', 4000) if 'description' in data else task['description']
@@ -2149,7 +2190,7 @@ def add_task_comment(db, user, task_id, data):
 
 
 def delete_task_comment(db, user, task_id, comment_id):
-    view_task(db, user, task_id)
+    require(one(db, 'projects', view_task(db, user, task_id)['project_id'])['status'] != 'closed', '项目已归档，不可修改。', 409)
     row = db.execute('SELECT * FROM task_comments WHERE id=? AND task_id=?', (comment_id, task_id)).fetchone()
     require(row is not None, '这条评论已经不在了。', 404)
     require(row['author_id'] == user['id'] or manages(user), '只能删除自己的评论。', 403)
@@ -2179,7 +2220,7 @@ def task_file(db, user, task_id, file_id):
 
 
 def delete_task_file(db, user, task_id, file_id):
-    view_task(db, user, task_id)
+    require(one(db, 'projects', view_task(db, user, task_id)['project_id'])['status'] != 'closed', '项目已归档，不可修改。', 409)
     row = db.execute('SELECT uploader_id FROM task_files WHERE id=? AND task_id=?', (file_id, task_id)).fetchone()
     require(row is not None, '这个附件已经不在了。', 404)
     require(row['uploader_id'] == user['id'] or manages(user), '只能删除自己上传的附件。', 403)
@@ -2213,6 +2254,7 @@ def delete_task(db, user, task_id):
     require(can_view_project(db, user, project['id']), '记录不存在或不可访问。', 404)
     require(project['status'] != 'closed', '项目已关闭，任务不能再删除。', 409)
     require(task['status'] != 'done', '任务已经完成，不能删除。', 409)
+    require(not (task['auto'] and task['plan_card_id'] and db.execute('SELECT 1 FROM plan_cards WHERE id=?', (task['plan_card_id'],)).fetchone()), '这条任务是计划步骤带出来的，请在计划里调整这个步骤。', 409)
     require(permissions_task(task, user, project)['can_delete'], '只有派发人或管理员可以删除任务。', 403)
     require(not db.execute('SELECT 1 FROM tasks WHERE parent_id=? LIMIT 1', (task_id,)).fetchone(), '这条任务下面还有子任务，请先删除或完成子任务。', 409)
     require(not db.execute('SELECT 1 FROM drawings WHERE task_id=? LIMIT 1', (task_id,)).fetchone()
@@ -2239,6 +2281,11 @@ def update_task(db, user, task_id, data):
     require(allowed['can_update'] or reopening, '只能处理自己负责的任务。', 403)
     status = choice(data, 'status', '任务状态', TASK_STATES)
     if status == 'done':
+        if task['auto'] and task['plan_card_id'] and task['status'] != 'done':
+            step = db.execute('SELECT * FROM plan_cards WHERE id=?', (task['plan_card_id'],)).fetchone()
+            if step and step['status'] not in ('done', 'skipped'):
+                require(step['mode'] != 'approval', '这个步骤要先上传清单并提交校对，审核通过后才算完成。', 409)
+                require(not plan_sheet_stats(db, step['id'])[1], '名下还有图纸没盖章，全部盖章后这个步骤会自动完成。', 409)
         require(not db.execute("SELECT 1 FROM dispatch_requests WHERE parent_id=? AND status='pending' LIMIT 1", (task_id,)).fetchone(), '请先处理下派的跨组申请。', 409)
         require(not db.execute("SELECT 1 FROM tasks WHERE parent_id=? AND status<>'done'", (task_id,)).fetchone(),
                 '请先完成该任务已下派的全部子任务。', 409)
@@ -4325,6 +4372,18 @@ def plan_restore(db, user, card_id, data):
     for key, name in (('start_at', '计划开始日期'), ('due_at', '计划完成日期'), ('actual_start', '实际开始日期'), ('actual_end', '实际完成日期')):
         values[key] = plan_date(values[key], name)
     values['hours'] = plan_hours_value(values['hours'])
+    # 撤销只能把卡片放回原样，不能借它绕开正常的规则：日期要对得上，工时归组长管，
+    # 回到「完成」只有撤销「重新打开」这一种情况，而且名下不能还有没盖章的图纸。
+    today = now()[:10]
+    require(not (values['start_at'] and values['due_at']) or values['start_at'] <= values['due_at'], '计划完成日期不能早于计划开始日期。')
+    require(all(not values[key] or values[key] <= today for key in ('actual_start', 'actual_end')), '实际日期不能晚于今天。')
+    require(not (values['actual_start'] and values['actual_end']) or values['actual_start'] <= values['actual_end'], '完成日期不能早于开始日期。')
+    require((values['hours'], values['revisions']) == (card['hours'], card['revisions']) or rights['manage'], '只有组长或项目负责人可以修改标准工时。', 403)
+    if values['status'] != card['status'] and values['status'] in ('done', 'skipped'):
+        undone = db.execute('SELECT action FROM plan_events WHERE card_id=? ORDER BY id DESC LIMIT 1', (card['id'],)).fetchone()
+        require(undone is not None and undone[0] == 'reopen', '没有可以撤销的内容。', 409)
+        require(values['status'] != 'done' or not plan_sheet_stats(db, card['id'])[1], '名下还有图纸没盖章，全部盖章后这个步骤会自动完成。', 409)
+    require(not (card['mode'] == 'approval' and card['status'] == 'done' and values['status'] != 'done') or rights['manager'], '审核通过的请购清单只有项目负责人可以重新打开。', 403)
     require(isinstance(values['revisions'], int) and 0 <= values['revisions'] <= 99 and isinstance(values['changes'], int) and 0 <= values['changes'] <= card['changes'], '没有可以撤销的内容。')
     require(isinstance(values['remark'], str) and len(values['remark']) <= 300 and isinstance(values['skip_note'], str) and len(values['skip_note']) <= 300, '没有可以撤销的内容。')
     grouped = card['mode'] in PLAN_BRANCH and bool(db.execute('SELECT 1 FROM plan_cards WHERE parent_id=? LIMIT 1', (card['id'],)).fetchone())
@@ -4551,7 +4610,7 @@ def html_text(value):
 
 def plan_template_save(db, user, template, data):
     """管理员修改一份专业模板：步骤、比重、标准日期、标准工时和默认的图纸卡片。只影响之后新建的项目。"""
-    admin(user)
+    require(manages(user) or user['role'] == 'developer', '只有一级管理员可以执行此操作。', 403)
     area = plan_area(db, template, False)
     require(area, '没有这份流程。', 404)
     pid = PLAN_TEMPLATE_IDS.get(template)

@@ -968,7 +968,7 @@ document.addEventListener('pointerdown',event=>{
   if(!hit) return;
   // 块里面的按钮、输入框照常用，不从它们开始拖。
   const inner = event.target.closest('button,a,input,select,textarea,label,summary,[contenteditable]');
-  if(inner && inner!==hit.el && hit.el.contains(inner)) return;
+  if(inner && inner!==hit.el && hit.el.contains(inner) && !(hit.cfg?.grab && inner.matches(hit.cfg.grab))) return;   // grab：这一种可以按着里面的链接拖（侧栏）
   lift.cur = {...hit,x0:event.clientX,y0:event.clientY,x:event.clientX,y:event.clientY,id:event.pointerId,active:false};
 });
 window.addEventListener('pointermove',event=>{

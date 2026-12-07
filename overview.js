@@ -76,9 +76,12 @@ function workGroups(){
     `<button type="button" class="mini-act is-go" data-action="view-dispatch-ok" data-id="${r.id}">同意</button><button type="button" class="mini-act" data-action="dispatch" data-id="${r.id}">退回</button>`));
   const returned = (state.dispatch_requests || []).filter(r=>r.needs_ack).map(r=>row('dispatch',r.id,type('dispatch','users'),r.title,
     `<span>${esc(memberName(r.approver_id))} 退回了你的跨组派发</span><span>${esc(r.project_name)}</span>`,'',`<span class="tag red">已退回</span>`));
-  const sign = [...todoMap(state).values()].filter(({kind,item})=>['drawing','set'].includes(kind) && open(item)).sort((x,y)=>waitDays(y.item)-waitDays(x.item))
-    .map(({kind,item})=>row(kind==='set' ? 'inbox-set' : 'drawing',item.id,type(kind,kind==='set' ? 'folder' : 'file'),item.title || item.name,
-      `<span>${FLOW_LABEL[item.status] || ''}</span><span>${esc(projectName(item.project_id))}</span>`,waitChip(item),`<button type="button" class="mini-act" data-action="${kind==='set' ? 'inbox-set' : 'drawing'}" data-id="${item.id}">${item.status==='awaiting_stamp' ? '盖章' : item.status==='returned' || item.status==='draft' ? '修改' : '审签'}</button>`));
+  // 自己的草稿和被退回的图纸是「等我提交」，不是「等我审签」：单独一组，按钮写的就是要做的那一步。
+  const mineDoc = item => ['draft','returned'].includes(item.status);
+  const docs = [...todoMap(state).values()].filter(({kind,item})=>['drawing','set'].includes(kind) && open(item)).sort((x,y)=>waitDays(y.item)-waitDays(x.item));
+  const docRow = ({kind,item})=>row(kind==='set' ? 'inbox-set' : 'drawing',item.id,type(kind,kind==='set' ? 'folder' : 'file'),item.title || item.name,
+      `<span>${item.status==='draft' ? '草稿' : item.status==='returned' ? '已退回' : FLOW_LABEL[item.status] || ''}</span><span>${esc(projectName(item.project_id))}</span>`,waitChip(item),`<button type="button" class="mini-act" data-action="${kind==='set' ? 'inbox-set' : 'drawing'}" data-id="${item.id}">${item.status==='awaiting_stamp' ? '盖章' : item.status==='returned' ? '修改' : item.status==='draft' ? '提交' : '审签'}</button>`);
+  const sign = docs.filter(e=>!mineDoc(e.item)).map(docRow), submit = docs.filter(e=>mineDoc(e.item)).map(docRow);
   const mine = state.tasks.filter(t=>taskMine(t) && t.status!=='done' && open(t)).sort(byDue);
   const taskRow = t => row('task',t.id,`<i class="ty${t.parent_id != null ? ' sub' : ''}" aria-hidden="true"></i>`,t.title,`<span>${taskKey(t)}</span><span>${esc(projectName(t.project_id))}</span>`,dueLabel(t),stepButton(t) || taskTag(t));
   const personal = myPersonalTasks().filter(t=>t.status==='progress').map(t=>({t,late:Boolean(t.due_at) && isLate(t),week:Boolean(t.due_at) && !isLate(t) && String(t.due_at).slice(0,10) <= soon,
@@ -89,6 +92,7 @@ function workGroups(){
   return [
     ['approve','待审批',[...approve,...returned,...plan.approve]],
     ['sign','待审签',sign],
+    ['submit','待提交',submit],
     ['ack','待签收',mine.filter(t=>!t.received_at).map(taskRow)],
     ['late','已逾期',[...got.filter(isLate).map(taskRow),...plan.late,...personal.filter(e=>e.late).map(e=>e.html)]],
     ['week','7 天内截止',[...got.filter(week).map(taskRow),...plan.week,...personal.filter(e=>e.week).map(e=>e.html)]],
@@ -276,10 +280,13 @@ function homeWeeksContents(){
   const days = board.days;
   days.clear();
   const push = (due,entry)=>{const key = String(due).slice(0,10);if(!days.has(key)) days.set(key,[]);days.get(key).push(entry);};
-  for(const t of state.tasks) if(t.due_at && t.status!=='done' && (opt.scope!=='mine' || taskMine(t))) push(t.due_at,{action:'task',id:t.id,title:t.title,tone:taskTone(t),symbol:''});
   // 第五十五版：计划里排了日期、还没做完的步骤也是截止日期，和任务放在同一张日历上（显示选项里可以关）。
   const steps = opt.steps && typeof planScope==='function' && Array.isArray(state.plan_cards);
-  if(steps) for(const c of planScope()) if(planLeaf(c) && planOpen(c) && planDue(c) && (opt.scope!=='mine' || planMine(c))) push(planDue(c),{action:'view-plan-card',id:c.id,title:planTitle(c),tail:projectName(c.project_id),tone:planLate(c) ? 'late' : c.status==='todo' ? 'plan' : 'run',symbol:'gantt',who:c.owner_id,pid:c.project_id});
+  // 步骤自己带出来的那条任务和步骤是同一件事：日历上已经画了步骤，就不再画一遍任务。
+  const drawn = new Set();
+  if(steps) for(const c of planScope()) if(planLeaf(c) && planOpen(c) && planDue(c) && (opt.scope!=='mine' || planMine(c))) drawn.add(c.id);
+  for(const t of state.tasks) if(t.due_at && t.status!=='done' && !(t.auto && drawn.has(t.plan_card_id)) && (opt.scope!=='mine' || taskMine(t))) push(t.due_at,{action:'task',id:t.id,title:t.title,tone:taskTone(t),symbol:''});
+  if(steps) for(const c of planScope()) if(drawn.has(c.id)) push(planDue(c),{action:'view-plan-card',id:c.id,title:planTitle(c),tail:projectName(c.project_id),tone:planLate(c) ? 'late' : c.status==='todo' ? 'plan' : 'run',symbol:'gantt',who:c.owner_id,pid:c.project_id});
   if(opt.deadlines) for(const p of state.projects) if(p.due_at && p.status!=='closed') push(p.due_at,{action:'project',id:p.id,title:p.name,tone:'mile',symbol:'folder'});
   if(opt.personal) for(const t of myPersonalTasks()) if(t.due_at && t.status==='progress') push(t.due_at,{action:'personal',id:t.id,title:t.title,tone:'own',symbol:'clock'});
   // 一天里逾期的排在最前面：格子只放得下两三条，先让人看到要紧的。

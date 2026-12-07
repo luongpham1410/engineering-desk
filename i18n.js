@@ -11,7 +11,7 @@
   const KEY = 'engineering.lang';
   const CJK = /[\u3400-\u9fff]/;
   const ATTRS = ['title', 'aria-label', 'placeholder', 'alt', 'aria-valuetext', 'label'];
-  const CONTEXTS = [['@nav ', '.lk-nav a, .page-head h1, .mw-group h3, .home-head h2, .home-bar h2, .pp-tabs button span, .crumb a, .pc-k, .pp-fact dt, .home-tabs button span, th.pl-h, .sub-section h3 > span, .dc-head h3, .hf-list strong, .hc-actions .button, .hc-head strong, .hc-stats dt, .wk-group h3 span, .sn-name'], ['@weekday ', '.op-days > small, .cal-week > span, .hw-week > span'], ['@button ', 'button, .button']];
+  const CONTEXTS = [['@nav ', '.lk-nav a, .page-head h1, .mw-group h3, .home-head h2, .home-bar h2, .pp-tabs button span, .crumb a, .pc-k, .pp-fact dt, .home-tabs button span, th.pl-h, .sub-section h3 > span, .dc-head h3, .hf-list strong, .hc-actions .button, .hc-head strong, .hc-stats dt, .wk-group h3 span, .sn-name'], ['@weekday ', '.op-days > small, .cal-week > span, .hw-week > span'], ['@button ', 'button, .button'], ['@title ', '.dialog-head h2']];
   const SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, NOSCRIPT: 1 };
   const exact = new Map(), patterns = [], cache = new Map(), missing = new Set();
   const textMemo = new WeakMap(), attrMemo = new WeakMap();
@@ -98,7 +98,7 @@
     const lead = /^([^\u3400-\u9fff]*[^\u3400-\u9fff\s]) (.+)$/.exec(text);
     if (lead) {
       const rest = translate(lead[2], depth + 1);
-      if (rest != null) return `${lead[1]} ${/^[A-Z][a-z][^A-Z]*$/.test(rest) ? rest[0].toLowerCase() + rest.slice(1) : rest}`;
+      if (rest != null) return `${lead[1]} ${/^[A-Z][a-z][^A-Z]*$/.test(rest) && !/[·:：\/|]$/.test(lead[1]) ? rest[0].toLowerCase() + rest.slice(1) : rest}`;   // 分隔号（·、冒号）后面是另起的一项，保留大写
     }
     // 「机械、电气、暖通」这类并列的短名词：逐个翻译，用逗号连接；整句话不拆。
     if (text.includes('、')) {

@@ -570,6 +570,23 @@ with wf.database(path, write=True) as db:
     else:
         check('the check project needs a complete sign-off route without the designer', False)
 
+    # ---- 第五十八版之后的检查：撤销不能绕开规则，步骤带出来的任务跟着步骤走 ----
+    dfmea = split_cards['dfmea']['id']
+    auto_task = dict(db.execute('SELECT * FROM tasks WHERE plan_card_id=? AND auto=1', (dfmea,)).fetchone())
+    fails("a step's own task cannot be renamed apart from the step", lambda: wf.edit_task(db, owner, auto_task['id'], {'title': '改个名字'}), 409)
+    fails("a step's own task cannot be deleted apart from the step", lambda: wf.delete_task(db, owner, auto_task['id']), 409)
+    wf.plan_action(db, designer, dfmea, {'action': 'start'})
+    started = card(dfmea)
+    fails('undo cannot finish a step', lambda: wf.plan_restore(db, designer, dfmea, {'base': started['updated_at'], 'card': {'status': 'done', 'actual_end': day(0)}}), 409)
+    fails('undo cannot set a date in the future', lambda: wf.plan_restore(db, designer, dfmea, {'base': started['updated_at'], 'card': {'actual_start': day(30)}}), 400)
+    fails('undo cannot change standard hours for the step owner', lambda: wf.plan_restore(db, designer, dfmea, {'base': started['updated_at'], 'card': {'hours': 999}}), 403)
+    branch = wf.plan_add(db, owner, {'parent_id': split_cards['cost']['id'], 'title': '客户评审', 'owner_id': designer['id'], 'due_at': day(9)})['ids'][0]
+    check('a branch with an assignee and a date gets its task', bool(db.execute('SELECT 1 FROM tasks WHERE plan_card_id=? AND auto=1', (branch,)).fetchone()))
+    wf.plan_delete(db, owner, branch)
+    check('deleting a branch removes its task', not db.execute('SELECT 1 FROM tasks WHERE plan_card_id=?', (branch,)).fetchone())
+    other_team = db.execute("SELECT id FROM members WHERE active=1 AND role='member' AND id NOT IN (%s) ORDER BY id LIMIT 1" % ','.join(str(i) for i in wf.plan_team(db, lead))).fetchone()[0]
+    fails('a team lead cannot hand a step to another team', lambda: wf.plan_update(db, lead, split_cards['cost']['id'], {'owner_id': other_team}), 403)
+
     # ---- 归档后只读 ----
     db.execute("UPDATE projects SET status='closed' WHERE id=?", (pid,))
     fails('an archived project is read only', lambda: wf.plan_action(db, owner, cards['bom']['id'], {'action': 'start'}), 409)

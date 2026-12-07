@@ -201,7 +201,12 @@ function navRoute(){
   return {page:Object.hasOwn(nav,page) ? page : 'overview', rest};
 }
 function navPage(){return navRoute().page;}
-function matches(query,...values){const words = query.toLocaleLowerCase('zh-CN').trim().split(/\s+/).filter(Boolean);const value = values.join(' ').toLocaleLowerCase('zh-CN');return words.every(word => value.includes(word));}
+function matches(query,...values){const words = query.toLocaleLowerCase('zh-CN').trim().split(/\s+/).filter(Boolean);let value = values.join(' ');
+  // 英文界面里看到的是译文（专业、状态、示例数据），照着屏幕上的字搜也要搜得到。
+  if(window.I18N && I18N.lang()==='en') value += ' '+values.map(v => typeof v==='string' && v ? I18N.t(v) : '').join(' ');
+  value = value.toLocaleLowerCase('zh-CN');
+  return words.every(word => value.includes(word));
+}
 
 async function api(path,{method='GET',body,signal}={}){
   const options = {method,headers:{Accept:'application/json'},credentials:'same-origin',signal};
@@ -2497,7 +2502,7 @@ function memberEditForm(m){
     ? `你是超级管理员：可以设置一级管理员，也可以调整任何人的分组、直属上级${session.passwordless ? '。' : '和密码。'}`
     : `一级管理员（主任工程师）可以授予二级管理员、调整分组和直属上级；一级管理员本身只能由超级管理员设置${session.passwordless ? '。' : '。'}`;
   const passwordField = session.passwordless ? '' : field('password','重置密码','',{type:'password',attrs:'minlength="10" maxlength="128" autocomplete="new-password"',hint:'不填就不改，10–128 个字符。'});
-  const html = `<p class="muted">账号 <strong>${esc(m.username)}</strong> 不能改。${hint}${session.passwordless ? '测试阶段不使用密码，选定账号即可进入。' : ''}</p>
+  const html = `<p class="muted"><span>账号 <strong>${esc(m.username)}</strong> 不能改。</span> <span>${hint}</span>${session.passwordless ? ' <span>测试阶段不使用密码，选定账号即可进入。</span>' : ''}</p>
     <div class="form-grid">
       ${field('name','姓名',m.name,{required:true,attrs:'maxlength="40"'})}
       ${field('team','小组',m.team || '',{required:true,attrs:'maxlength="40" list="team-options"',hint:'可以直接改成新名字，等于新建一个分组。'})}${teamOptions}
@@ -2769,7 +2774,6 @@ async function clickAction(button){
     case 'reload': return init();
     case 'refresh': return refreshData(false);
     case 'go-overview': return go('overview');
-    case 'ag-pdf': return exportAgreementPdf();
     case 'ag-reload': button.disabled=true;await loadAgreement(ag.pid);if(navPage()==='contracts') render();return;
     case 'general-reload': {
       if(typeof generalProbe==='function') return generalProbe();

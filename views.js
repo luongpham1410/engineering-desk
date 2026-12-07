@@ -63,7 +63,7 @@ function workPage(page){
   const active = state.projects.some(p=>p.status!=='closed');
   const actions = page==='tasks'
     ? (canRootTask() && active ? btn('派发任务','new-task',{icon:'plus',primary:true}) : '')
-    : `${isAdmin() ? btn('CAD 引擎','converter-engine',{icon:'refresh'}) : ''}${btn('连续翻图','viewer-list',{icon:'layers'})}${canDraw() && active ? btn('新建单张图纸','new-drawing',{icon:'file'})+btn('上传图纸包','drawing-batch',{icon:'upload',primary:true}) : ''}`;
+    : `${isAdmin() ? btn('CAD 引擎','converter-engine',{icon:'refresh'}) : ''}${btn('连续翻图','viewer-list',{icon:'layers'})}${canDraw() && active ? btn('新建单张图纸','new-drawing',{icon:'file'})+btn('上传文件','drawing-batch',{icon:'upload',primary:true}) : ''}`;
   const tabsHtml = viewTabs(page);
   const scope = `<div class="seg" role="group" aria-label="范围">${viewScopes(page).map(([value,label])=>`<button type="button" data-action="scope" data-page="${page}" data-id="${value}" aria-pressed="${f.scope===value}">${label}</button>`).join('')}</div>`;
   const tools = page==='tasks'
