@@ -825,13 +825,13 @@ function showPerson(id,pid){
 async function nudgeSend(button,kind,id){
   button.disabled = true;
   try{
-    const out = await api(`${kind}/${encodeURIComponent(id)}/nudge`,{method:'POST',body:{}});
+    const out = await api(`${kind}/${encodeURIComponent(id)}/nudge`,{method:'POST',body:button.hasAttribute('data-ack-reminder') ? {acknowledgment:true} : {}});
     state = await api('state');
     todoBaseline = todoMap(state);
     const shown = dialog.open && dialog.dataset.view;
     render();
     if(shown?.startsWith('task:')){const t = fromId(state.tasks,shown.slice(5));if(t) showTask(t);}
-    showToast(`已提醒 ${out.to.map(memberName).join('、')}`);
+    showToast(out.renewed ? `已请 ${out.to.map(memberName).join('、')} 重新签收` : `已提醒 ${out.to.map(memberName).join('、')}`);
   }catch(error){
     if(button.isConnected) button.disabled = false;
     showToast(error.message,true);

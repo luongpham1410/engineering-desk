@@ -46,7 +46,7 @@ function actionItems(){
   const order = t => (isLate(t) ? 0 : t.status==='progress' ? 1 : 2);
   // 任务这一栏的「状态」位置放下一步的动作：签收、开始或完成，点一下就办了。
   const tasks = [...state.tasks.filter(t=>taskMine(t) && t.status!=='done').sort((x,y)=>order(x)-order(y) || byDue(x,y)).map(t=>({type:'task',id:t.id,title:t.title,project:projectName(t.project_id),pid:t.project_id,state:stepButton(t) || taskTag(t),...dueOf(t)})),
-    ...myPersonalTasks().filter(t=>t.status==='progress').map(t=>({type:'personal',id:t.id,title:t.title,project:'个人任务',state:`<button type="button" class="mini-act" data-action="view-check" data-id="p${t.id}" data-done="0">完成</button>`,...dueOf(t)}))];
+    ...myPersonalTasks().filter(t=>t.status!=='done').map(t=>({type:'personal',id:t.id,title:t.title,project:'个人任务',state:`<button type="button" class="mini-act" data-action="view-check" data-id="p${t.id}" data-done="0">完成</button>`,...dueOf(t)}))];
   // 设计计划里归我的步骤也算在侧栏首页的数字里（和「待我处理」里列出来的一致）。
   const plans = typeof planScope==='function' && Array.isArray(state.plan_cards) ? planScope().filter(c=>c.can_decide || (planMine(c) && planOpen(c) && planLeaf(c) && c.status!=='check' && c.status!=='review')).map(c=>({type:'plan',id:c.id,title:c.title})) : [];
   return {drawings,requests,tasks,plans,all:[...drawings,...requests,...tasks,...plans]};
@@ -84,7 +84,7 @@ function workGroups(){
   const sign = docs.filter(e=>!mineDoc(e.item)).map(docRow), submit = docs.filter(e=>mineDoc(e.item)).map(docRow);
   const mine = state.tasks.filter(t=>taskMine(t) && t.status!=='done' && open(t)).sort(byDue);
   const taskRow = t => row('task',t.id,`<i class="ty${t.parent_id != null ? ' sub' : ''}" aria-hidden="true"></i>`,t.title,`<span>${taskKey(t)}</span><span>${esc(projectName(t.project_id))}</span>`,dueLabel(t),stepButton(t) || taskTag(t));
-  const personal = myPersonalTasks().filter(t=>t.status==='progress').map(t=>({t,late:Boolean(t.due_at) && isLate(t),week:Boolean(t.due_at) && !isLate(t) && String(t.due_at).slice(0,10) <= soon,
+  const personal = myPersonalTasks().filter(t=>t.status!=='done').map(t=>({t,late:Boolean(t.due_at) && isLate(t),week:Boolean(t.due_at) && !isLate(t) && String(t.due_at).slice(0,10) <= soon,
     html:row('personal',t.id,type('personal','clock'),t.title,'<span>个人任务</span>',t.due_at ? dueLabel(t) : '',`<button type="button" class="mini-act" data-action="view-check" data-id="p${t.id}" data-done="0">完成</button>`)}));
   const got = mine.filter(t=>t.received_at), week = t => t.due_at && !isLate(t) && String(t.due_at).slice(0,10) <= soon;
   // 设计计划里归我的：等我校对、审核的清单，和我负责的步骤。
@@ -288,7 +288,7 @@ function homeWeeksContents(){
   for(const t of state.tasks) if(t.due_at && t.status!=='done' && !(t.auto && drawn.has(t.plan_card_id)) && (opt.scope!=='mine' || taskMine(t))) push(t.due_at,{action:'task',id:t.id,title:t.title,tone:taskTone(t),symbol:''});
   if(steps) for(const c of planScope()) if(drawn.has(c.id)) push(planDue(c),{action:'view-plan-card',id:c.id,title:planTitle(c),tail:projectName(c.project_id),tone:planLate(c) ? 'late' : c.status==='todo' ? 'plan' : 'run',symbol:'gantt',who:c.owner_id,pid:c.project_id});
   if(opt.deadlines) for(const p of state.projects) if(p.due_at && p.status!=='closed') push(p.due_at,{action:'project',id:p.id,title:p.name,tone:'mile',symbol:'folder'});
-  if(opt.personal) for(const t of myPersonalTasks()) if(t.due_at && t.status==='progress') push(t.due_at,{action:'personal',id:t.id,title:t.title,tone:'own',symbol:'clock'});
+  if(opt.personal) for(const t of myPersonalTasks()) if(t.due_at && t.status!=='done') push(t.due_at,{action:'personal',id:t.id,title:t.title,tone:'own',symbol:'clock'});
   // 一天里逾期的排在最前面：格子只放得下两三条，先让人看到要紧的。
   for(const list of days.values()) list.sort((a,b)=>Number(b.tone==='late')-Number(a.tone==='late'));
   board.weekMonth = new Date(start.getFullYear(),start.getMonth(),1);
@@ -367,7 +367,7 @@ document.addEventListener('keydown',event=>{
 function calendarContents(){
   const today=new Date(), date=board.month || today, year=date.getFullYear(), month=date.getMonth();
   const prefix=boardKey(new Date(year,month,1)).slice(0,7);
-  const events=[...state.projects.map(p=>({kind:'project',id:p.id,name:p.name,due:p.due_at})),...state.tasks.map(t=>({kind:'task',id:t.id,name:t.title,due:t.due_at})),...myPersonalTasks().filter(t=>t.status==='progress').map(t=>({kind:'personal',id:t.id,name:`临时 · ${t.title}`,due:t.due_at}))].filter(e=>e.due?.startsWith(prefix)).sort((a,b)=>a.due.localeCompare(b.due));
+  const events=[...state.projects.map(p=>({kind:'project',id:p.id,name:p.name,due:p.due_at})),...state.tasks.map(t=>({kind:'task',id:t.id,name:t.title,due:t.due_at})),...myPersonalTasks().filter(t=>t.status!=='done').map(t=>({kind:'personal',id:t.id,name:`临时 · ${t.title}`,due:t.due_at}))].filter(e=>e.due?.startsWith(prefix)).sort((a,b)=>a.due.localeCompare(b.due));
   const marks=new Map(); for(const e of events){if(!marks.has(e.due)) marks.set(e.due,new Set()); marks.get(e.due).add(e.kind);}
   let cells=Array.from({length:(new Date(year,month,1).getDay()+6)%7},()=>'<span></span>').join('');
   for(let d=1;d<=new Date(year,month+1,0).getDate();d++){

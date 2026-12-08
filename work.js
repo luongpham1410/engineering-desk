@@ -2403,15 +2403,23 @@ function wkMileOpen(pid,id){
     if(!shown.length || (!list.length && !can)) return html;
     const rows = shown.flatMap(({c,kids})=>[c,...kids]), W = wkZoom()==='week' ? 12 : 26, {min,days} = wkGanttRange(p,rows), width = days*W;
     const x = value => dayGap(min,dayOf(value))*W+W/2;
-    const marks = list.map((m,i)=>{
-      const tone = wkMileTone(m), room = list[i+1] ? x(list[i+1].due_at)-x(m.due_at)-24 : 260;
+    // 同一天有几个里程碑时一个一行往下排（这一行跟着变高），不叠在一起；名称的宽度量到下一个有里程碑的日子。
+    const days_ = [...new Set(list.map(m=>m.due_at))].sort(), seen = new Map();
+    const lineH = 24, tall = 36+lineH*(Math.max(1,...days_.map(d=>list.filter(m=>m.due_at===d).length))-1);
+    const marks = list.map(m=>{
+      const nth = seen.get(m.due_at) || 0, next = days_[days_.indexOf(m.due_at)+1];
+      seen.set(m.due_at,nth+1);
+      const tone = wkMileTone(m), room = next ? x(next)-x(m.due_at)-24 : 260;
       const label = room >= 56 ? `<span class="wg-m-t" style="max-width:${Math.min(room,260)}px">${esc(m.title)}</span>` : '';
       const tip = esc(`${m.title} · ${m.due_at}${m.note ? ` · ${m.note}` : ''}`);
-      return m.can_edit ? `<button type="button" class="wg-m is-${tone}" style="left:${x(m.due_at)}px" data-action="view-wx-mile" data-id="${m.id}" data-project="${p.id}" title="${tip}"><i aria-hidden="true"></i>${label}</button>` : `<span class="wg-m is-${tone}" style="left:${x(m.due_at)}px" title="${tip}"><i aria-hidden="true"></i>${label}</span>`;
+      const place = `left:${x(m.due_at)}px;top:${18+lineH*nth}px`;
+      return m.can_edit ? `<button type="button" class="wg-m is-${tone}" style="${place}" data-action="view-wx-mile" data-id="${m.id}" data-project="${p.id}" title="${tip}"><i aria-hidden="true"></i>${label}</button>` : `<span class="wg-m is-${tone}" style="${place}" title="${tip}"><i aria-hidden="true"></i>${label}</span>`;
     }).join('');
     const add = can ? `<button type="button" class="wg-m-add" data-action="view-wx-mile" data-id="" data-project="${p.id}" aria-label="添加里程碑" title="添加里程碑">${icon('plus')}</button>` : '';
-    const row = `<li class="wg-ph wg-ms"><div class="wg-name"><strong>里程碑</strong>${add}</div><div class="wg-track" style="width:${width}px">${marks}</div></li>`;
-    const lines = list.map(m=>`<i class="wg-mline is-${wkMileTone(m)}" style="left:${x(m.due_at)}px"></i>`).join('');
+    const row = `<li class="wg-ph wg-ms"${tall > 36 ? ` style="height:${tall}px"` : ''}><div class="wg-name"><strong>里程碑</strong>${add}</div><div class="wg-track" style="width:${width}px">${marks}</div></li>`;
+    // 一天只画一条竖线；这一天有逾期的画红色，全部完成画绿色。
+    const dayTone = d => {const ms = list.filter(m=>m.due_at===d);return ms.some(m=>wkMileTone(m)==='late') ? 'late' : ms.every(m=>wkMileTone(m)==='done') ? 'done' : wkMileTone(ms[0]);};
+    const lines = days_.map(d=>`<i class="wg-mline is-${dayTone(d)}" style="left:${x(d)}px"></i>`).join('');
     return html.replace('<ul class="wg-list" style="--wg-grid:1">',found=>found+row).replace('<i class="wg-now"',found=>lines+found);
   };
   const sheet0 = wkSheet, flow0 = wkFlow;

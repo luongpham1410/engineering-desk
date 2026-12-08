@@ -330,6 +330,8 @@ function taskHeader(t,kids){
   const actor = !step && verb ? `<span class="tk-next"><span>下一步</span>${who(t.assignee_id)}<b>${verb}</b></span>` : '';
   // 不是自己的任务、对方还没签收或还没做完：派发人和管理员可以提醒一下。
   const remind = canNudgeTask(t) ? nudgeButton('tasks',t.id,t.received_at ? '提醒处理' : '提醒签收','button compact') : '';
+  // 任务改过之后要对方重新确认：清掉签收状态，对方再签收一次。不受「一天提醒一次」的限制。
+  const reack = canNudgeTask(t) && t.received_at && project(t.project_id)?.status!=='closed' ? `<button type="button" class="button compact nd" data-action="view-nudge" data-kind="tasks" data-id="${t.id}" data-ack-reminder title="任务有改动时用：清除签收状态，对方重新签收">${icon('refresh')}<span>重新签收</span></button>` : '';
   // 状态只在一个地方改：点状态按钮，菜单里列出「我现在能做的几步」，每一步后面写着会变成什么状态。不能改的人，按钮是灰的，提示里写明谁能改。
   const mine = t.assignee_id===state.user.id;
   const moves = [
@@ -350,7 +352,7 @@ function taskHeader(t,kids){
   const crumb = t.parent_id == null ? '' : up ? `<button type="button" class="tk-parent" data-action="task" data-id="${up.id}">${icon('back')}<span>父任务</span><b>${esc(up.title)}</b></button>` : `<p class="tk-parent"><span>父任务不可见</span></p>`;
   const ask = subMode.mode==='self' && subMode.id===String(t.id) && t.can_delete
     ? `<div class="tk-confirm" role="alertdialog" aria-label="删除任务"><span class="sub-ask">${icon('alert')}<span>删除这条任务？删除后不能恢复。${kids.length ? '它下面还有子任务，要先删除或完成子任务。' : ''}</span></span><button type="button" class="button compact danger" data-action="view-sub-del-yes" data-id="${t.id}"${kids.length ? ' disabled' : ''}>删除任务</button><button type="button" class="button compact" data-action="view-sub-mode" data-id="">取消</button></div>` : '';
-  return `<div class="tk-head" data-id="${t.id}">${crumb}${track}<div class="detail-actions">${status}${primary}${actor}${remind}${hint}</div>${ask}</div>`;
+  return `<div class="tk-head" data-id="${t.id}">${crumb}${track}<div class="detail-actions">${status}${primary}${actor}${remind}${reack}${hint}</div>${ask}</div>`;
 }
 
 /* ---------- 子任务：父任务面板里的一个清单；派发完就落在这里 ----------
@@ -672,11 +674,17 @@ function docLatest(e){
   return `<p class="dx-last">${typeof personName==='function' ? personName(last.actor_id,'b') : `<b>${esc(memberName(last.actor_id))}</b>`}<span>${typeof feedVerb==='function' ? feedVerb(last) : ''}</span>${typeof ago==='function' ? ago(last.created_at) : ''}${last.note && last.action==='returned' ? `<q class="fd-note">${esc(last.note)}</q>` : ''}</p>`;
 }
 // 一份图纸一块：任务里和计划步骤里用的是同一块。
+// 图纸的第一页缩略图：转换好了才有。图纸包用包里第一张转换好的图纸。
+function docPreview(e){
+  const ready = d => d.version > 0 && d.pdf_state==='ready' && d.pdf_pages > 0;
+  const d = e.pack ? state.drawings.find(item=>item.set_id===e.id && ready(item)) : ready(e) ? e : null;
+  return d ? `<span class="dx-pre"><img src="/api/drawings/${encodeURIComponent(d.id)}/versions/${encodeURIComponent(d.version)}/pages/1?r=${encodeURIComponent(d.sign_rev || '')}" loading="lazy" decoding="async" alt=""></span>` : '';
+}
 function docBlock(e){
   const uid = state.user.id, mine = holdersOf(e).includes(uid) && e.status!=='stamped';
   const open = `data-action="${e.pack ? 'package' : 'drawing'}" data-id="${e.id}"`;
   const act = mine ? `<button type="button" class="button primary compact" ${open}>${e.status==='draft' ? '去提交' : e.status==='returned' ? '去修改' : `去${FLOW_LABEL[e.status]}`}</button>` : canNudgeDoc(e) ? nudgeButton(e.pack ? 'sets' : 'drawings',e.id,'提醒') : '';
-  return `<li class="dx${e.status==='returned' ? ' is-back' : ''}"><div class="dx-head"><button type="button" class="dx-open" ${open}><span class="type ${e.pack ? 'pack' : 'sheet'}">${icon(e.pack ? 'folder' : 'file')}</span><span class="doc-title">${esc(e.title)}</span><span class="mono doc-key">${e.pack ? `${e.count} 张` : esc(e.code)}</span></button><span class="doc-state">${docState(e)}</span>${['stamped','draft'].includes(e.status) ? '' : waitChip(e)}${act}</div>${docSteps(e)}${docLatest(e)}</li>`;
+  return `<li class="dx${e.status==='returned' ? ' is-back' : ''}"><div class="dx-head"><button type="button" class="dx-open" ${open}>${docPreview(e) || `<span class="type ${e.pack ? 'pack' : 'sheet'}">${icon(e.pack ? 'folder' : 'file')}</span>`}<span class="doc-title">${esc(e.title)}</span><span class="mono doc-key">${e.pack ? `${e.count} 张` : esc(e.code)}</span></button><span class="doc-state">${docState(e)}</span>${['stamped','draft'].includes(e.status) ? '' : waitChip(e)}${act}</div>${docSteps(e)}${docLatest(e)}</li>`;
 }
 function docMeter(docs){
   const sealed = docs.filter(e=>e.status==='stamped').length;

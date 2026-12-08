@@ -14,10 +14,11 @@ needs to know paper size or orientation. `page_index` is 0-based.
 import json
 import base64
 import math
+import os
 import sys
 from pathlib import Path
 
-vendor = Path(__file__).resolve().parent.parent / 'PDF运行库'
+vendor = Path(os.environ.get('DESK_PDF_VENDOR') or Path(__file__).resolve().parent.parent / 'PDF运行库')
 if vendor.is_dir():
     sys.path.insert(0,str(vendor))
 try:

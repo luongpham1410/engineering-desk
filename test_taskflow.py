@@ -55,6 +55,27 @@ with wf.database(path, write=True) as db:
     fails('the assignee cannot remind themself', lambda: wf.nudge(db, worker, 'tasks', 4))
     check('the reminder reaches the assignee', any(n['kind'] == 'task' and n['ref_id'] == 4 and n['to_id'] == worker['id'] for n in wf.state(db, worker)['nudges']))
     check('the sender sees the reminder sent today', any(n['from_id'] == lead['id'] and n['ref_id'] == 4 for n in wf.state(db, lead)['nudges']))
+    # 第五十九版：已经签收的任务，派发人可以要求再签收一次；签收时间清掉，当天提醒过也照样能发。
+    wf.delivery_action(db, worker, 'tasks', 4, 'receive', {})
+    check('the assignee acknowledges the task', wf.one(db, 'tasks', 4)['received_at'])
+    fails('someone unrelated cannot ask for a new acknowledgment', lambda: wf.delivery_action(db, stranger, 'tasks', 4, 'nudge', {'acknowledgment': True}))
+    again = wf.delivery_action(db, lead, 'tasks', 4, 'nudge', {'acknowledgment': True})
+    check('the assigner asks for a new acknowledgment on the same day', again['renewed'] and again['to'] == [worker['id']] and wf.one(db, 'tasks', 4)['received_at'] is None)
+    fails('once cleared, a further request that day is an ordinary reminder', lambda: wf.delivery_action(db, lead, 'tasks', 4, 'nudge', {'acknowledgment': True}), 409)
+    db.execute("UPDATE tasks SET status='done',received_at=? WHERE id=4", (wf.now(),))
+    fails('a completed task cannot be sent back for acknowledgment', lambda: wf.delivery_action(db, lead, 'tasks', 4, 'nudge', {'acknowledgment': True}), 409)
+    check('and it stays acknowledged', wf.one(db, 'tasks', 4)['received_at'])
+    db.execute("UPDATE tasks SET status='pending',received_at=NULL WHERE id=4")
+    # 第五十九版：个人任务有「待开始」。新建的默认待开始，可以直接建成进行中，不能直接建成已完成。
+    mine = wf.save_personal_task(db, worker, {'title': 'Read the standard', 'description': '', 'due_at': ''})
+    personal = lambda: db.execute('SELECT status FROM personal_tasks WHERE id=?', (mine,)).fetchone()[0]
+    check('a new personal task is not started', personal() == 'pending')
+    wf.save_personal_task(db, worker, {'status': 'progress'}, mine)
+    check('a personal task can be started', personal() == 'progress')
+    wf.save_personal_task(db, worker, {'status': 'pending'}, mine)
+    check('and moved back to not started', personal() == 'pending')
+    fails('a personal task cannot be created as done', lambda: wf.save_personal_task(db, worker, {'title': 'x', 'description': '', 'due_at': '', 'status': 'done'}))
+    check('a personal task can be created in progress', db.execute('SELECT status FROM personal_tasks WHERE id=?', (wf.save_personal_task(db, worker, {'title': 'y', 'description': '', 'due_at': '', 'status': 'progress'}),)).fetchone()[0] == 'progress')
     # 任务名下的图纸全部盖章后，任务自动完成
     sheet = db.execute('SELECT id FROM drawings WHERE set_id IS NULL ORDER BY id LIMIT 1').fetchone()['id']
     db.execute("UPDATE tasks SET status='progress' WHERE id=4")
@@ -256,6 +277,25 @@ with wf.database(path, write=True) as db:
     check('the colour scheme, skin and project layout are accepted as interface settings', set(wf.save_overview_prefs(db, m(1), {'ui': {'accent': {'main': '#6D4AD6'}, 'skin': 'paper', 'fun': {'found': ['stamp']}, 'project': {'all': {'order': ['board'], 'hidden': []}}}})['ui']) == {'accent', 'skin', 'fun', 'project'})
     fails('an unknown interface setting is refused', lambda: wf.save_overview_prefs(db, m(1), {'ui': {'script': 'x'}}))
     fails('an oversized interface setting is refused', lambda: wf.save_overview_prefs(db, m(1), {'ui': {'home': {'order': ['x' * 9000]}}}))
+    db.rollback()
+
+# 第五十九版：旧库的个人任务表只认「进行中、已完成」，启动时重建成三种状态，记录原样保留。
+import sqlite3
+old = Path(tempfile.mkdtemp(prefix='taskflow-old-')) / 'old.sqlite3'
+wf.initialize(old, True)
+raw = sqlite3.connect(old)
+raw.executescript('''DROP TABLE personal_tasks;
+CREATE TABLE personal_tasks (id INTEGER PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES members(id),
+    title TEXT NOT NULL, description TEXT NOT NULL, due_at TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('progress','done')), updated_at TEXT NOT NULL);
+CREATE INDEX personal_by_owner ON personal_tasks(owner_id,status,due_at);
+INSERT INTO personal_tasks(owner_id,title,description,due_at,status,updated_at) VALUES (5,'kept','','','done','2026-12-01T08:00:00');''')
+raw.commit(); raw.close()
+wf.initialize(old, True)
+with wf.database(old, write=True) as db:
+    check('an older database keeps its personal tasks', [tuple(r) for r in db.execute('SELECT title,status FROM personal_tasks')] == [('kept', 'done')])
+    check('and accepts the not started status afterwards', wf.save_personal_task(db, wf.one(db, 'members', 5), {'title': 'new', 'description': '', 'due_at': ''}))
+    check('the index on personal tasks is still there', db.execute("SELECT 1 FROM sqlite_master WHERE type='index' AND name='personal_by_owner'").fetchone())
     db.rollback()
 
 print(f'{sum(ok)}/{len(ok)} checks passed')

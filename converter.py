@@ -40,7 +40,7 @@ JOBS, PAGES, SEAL = DATA / 'jobs', DATA / 'pages', DATA / 'seal.png'
 BUNDLES = DATA / 'bundles'
 CONFIG = DATA / 'converter.json'
 PDF_PYTHON = Path(os.environ.get('DESK_PDF_PYTHON',sys.executable))
-PDF_VENDOR = ROOT.parent / 'PDF运行库'
+PDF_VENDOR = Path(os.environ.get('DESK_PDF_VENDOR') or ROOT.parent / 'PDF运行库')
 KERNEL_VERSION = HOME / 'app_version.py'
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 # One sheet of a hundred may be big; the cap only guards the server, and a PDF
@@ -289,7 +289,9 @@ def _kill(folder):
 def _supervise(folder, timeout):
     """Poll the worker so a modal CAD dialog cannot hang a request forever."""
     log = (folder / 'worker.log').open('wb')
-    process = subprocess.Popen([str(PYTHON), str(WORKER), str(folder)], cwd=str(HOME),
+    # AutoCAD 2024 的 COM 接口要多一层适配，走单独的启动脚本；其他 CAD 照旧。
+    worker = ROOT / 'cad_autocad_worker.py' if _read_status(folder).get('cadEngine', {}).get('family') == 'autocad' else WORKER
+    process = subprocess.Popen([str(PYTHON), '-B', str(worker), str(folder)], cwd=str(HOME),
                                stdout=log, stderr=log, creationflags=NO_WINDOW,
                                env=_worker_env())
     started = time.monotonic()

@@ -63,6 +63,12 @@ MODULES = [
 ]
 DEMO_PASSWORD = 'test1234'
 DEMO_SEED_VERSION = '2'
+# 个人任务有三种状态（第五十九版加上「待开始」）。旧库的表只认两种，见 migrate_personal_task_status。
+PERSONAL_TASKS_TABLE = '''CREATE TABLE IF NOT EXISTS personal_tasks (
+    id INTEGER PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES members(id),
+    title TEXT NOT NULL, description TEXT NOT NULL, due_at TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('pending','progress','done')), updated_at TEXT NOT NULL
+)'''
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS nudges (
@@ -112,11 +118,7 @@ CREATE TABLE IF NOT EXISTS tasks (
 );
 CREATE INDEX IF NOT EXISTS tasks_assignee ON tasks(assignee_id,status);
 CREATE INDEX IF NOT EXISTS tasks_parent ON tasks(parent_id);
-CREATE TABLE IF NOT EXISTS personal_tasks (
-    id INTEGER PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES members(id),
-    title TEXT NOT NULL, description TEXT NOT NULL, due_at TEXT NOT NULL,
-    status TEXT NOT NULL CHECK(status IN ('progress','done')), updated_at TEXT NOT NULL
-);
+'''+PERSONAL_TASKS_TABLE+''';
 CREATE INDEX IF NOT EXISTS personal_by_owner ON personal_tasks(owner_id,status,due_at);
 CREATE TABLE IF NOT EXISTS dispatch_requests (
     id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL REFERENCES projects(id),
@@ -336,10 +338,31 @@ def ensure_member_discipline(db):
                        [(team_discipline(team), mid) for mid, team in db.execute('SELECT id,team FROM members')])
 
 
+def migrate_personal_task_status(db):
+    """旧库的 personal_tasks 只允许「进行中、已完成」。SQLite 改不了 CHECK，只能重建这张表，记录原样搬过去。"""
+    schema = db.execute("SELECT sql FROM sqlite_master WHERE name='personal_tasks' AND type='table'").fetchone()
+    if not schema or "'pending'" in schema[0]:
+        return
+    db.execute('SAVEPOINT personal_task_status')
+    try:
+        db.execute('ALTER TABLE personal_tasks RENAME TO personal_tasks_legacy')
+        db.execute(PERSONAL_TASKS_TABLE)
+        db.execute('''INSERT INTO personal_tasks(id,owner_id,title,description,due_at,status,updated_at)
+                      SELECT id,owner_id,title,description,due_at,status,updated_at FROM personal_tasks_legacy''')
+        db.execute('DROP TABLE personal_tasks_legacy')
+        db.execute('CREATE INDEX IF NOT EXISTS personal_by_owner ON personal_tasks(owner_id,status,due_at)')
+    except BaseException:
+        db.execute('ROLLBACK TO personal_task_status')
+        raise
+    finally:
+        db.execute('RELEASE personal_task_status')
+
+
 def migrate(db):
     """Additive migrations so an existing database keeps its records."""
     ensure_member_roles(db)
     ensure_member_discipline(db)
+    migrate_personal_task_status(db)
     additions = {
         'members': [('active', 'INTEGER NOT NULL DEFAULT 1'), ('pet_slug', "TEXT NOT NULL DEFAULT ''"),
                     ('pet_size', 'INTEGER NOT NULL DEFAULT 100'), ('overview_prefs', "TEXT NOT NULL DEFAULT '{}'")],
@@ -1909,13 +1932,13 @@ def save_personal_task(db, user, data, item_id=None):
         row = db.execute('SELECT * FROM personal_tasks WHERE owner_id=? AND id=?',(uid,item_id)).fetchone()
         require(row is not None, '临时任务不存在或不可访问。', 404)
         old = dict(row)
-    fields = {**{'status':'progress'}, **old, **data}
+    fields = {**{'status':'pending'}, **old, **data}
     title = text(fields,'title','任务名称',120,True)
     description = text(fields,'description','任务说明',2000)
     due = text(fields,'due_at','截止日期',10)
     if due:
         validate_deadline(due)
-    status = choice(fields,'status','任务状态',('progress','done') if old else ('progress',))
+    status = choice(fields,'status','任务状态',('pending','progress','done') if old else ('pending','progress'))
     values = (title,description,due,status,now(),uid)
     if old:
         db.execute('UPDATE personal_tasks SET title=?,description=?,due_at=?,status=?,updated_at=? WHERE owner_id=? AND id=?',(*values,item_id))
@@ -2302,7 +2325,7 @@ def update_task(db, user, task_id, data):
 
 
 # 第五十六版的计划页也记了几项（哪种看法、甘特图的刻度、改期时后面的步骤跟不跟、工时列）：不在名单里的话，整份设置都存不上。
-UI_PREF_KEYS = {'home', 'tasks', 'nav', 'accent', 'skin', 'fun', 'project', 'planView', 'planGridMode', 'ganttZoom', 'ganttShift', 'planHours', 'recent', 'taskViews', 'projectsView2'}
+UI_PREF_KEYS = {'home', 'tasks', 'nav', 'accent', 'skin', 'theme', 'fun', 'project', 'planView', 'planGridMode', 'ganttZoom', 'ganttShift', 'planHours', 'recent', 'taskViews', 'projectsView2'}
 
 
 def save_overview_prefs(db, user, data):
@@ -3495,16 +3518,23 @@ def markup_page(db,user,item,version,page,data=None):
 NUDGE_DAYS = 14
 
 
-def nudge(db, user, kind, item_id):
+def nudge(db, user, kind, item_id, acknowledgment=False):
     """提醒一下：任务没签收或拖着没做，提醒负责人；图纸、图纸包停在某个环节，提醒当前处理人。
 
     同一个人对同一条记录一天只能提醒一次。提醒只是一条通知，不改任务或图纸的状态。
+    acknowledgment（第五十九版）：任务已经签收过，但内容后来改了，派发人要负责人再确认一次——
+    这时把签收时间清掉，任务回到「未签收」，负责人收到一条提醒。这一次不受一天一次的限制，
+    清掉以后再点就是普通的提醒了。
     """
     uid = user['id']
+    renew = False
     if kind == 'tasks':
         task = one(db, 'tasks', item_id)
         require(can_view_project(db, user, task['project_id']), '记录不存在或不可访问。', 404)
         require(task['status'] != 'done', '任务已经完成，不需要提醒。', 409)
+        if acknowledgment:
+            open_project(db, task['project_id'])
+            renew = bool(task['received_at'])
         require(manages(user) or uid == task['created_by'], '只有派发人或管理员可以提醒。', 403)
         targets, ref_kind = [task['assignee_id']], 'task'
     else:
@@ -3518,11 +3548,13 @@ def nudge(db, user, kind, item_id):
         ref_kind = 'set' if is_set else 'drawing'
     targets = [t for t in dict.fromkeys(targets) if t and t != uid]
     require(targets, '现在是你自己在处理，不需要提醒。', 409)
-    require(not db.execute('SELECT 1 FROM nudges WHERE kind=? AND ref_id=? AND from_id=? AND created_at>=? LIMIT 1',
+    require(renew or not db.execute('SELECT 1 FROM nudges WHERE kind=? AND ref_id=? AND from_id=? AND created_at>=? LIMIT 1',
                            (ref_kind, item_id, uid, now()[:10])).fetchone(), '今天已经提醒过了，明天可以再提醒一次。', 409)
+    if renew:
+        db.execute('UPDATE tasks SET received_at=NULL,updated_at=? WHERE id=?', (now(), item_id))
     for target in targets:
         db.execute('INSERT INTO nudges(kind,ref_id,from_id,to_id,created_at) VALUES (?,?,?,?,?)', (ref_kind, item_id, uid, target, now()))
-    return {'ok': True, 'to': targets}
+    return {'ok': True, 'to': targets, 'renewed': renew}
 
 
 def relink_task(db, user, kind, item_id, value):
@@ -3589,12 +3621,13 @@ def relink_work(db, user, kind, item_id, value):
 
 def delivery_action(db,user,kind,item,action,data):
     if action=='nudge':
-        return nudge(db,user,kind,item)
+        return nudge(db,user,kind,item,acknowledgment=kind=='tasks' and (data or {}).get('acknowledgment') is True)
     if action=='link':
         return relink_work(db,user,kind,item,(data or {}).get('task_id'))
     if kind=='tasks' and action=='receive':
         task=one(db,'tasks',item)
         require(task['assignee_id']==user['id'],'只有任务负责人可签收。',403)
+        open_project(db, task['project_id'])
         db.execute('UPDATE tasks SET received_at=COALESCE(received_at,?) WHERE id=?',(now(),item))
         return {'ok':True}
     require(kind in ('drawings','sets'),'操作不存在。',404)

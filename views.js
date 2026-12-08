@@ -83,9 +83,13 @@ function shownTasks(page='tasks'){
     && matches(f.q,t.title,taskKey(t),t.description,projectName(t.project_id),memberName(t.assignee_id),memberName(t.created_by))).sort(byDue);
 }
 // 个人任务只有本人看得到：范围是「待我处理」或「我负责」、且没有按项目筛选时，才和派发的任务排在一起。
+function personalInScope(page){
+  const f = viewFilter(page);
+  return !(inProject(page) || taskPersonalMode()==='hide' || (!['open','mine','all'].includes(f.scope) && taskPersonalMode()!=='only') || f.project || f.who || f.type);
+}
 function shownPersonal(page){
   const f = viewFilter(page);
-  if(inProject(page) || taskPersonalMode()==='hide' || (!['open','mine','all'].includes(f.scope) && taskPersonalMode()!=='only') || f.project || f.who || f.type) return [];
+  if(!personalInScope(page)) return [];
   return myPersonalTasks().filter(t => (!f.status || t.status===f.status) && (f.scope==='mine' || t.status!=='done') && dueMatch(t,f.due) && rangeMatch(t,f.range) && matches(f.q,t.title,t.description)).map(t=>({...t,personal:true}));
 }
 function shownDrawings(page='drawings'){
@@ -217,9 +221,11 @@ function deliveryPanel(p){
 }
 
 /* ---------- 任务看板：按状态分列，可把自己能更新的任务拖到另一列 ---------- */
-function taskBoardOne(items,page='tasks'){
+// own：按项目分段时，true 是「我的个人任务」那一段（只新建个人任务），false 是项目那一段（不新建个人任务）；不分段时不传。
+function taskBoardOne(items,page='tasks',own){
   const f = viewFilter(page);
-  const dispatch = canAddTask(page), personal = !dispatch && !inProject(page) && Array.isArray(state.personal_tasks);
+  const canOwn = !inProject(page) && Array.isArray(state.personal_tasks);
+  const dispatch = canAddTask(page) && own!==true, personal = canOwn && own!==false && !dispatch;
   // 卡片照 Jira 的排法：名称；标签一行（项目、父任务、未签收）；图纸进度一行；最下面一行左边是类型图标和编号，右边是子任务数、截止日期和负责人头像。
   // 「完成」的勾在右上角，鼠标移上去才出现（已完成的一直显示），卡片平时是干净的。
   const tick = (id,done,can) => can || done ? `<button type="button" class="ck-box jc-done" data-action="view-check" data-id="${id}" data-done="${done ? 1 : 0}" aria-pressed="${done}" aria-label="${done ? '标为未完成' : '标为已完成'}" title="${done ? '标为未完成' : '标为已完成'}"${can ? '' : ' disabled'}>${icon('check')}</button>` : '';
@@ -238,12 +244,12 @@ function taskBoardOne(items,page='tasks'){
     const list = open ? `<ul class="kb-subs">${kids.map(k=>`<li class="${k.status==='done' ? 'is-done' : ''}">${box(k.id,k.status==='done',k.can_update)}<button type="button" class="kb-subname" data-action="task" data-id="${k.id}">${esc(k.title)}</button>${face(k.assignee_id)}</li>`).join('')}</ul>` : '';
     return `<li><article class="kb-card tk-card jc${done ? ' is-done' : ''}${cardTinted() ? ' is-tint' : ''}" style="--pj:var(--pj-${projectHue(t.project_id)})" role="button" tabindex="0" data-action="task" data-id="${t.id}"${t.can_update ? ` data-drag="${t.id}"` : ''}><h4>${esc(t.title)}</h4>${chips ? `<p class="kb-chips">${chips}</p>` : ''}${docs ? `<p class="tk-progress">${docs}</p>` : ''}<footer>${cardShow('key') ? taskKeyHtml(t) : '<span class="jc-key"></span>'}<span class="kb-facts">${subs}${done ? '' : dueLabel(t)}${face(t.assignee_id)}</span></footer>${cardShow('tick') ? tick(t.id,done,t.can_update) : ''}${list}</article></li>`;
   };
-  // 每一列的底部都能新建：能派发的人派发任务（新任务落在这一列的状态）；不能派发的人在「进行中」加个人任务。已完成一列不新建。
+  // 每一列的底部都能新建：能派发的人派发任务（新任务落在这一列的状态）；不能派发的人在「未开始」和「进行中」加个人任务，新任务落在这一列。已完成一列不新建。
   const add = key => key==='done' ? '' : dispatch ? `<button type="button" class="kb-add" data-action="new-task" data-status="${key}"${addAttrs(page)}>${icon('plus')}<span>派发任务</span></button>`
-    : personal && key==='progress' ? `<button type="button" class="kb-add" data-action="new-personal">${icon('plus')}<span>新建个人任务</span></button>` : '';
+    : personal ? `<button type="button" class="kb-add" data-action="new-personal" data-status="${key}">${icon('plus')}<span>新建个人任务</span></button>` : '';
   const column = key => {
     const list = items.filter(t=>t.status===key);
-    const plus = key==='done' ? '' : dispatch ? `<button type="button" class="kb-plus" data-action="new-task" data-status="${key}"${addAttrs(page)} aria-label="派发任务" title="派发任务">${icon('plus')}</button>` : personal && key==='progress' ? `<button type="button" class="kb-plus" data-action="new-personal" aria-label="新建个人任务" title="新建个人任务">${icon('plus')}</button>` : '';
+    const plus = key==='done' ? '' : dispatch ? `<button type="button" class="kb-plus" data-action="new-task" data-status="${key}"${addAttrs(page)} aria-label="派发任务" title="派发任务">${icon('plus')}</button>` : personal ? `<button type="button" class="kb-plus" data-action="new-personal" data-status="${key}" aria-label="新建个人任务" title="新建个人任务">${icon('plus')}</button>` : '';
     return `<section class="kb-col" data-drop="${key}" aria-label="${taskStatus[key][0]}"><header><i class="st-ico ${taskStatus[key][1]}" data-k="${key}" aria-hidden="true"></i><span class="kb-name">${taskStatus[key][0]}</span><b>${list.length}</b>${plus}</header><ul>${list.map(card).join('') || `<li class="kb-none" aria-hidden="true"></li>`}</ul>${add(key)}</section>`;
   };
   if(byType){
@@ -275,10 +281,10 @@ async function moveTask(id,status){
     showToast('任务状态已更新');
   }catch(error){showToast(error.message,true);}
 }
-// 个人任务只有进行中和已完成两种状态，拖到「待开始」不处理。
+// 个人任务和派发的任务一样有三种状态：待开始、进行中、已完成。
 async function movePersonal(id,status){
   const t = fromId(myPersonalTasks(),String(id));
-  if(!t || t.status===status || !['progress','done'].includes(status)) return;
+  if(!t || t.status===status || !['pending','progress','done'].includes(status)) return;
   try{
     await api(`personal-tasks/${encodeURIComponent(t.id)}`,{method:'PATCH',body:{status}});
     state = await api('state');
@@ -426,7 +432,7 @@ function calendarView(items,page='tasks'){
   const showMile = calOpt.deadlines!==false && !f.status, showRest = calOpt.rest!==false;
   if(showMile) for(const p of state.projects) if(p.due_at && (!f.project || String(p.id)===f.project) && matches(f.q,p.code,p.name)) push(String(p.due_at).slice(0,10),{action:'project',id:p.id,title:p.name,tone:'mile',symbol:'folder'});
   const showOwn = ['open','mine','all'].includes(f.scope) && !f.project && (typeof taskPersonalMode!=='function' || taskPersonalMode()!=='hide');
-  if(showOwn) for(const t of myPersonalTasks()) if(t.due_at && (f.scope==='mine' || t.status==='progress') && (!f.status || t.status===f.status) && matches(f.q,t.title)) push(String(t.due_at).slice(0,10),{action:'personal',id:t.id,title:t.title,tone:'own',symbol:'clock'});
+  if(showOwn) for(const t of myPersonalTasks()) if(t.due_at && (f.scope==='mine' || t.status!=='done') && (!f.status || t.status===f.status) && matches(f.q,t.title)) push(String(t.due_at).slice(0,10),{action:'personal',id:t.id,title:t.title,tone:'own',symbol:'clock'});
   const item = e => calItem(e);
   const today = todayDate();
   let cells = '';

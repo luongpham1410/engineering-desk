@@ -131,7 +131,7 @@
 /* 终端：黑白、细线、小标签 */
 :root[data-theme=light][data-skin=tech]{--action:#111111;--action-hover:#333333;--action-text:#FFFFFF;--bg-1868DB:#111111;--bg-1558BC:#333333;--bg-144794:#333333;--ln-1868DB:#111111}
 :root[data-theme=dark][data-skin=tech] .shell main.main{background-image:radial-gradient(1100px 360px at 50% -120px,color-mix(in srgb,var(--blue) 16%,transparent),transparent 70%);background-repeat:no-repeat}
-:root[data-skin=tech] :is(.home-bar h2,.home-head h2,.dc-head h3,.wb-head h3,.kb-col>header .kb-name,.pp-fact dt,.detail-section>h3,.fr dt,.accent-options legend,.fx-set>legend,.appearance-options legend,.dp h4,th){font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+:root[data-skin=tech] :is(.home-bar h2,.home-head h2,.dc-head h3,.wb-head h3,.kb-col>header .kb-name,.pp-fact dt,.detail-section>h3,.fr dt,.accent-options legend,.cs-head h3,.fx-set>legend,.appearance-options legend,.dp h4,th){font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 :root[data-theme][data-skin=tech] .pg>i{background:var(--text)}
 :root[data-theme][data-skin=tech] .wp-step:not(.is-done) .wp-bar>i{background:var(--text)}
 :root[data-theme][data-skin=tech] :is(.menu-list,.toast,.nt,.hc,.th-pop){box-shadow:var(--pop)}

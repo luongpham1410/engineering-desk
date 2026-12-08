@@ -122,7 +122,7 @@ class WorkflowTests(unittest.TestCase):
         item=self.call(mech,'personal-tasks',{'title':'核对现场尺寸'})['id']
         after=self.call(mech,'state?since='+before['revision'])
         self.assertEqual(after['projects'],before['projects']); self.assertEqual(after['tasks'],before['tasks'])
-        self.assertEqual(after['personal_tasks'][0]['status'],'progress')
+        self.assertEqual(after['personal_tasks'][0]['status'],'pending')
         for other in (electrical,self.owner):
             self.assertEqual([],self.call(other,'state')['personal_tasks'])
             self.call(other,f'personal-tasks/{item}',{'status':'done'},'PATCH',404)

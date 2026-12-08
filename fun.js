@@ -32,10 +32,11 @@ function funSettings(){
   const skins = FX_SKINS.map(([key,label])=>`<button type="button" class="fx-skin" data-action="view-fx-skin" data-id="${key || 'std'}" aria-pressed="${skin===key}"><span class="fx-prev is-${key || 'std'}" aria-hidden="true"></span><span>${label}</span></button>`).join('');
   const found = FX_EGGS.filter(([key])=>prefs.found.includes(key));
   const eggs = `<div class="fx-eggs"><span>彩蛋 <b>${found.length}/${FX_EGGS.length}</b></span>${found.map(([key,label])=>`<button type="button" class="fx-egg" data-action="view-fx-play" data-id="${key}">${label}</button>`).join('')}${found.length < FX_EGGS.length ? '<button type="button" class="text-button" data-action="view-fx-hints">给点提示</button>' : ''}</div>`;
-  return `<fieldset class="fx-set"><legend>界面风格</legend><div class="fx-skins" role="group" aria-label="界面风格">${skins}</div><label class="fx-opt"><input type="checkbox" data-fx-cheer${prefs.cheer ? ' checked' : ''}><span>完成任务时撒一点彩纸</span></label>${eggs}</fieldset>`;
+  // 第五十九版：界面风格、主题各是一栏（theme.js 给出主题那一栏），彩纸和彩蛋在它们下面，不属于哪一栏。
+  return `<div class="fx-all"><fieldset class="fx-set"><legend>界面风格</legend><div class="fx-skins" role="group" aria-label="界面风格">${skins}</div></fieldset>${typeof themeSettings==='function' ? themeSettings() : ''}<div class="fx-more"><label class="fx-opt"><input type="checkbox" data-fx-cheer${prefs.cheer ? ' checked' : ''}><span>完成任务时撒一点彩纸</span></label>${eggs}</div></div>`;
 }
 function fxSettingsRefresh(){
-  const box = dialog.open && dialog.querySelector('.fx-set');
+  const box = dialog.open && dialog.querySelector('.fx-all');
   if(box) box.outerHTML = funSettings();
 }
 document.addEventListener('change',event=>{

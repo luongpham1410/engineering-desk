@@ -274,7 +274,7 @@ function todoMap(st){
     else if(r.status==='pending' && [r.approver_id,r.cc_id].includes(st.user.id)) map.set(`dispatch:${r.id}`,{kind:'dispatch',item:r});
   }
   for(const task of st.tasks) if(task.assignee_id === st.user.id && task.status === 'progress') map.set(`task:${task.id}`,{kind:'task',item:task});
-  for(const item of st.personal_tasks || []) if(item.status==='progress') map.set(`personal:${item.id}`,{kind:'personal',item});
+  for(const item of st.personal_tasks || []) if(item.status!=='done') map.set(`personal:${item.id}`,{kind:'personal',item});
   for(const drawing of st.drawings) if(!drawing.set_id && waitingOn(drawing).includes(st.user.id)) map.set(`drawing:${drawing.id}`,{kind:'drawing',item:drawing});
   // A package is one review task, not one task per sheet.
   for(const pack of st.sets || []) if(waitingOn(pack).includes(st.user.id)) map.set(`set:${pack.id}`,{kind:'set',item:pack});
@@ -525,7 +525,7 @@ function myOpenTasks(){return state.tasks.filter(t => taskMine(t) && t.status !=
 function myTodos(tasks=myOpenTasks()){
   const returns = (state.dispatch_requests || []).filter(r => r.needs_ack)
     .sort((a,b) => String(b.decided_at).localeCompare(String(a.decided_at)) || b.id - a.id);
-  return [...returns,...myPersonalTasks().filter(t=>t.status==='progress').map(t=>({...t,kind:'personal'})),...tasks];
+  return [...returns,...myPersonalTasks().filter(t=>t.status!=='done').map(t=>({...t,kind:'personal'})),...tasks];
 }
 function countInit(page){queueMicrotask(() => {const count = document.querySelector(`#${page}-result-count`);if(count && (navPage() === page || navPage() === 'overview' && page === 'tasks' || navPage() === 'projects' && page[0] === 'p')) count.textContent = results(page,false).count;});return '';}
 function tabs(page){
@@ -759,8 +759,9 @@ function personalSection(){
 }
 function personalForm(t,preset={}){
   if(!Array.isArray(state.personal_tasks)) return showToast('请在主机重启后台后使用个人任务。',true);
-  const statuses={progress:taskStatus.progress,done:taskStatus.done};
-  dialogForm(t?'编辑个人任务':'新建个人任务',field('title','任务名称',t?.title,{required:true,attrs:'maxlength="120"'})+area('description','任务说明',t?.description,{max:2000})+field('due_at','截止日期',t?.due_at ?? preset.due,{type:'date'})+(t?selectField('status','状态',mapOptions(statuses,t.status),true):''),{form:'personal',id:t?.id,commit:t?'保存修改':'新建个人任务'});
+  const statuses={pending:taskStatus.pending,progress:taskStatus.progress,done:taskStatus.done};
+  const first=!t && ['pending','progress'].includes(preset.status) ? `<input type="hidden" name="status" value="${preset.status}">` : '';
+  dialogForm(t?'编辑个人任务':'新建个人任务',field('title','任务名称',t?.title,{required:true,attrs:'maxlength="120"'})+area('description','任务说明',t?.description,{max:2000})+field('due_at','截止日期',t?.due_at ?? preset.due,{type:'date'})+(t?selectField('status','状态',mapOptions(statuses,t.status),true):first),{form:'personal',id:t?.id,commit:t?'保存修改':'新建个人任务'});
 }
 function extension(page){
   return `${pageHead(nav[page][0])}<section class="extension">${empty('此模块暂未启用','',btn('返回首页','go-overview',{icon:'back'}))}</section>`;
@@ -2839,7 +2840,7 @@ async function clickAction(button){
     case 'change-password': return passwordForm();
     case 'task': return showTask(existing(state.tasks,id));
     case 'new-task': return taskForm(id ? existing(state.tasks,id) : null,selectedProject,{status:button.dataset.status,due:button.dataset.due,type:button.dataset.type});
-    case 'new-personal': return personalForm(undefined,{due:button.dataset.due});
+    case 'new-personal': return personalForm(undefined,{due:button.dataset.due,status:button.dataset.status});
     case 'personal': return personalForm(existing(myPersonalTasks(),id));
     case 'task-status': return taskStatusForm(existing(state.tasks,id));
     case 'drawing': return showDrawing(existing(state.drawings,id));
@@ -3017,7 +3018,7 @@ async function submitForm(form, submitter){
       }
       case 'personal':
         body=bodyText('title','description','due_at');required(body,'title');
-        if(id){method='PATCH';body.status=data.get('status');}
+        if(id){method='PATCH';body.status=data.get('status');}else if(data.get('status')) body.status=data.get('status');
         path=id?`personal-tasks/${endpointId}`:'personal-tasks';break;
       case 'task': {
         const parent = id ? existing(state.tasks,id) : null;

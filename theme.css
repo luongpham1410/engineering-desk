@@ -1,0 +1,125 @@
+/* ============================================================================
+   第五十九版：设置里的「配色方案」和「主题」，以及主题套到整个工作台上的底色。
+   在 fun.css 之后加载。配色方案的版式和主题都来自合并进来的那一版。
+   ============================================================================ */
+
+/* ---------- 1. 配色方案：标题 + 预设下拉，下面五格（色块、名称、颜色代码），最后是保存 ---------- */
+:root[data-theme] .cs{margin:16px 0 0;padding:0;border:0}
+.cs-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.cs-head h3{margin:0;font-size:13px;line-height:20px;font-weight:600}
+:root[data-theme] .cs .sc-menu>summary{min-width:0;gap:6px}
+:root[data-theme] .cs .sc-menu>summary>svg{margin-left:0}
+:root[data-theme] .cs .sc-menu>.menu-list{width:440px;max-width:calc(100vw - 56px)}
+.cs-now{min-width:0;font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-form{margin:0}
+.cs-form>.ac-hint{margin:8px 0 0}
+.cs-slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:8px}
+.cs-slot{display:grid;gap:6px;min-width:0}
+:root[data-theme] .cs-swatch{display:block;width:100%;height:24px;min-height:0;padding:0;border:1px solid #0000001f;border-radius:4px;background:var(--swatch,transparent);cursor:grab}
+:root[data-theme=dark] .cs-swatch{border-color:#ffffff2e}
+.cs-swatch:active{cursor:grabbing}
+:root[data-theme] .cs-swatch[aria-pressed=true]{outline:2px solid var(--focus,var(--blue));outline-offset:2px}
+.cs-slot label{display:grid;gap:4px;min-width:0;font-size:12px;line-height:16px;color:var(--muted)}
+.cs-slot label>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root[data-theme] .cs-slot input{box-sizing:border-box;width:100%;min-width:0;height:32px;padding:0 8px;font:inherit;font-size:13px;font-variant-numeric:tabular-nums;color:var(--text)}
+:root[data-theme] .cs-slot input[aria-invalid=true]{border-color:var(--danger)}
+.cs-form>.form-error{margin:8px 0 0}
+.cs-form>.button{margin-top:10px}
+@media (max-width:560px){.cs-slots{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* ---------- 2. 主题这一栏：和界面风格一样的一排卡片 ---------- */
+.fx-more{margin-top:16px}
+.fx-more>.fx-opt:first-child{margin-top:0}
+.thm-hint{margin:0 0 8px}
+.thm-card{position:relative;display:grid;min-width:0}
+.thm-card>.fx-skin{width:100%}
+.thm-cards .fx-skin>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.thm-prev{display:grid;place-items:center;width:100%;height:46px;object-fit:cover;border:1px solid var(--hair);border-radius:4px;background:var(--raised) center / cover no-repeat;color:var(--muted)}
+.thm-prev svg{width:18px;height:18px}
+.thm-prev.is-panda{background-image:url('/pet-assets/theme-bamboo-thumb.jpg')}
+.thm-prev.is-cyberpunk{background-image:url('/pet-assets/theme-neon-thumb.jpg')}
+.thm-prev.is-underwater{background-image:url('/pet-assets/theme-underwater-thumb.jpg')}
+:root[data-theme] .thm-tool{position:absolute;top:12px;display:grid;place-items:center;width:24px;height:24px;min-height:0;padding:0;border:1px solid var(--hair);border-radius:4px;background:var(--panel);color:var(--muted);cursor:pointer}
+.thm-tool svg{width:13px;height:13px}
+:root[data-theme] .thm-name-in{position:absolute;left:5px;bottom:5px;z-index:2;box-sizing:border-box;width:calc(100% - 10px);height:26px;min-height:0;padding:0 6px;border:1px solid var(--fg-1868DB);border-radius:4px;background:var(--panel);color:var(--text);font:inherit;font-size:13px}
+.thm-rename{left:12px}
+.thm-delete{right:12px}
+.thm-tool:hover{color:var(--text)}
+.thm-delete:hover{color:var(--danger)}
+.thm-make{display:grid;gap:10px;margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:8px}
+.thm-make[hidden]{display:none}
+.thm-make>label:not(.fx-opt){display:grid;gap:4px;font-size:13px;font-weight:600}
+.thm-make>label input[type=text],.thm-make>label input[type=file]{width:100%;min-width:0;font-weight:400}
+.thm-make>img{display:block;width:100%;height:120px;object-fit:cover;border-radius:4px}
+.thm-make>.fx-opt,.thm-make>.ac-hint{margin:0}
+.thm-acts{display:flex;flex-wrap:wrap;gap:8px}
+
+/* ---------- 3. 主题的底色。每套主题给出页面、侧栏、面、卡片几种底色，浅色深色各一份 ---------- */
+:root[data-workspace-theme=panda]{
+  --theme-image:url('/pet-assets/theme-bamboo.jpg');
+  --theme-page:#e8ede2;--theme-sidebar:#b6c4ad;--theme-surface:#d0dcc8;--theme-card:#cfdac9;--theme-shade:#f5f8ee85;--theme-weekend:#b9cbb1;
+  --bg-F8F8F8:#d7e1d1;--bg-F0F1F2:#d4dfce;--bg-E8E9EB:#c8d5c3;--theme-rule:#adbda9
+}
+:root[data-workspace-theme=panda][data-theme=dark]{
+  --theme-page:#19251c;--theme-sidebar:#112319;--theme-surface:#1c3024;--theme-card:#2d4634;--theme-shade:#0e1a14b8;--theme-weekend:#2b4535;
+  --bg-F8F8F8:#213226;--bg-F0F1F2:#304437;--bg-E8E9EB:#385040;--theme-rule:#506556
+}
+:root[data-workspace-theme=cyberpunk]{
+  --theme-image:url('/pet-assets/theme-neon.jpg');
+  --theme-page:#ebeeff;--theme-sidebar:#c9d1f2;--theme-surface:#e3e8fc;--theme-card:#d6dff8;--theme-shade:#f0f2ffc4;--theme-weekend:#c9d9f7;
+  --bg-F8F8F8:#dbe3f8;--bg-F0F1F2:#d1dbf6;--bg-E8E9EB:#c7d3ef;--theme-rule:#a8b6d7
+}
+:root[data-workspace-theme=cyberpunk][data-theme=dark]{
+  --theme-page:#101324;--theme-sidebar:#0e1021;--theme-surface:#202640;--theme-card:#293353;--theme-shade:#0c102b82;--theme-weekend:#263759;
+  --bg-F8F8F8:#252b48;--bg-F0F1F2:#303656;--bg-E8E9EB:#364161;--theme-rule:#4d5b81
+}
+:root[data-workspace-theme=underwater]{
+  --theme-image:url('/pet-assets/theme-underwater.jpg');
+  --theme-page:#dfedf0;--theme-sidebar:#b2d0d9;--theme-surface:#d5e6eb;--theme-card:#c4dce5;--theme-shade:#daf3f480;--theme-weekend:#b5d9e4;
+  --bg-F8F8F8:#d8e9ee;--bg-F0F1F2:#cce2e9;--bg-E8E9EB:#bedae4;--theme-rule:#9fbdca
+}
+:root[data-workspace-theme=underwater][data-theme=dark]{
+  --theme-page:#102431;--theme-sidebar:#0c2434;--theme-surface:#18394a;--theme-card:#224a60;--theme-shade:#071c2b91;--theme-weekend:#245063;
+  --bg-F8F8F8:#193643;--bg-F0F1F2:#244654;--bg-E8E9EB:#2f5366;--theme-rule:#416a7d
+}
+/* 自己上传的图：底色的色相取自这张图。 */
+:root[data-workspace-theme=custom]{
+  --theme-image:var(--custom-wallpaper);
+  --theme-page:hsl(var(--custom-theme-hue) 24% 92%);--theme-sidebar:hsl(var(--custom-theme-hue) 27% 76%);--theme-surface:hsl(var(--custom-theme-hue) 29% 87%);
+  --theme-card:hsl(var(--custom-theme-hue) 33% 81%);--theme-shade:#f3f5f780;--theme-weekend:hsl(var(--custom-theme-hue) 38% 78%);
+  --bg-F8F8F8:hsl(var(--custom-theme-hue) 24% 92%);--bg-F0F1F2:hsl(var(--custom-theme-hue) 33% 81%);--bg-E8E9EB:hsl(var(--custom-theme-hue) 38% 78%);--theme-rule:hsl(var(--custom-theme-hue) 18% 69%)
+}
+:root[data-workspace-theme=custom][data-theme=dark]{
+  --theme-page:hsl(var(--custom-theme-hue) 23% 12%);--theme-sidebar:hsl(var(--custom-theme-hue) 24% 11%);--theme-surface:hsl(var(--custom-theme-hue) 24% 20%);
+  --theme-card:hsl(var(--custom-theme-hue) 28% 25%);--theme-shade:#101520a0;--theme-weekend:hsl(var(--custom-theme-hue) 30% 27%);
+  --bg-F8F8F8:hsl(var(--custom-theme-hue) 23% 16%);--bg-F0F1F2:hsl(var(--custom-theme-hue) 28% 25%);--bg-E8E9EB:hsl(var(--custom-theme-hue) 30% 27%);--theme-rule:hsl(var(--custom-theme-hue) 16% 38%)
+}
+/* 所有主题共用：通用的底色、边线变量指到主题的颜色上。边线比面深一档，卡片和面分得开。 */
+:root:root[data-theme][data-workspace-theme]{
+  --bg:var(--theme-page);--canvas:var(--theme-page);--panel:var(--theme-surface);--surface:var(--theme-surface);--chrome:var(--theme-surface);
+  --bg-FFF:var(--theme-surface);--raised:var(--bg-F8F8F8);--hover:var(--bg-F0F1F2);
+  --bg-E4E5E7:color-mix(in srgb,var(--theme-surface) 93%,var(--text));--bg-DDDEE1:color-mix(in srgb,var(--theme-surface) 88%,var(--text));
+  --bg-D3D5D9:color-mix(in srgb,var(--theme-surface) 83%,var(--text));--bg-B7B9BE:color-mix(in srgb,var(--theme-surface) 72%,var(--text));
+  --theme-field:color-mix(in srgb,var(--theme-rule) 70%,var(--text));
+  --line:var(--theme-rule);--hair:var(--theme-rule);--edge:var(--theme-rule);--field-line:var(--theme-field);
+  --ln-0B120E24:var(--theme-rule);--ln-C9CDD2:var(--theme-rule);--ln-D3D5D9:var(--theme-rule);--ln-DDDEE1:var(--theme-rule);--ln-E4E5E7:var(--theme-rule);--ln-F0F1F2:var(--theme-rule);
+  --ln-B7B9BE:var(--theme-field);--ln-8C8F97:var(--theme-field)
+}
+/* 背景图铺满窗口，不跟着页面滚；上面盖一层很淡的底色，图不抢内容。 */
+:root[data-workspace-theme]{background-color:var(--theme-page)}
+:root[data-workspace-theme]::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(var(--theme-shade,transparent),var(--theme-shade,transparent)),var(--theme-image,none) center / cover no-repeat}
+:root[data-theme][data-workspace-theme] :is(body,#root,.shell),
+:root[data-theme][data-workspace-theme] .lk.jr .main{background:transparent}
+:root[data-theme][data-workspace-theme] .jr .lk-side{background:var(--theme-sidebar)}
+:root[data-theme][data-workspace-theme] :is(.lk-top,.dialog-body,.dialog-head,.dialog-actions){background:var(--theme-surface)}
+:root[data-theme][data-workspace-theme] :is(.cal-cell,.hw-cell):is(:nth-child(7n+6),:nth-child(7n)),
+:root[data-theme][data-workspace-theme] :is(.cal-week,.hw-week)>span:nth-child(n+6){background:var(--theme-weekend)}
+
+/* 4. 图纸行前面的第一页缩略图（第五十九版）。图纸是白纸，深色模式下也用白底。 */
+.dx-pre{flex:none;display:block;width:58px;height:41px;border:1px solid var(--ln-D3D5D9);border-radius:4px;background:#FFFFFF;overflow:hidden}
+.dx-pre img{display:block;width:100%;height:100%;object-fit:contain}
+/* 一行放不下时，状态和提醒换到第二行，名称和图号不被挤掉。 */
+.dx-head{flex-wrap:wrap;row-gap:4px}
+.dx-open{flex:1 1 300px;overflow:hidden}
+.dx-head .doc-state{max-width:100%}
