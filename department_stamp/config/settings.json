@@ -1,0 +1,40 @@
+{
+  "seal": {
+    "enabled": true,
+    "opacity": 0.85,
+    "position": {
+      "width_mm": 40,
+      "height_mm": 13.3,
+      "x_mm": 50,
+      "y_mm": 84,
+      "anchor": "bottom_right"
+    }
+  },
+  "date": {
+    "format": "%Y年%m月%d日",
+    "font_path": "",
+    "font_size": 24,
+    "color": "#EC292E",
+    "bold": true,
+    "fit_text": true,
+    "ink_style": "reference",
+    "ink_strength": 0.85,
+    "font_family": "song",
+    "padding_x_mm": 2.2399999999999998,
+    "padding_y_mm": 3.5,
+    "border": true,
+    "border_width": 1.4,
+    "opacity": 1.0,
+    "position": {
+      "width_mm": 42,
+      "height_mm": 13.3,
+      "x_mm": 43,
+      "y_mm": 102.85,
+      "anchor": "bottom_right"
+    }
+  },
+  "schema_version": 1,
+  "proportional": false,
+  "layout_rotation": 0,
+  "layout_version": 2
+}

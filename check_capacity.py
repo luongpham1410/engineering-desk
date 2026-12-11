@@ -87,7 +87,7 @@ def run(root):
         wave('sync-write',lambda i:call(clients[i],f'tasks/{ids[i]}',{'status':'progress'},'PATCH'))
         sheets={i:call(clients[i],'drawings',dict(project_id=project,code=f'D-{i}',title='test',checker_id=2))['id'] for i in range(10,18)}
         print('pdf_bytes',len(payload),flush=True)
-        wave('mixed',lambda i:call(clients[i],f'drawings/{sheets[i]}/submit',upload=('test.pdf','',payload)) if i in sheets else read(i))
+        wave('mixed',lambda i:call(clients[i],f'drawings/{sheets[i]}/upload?version=0',upload=('test.pdf','',payload)) if i in sheets else read(i))
         deadline=time.monotonic()+90
         while time.monotonic()<deadline:
             with wf.database(database) as db:

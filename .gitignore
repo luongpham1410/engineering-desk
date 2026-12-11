@@ -1,0 +1,14 @@
+# Never in the repository: business data, databases, logs and build output.
+data/
+*.sqlite3
+*.sqlite3-*
+*.log
+__pycache__/
+*.pyc
+build/
+dist/
+desktop/exe*/
+desktop/_backup/
+.workbuddy/
+desktop/assets/project-template.zip
+.DS_Store

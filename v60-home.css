@@ -1,0 +1,1032 @@
+/* ============================================================================
+   Engineering Desk, version 60: v60-home.css.
+
+   Home is V2's Home in V2's order, drawn with version 59's components (home-hello, home-cover, home-panel,
+   home-head, wk-, home-tabs, hw-, cal-, hq, tag, pg, due, wait, mini-act), which refine.css and desk.css style.
+   This file sets the page rhythm and draws what version 59 has no component for: V2's analysis (four cards,
+   design steps, overdue by step, designers) and V2's project tiles. New classes start with hm6-.
+
+   Rhythm: sections 32 px apart, gutters 24 px, titles 16 px semibold with the count in muted regular text,
+   body 13 to 14 px, figures 28 px semibold, rows 44 px with one hairline between them, all on the 4 px grid.
+   Rules kept: no box inside a box; no accent line on one edge; a status colour sits on the figure or the bar
+   that carries it, never on a whole card; tokens only.
+
+   Sections
+     1. Page and rhythm
+     2. Section heads, bars, shared rows
+     3. 流程状态分析: the four cards and their projects
+     4. 设计节点状态 and 逾期集中环节
+     5. 人员流程表现 and 统计口径
+     6. 待我处理 and 等别人处理
+     7. 项目进度 tiles
+     8. 截止日历
+     9. Editing
+    10. Narrow widths
+   ============================================================================ */
+
+/* ---------- 1. Page and rhythm ---------- */
+.hm6-home,dialog.hm6-pn{--hm6-good:var(--green);--hm6-soon:var(--amber);--hm6-late:var(--red);--hm6-grey:var(--muted);
+  --hm6-bar-good:var(--ok);--hm6-bar-soon:color-mix(in srgb,var(--amber) 62%,var(--amber-light));--hm6-bar-late:var(--danger);--hm6-bar-grey:var(--ln-8C8F97);
+  min-width:0}
+.hm6-home{container-type:inline-size}
+:root[data-theme] #ops-board.hm6-home{display:block}
+:root[data-theme] .hm6-home .home-flow.hm6-flowing{display:block;min-width:0}
+.hm6-flowing>*+*{margin-top:32px}
+.hm6-blk{min-width:0}
+.hm6-flow>*+*{margin-top:32px}
+/* Two half-row sections share a row; "待我处理" and "等别人处理" are two thirds and one third, as the analysis above. */
+.hm6-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start}
+.hm6-pair.is-wide{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+.hm6-pair.is-narrow{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+/* Each block of a pair ends with its own content: no empty half box under the shorter list. */
+.hm6-pair>.hm6-blk{min-width:0}
+/* The banner: "编辑首页" stays at its top right, always visible, as in V2. */
+:root[data-theme] .hm6-home .home-hello.home-cover{margin:0 0 32px}
+:root[data-theme] .hm6-home .home-cover>.cv-tools{top:12px;right:12px;bottom:auto;opacity:1;transform:none}
+/* Dark mode: the banner's button takes the dark surface, not the light one. */
+:root[data-theme=dark] .hm6-home .home-cover .cv-btn{background:var(--panel);color:var(--text);box-shadow:0 0 0 1px var(--line)}
+:root[data-theme=dark] .hm6-home .home-cover .cv-btn:hover{background:var(--raised)}
+:root[data-theme=dark] .hm6-home .home-cover .cv-btn:active{background:var(--hover)}
+/* Side panels opened from Home (a designer, a step, a project) start under the top bar, as the page does. */
+:root:root[data-theme] body:has(.hm6-home) dialog.dk-peek{top:var(--hm6-top,48px);height:calc(100dvh - var(--hm6-top,48px))}
+.hm6-edit{display:flex;justify-content:flex-end;margin-top:24px}
+.hm6-grow{flex:1 1 auto}
+
+/* ---------- 2. Section heads, bars, shared rows ---------- */
+.hm6-h{display:flex;align-items:baseline;gap:8px;min-height:28px;margin:0 0 16px}
+.hm6-h h2{margin:0;font-size:16px;line-height:24px;font-weight:600;color:var(--text);white-space:nowrap}
+.hm6-n{font-size:13px;line-height:20px;font-weight:400;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.hm6-note{font-size:12px;line-height:16px;color:var(--muted);white-space:nowrap}
+:root[data-theme] .hm6-home a.hm6-link{display:inline-flex;align-items:center;gap:2px;margin-left:8px;font-size:13px;line-height:20px;color:var(--fg-1868DB);text-decoration:none;white-space:nowrap}
+.hm6-link svg{width:14px;height:14px}
+:root[data-theme] .hm6-home a.hm6-link:hover{text-decoration:underline}
+.hm6-link:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:3px}
+.hm6-h .hm6-grow+.hm6-link{margin-left:0}
+/* A 4 px bar with round ends on a quiet track. */
+.hm6-bar{display:block;min-width:0;height:4px;border-radius:2px;background:var(--hover);overflow:hidden}
+.hm6-bar>i{display:block;height:100%;border-radius:2px;background:var(--hm6-bar-grey)}
+.hm6-bar.is-good>i{background:var(--hm6-bar-good)}
+.hm6-bar.is-soon>i{background:var(--hm6-bar-soon)}
+.hm6-bar.is-late>i{background:var(--hm6-bar-late)}
+.hm6-bar:is(.is-unplanned,.is-planned)>i{background:var(--hm6-bar-grey)}
+.hm6-bar.is-missing>i{background:var(--ln-B7B9BE)}
+.hm6-bar:is(.is-zero,.is-none){visibility:hidden}
+.hm6-dot{flex:none;display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--hm6-bar-grey)}
+.hm6-dot.is-late{background:var(--hm6-bar-late)}
+.hm6-dot.is-soon{background:var(--hm6-bar-soon)}
+.hm6-dot.is-good{background:var(--hm6-bar-good)}
+.hm6-dot.is-missing{background:var(--ln-B7B9BE)}
+.hm6-home .is-late{color:var(--hm6-late)}
+.hm6-home .is-soon{color:var(--hm6-soon)}
+.hm6-home .is-quiet,.hm6-home b.is-zero{color:var(--faint);font-weight:400}
+.hm6-cv{flex:none;display:block;width:24px;height:24px;border-radius:4px;background-size:cover;background-position:center}
+.hm6-cv.is-sm{width:20px;height:20px}
+.hm6-plain{border:1px solid var(--hair);border-radius:6px;background:var(--panel)}
+.hm6-hq{padding:24px 16px}
+:root[data-theme] .hm6-home .hm6-hq{min-height:0}
+/* "其余 N 条": the rest of a list opens in place. */
+.hm6-more{display:flex;align-items:center;gap:6px;width:100%;min-height:36px;margin:0;padding:0 16px;border:0;border-top:1px solid var(--hair);background:none;color:var(--fg-1868DB);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.hm6-more svg{width:14px;height:14px}
+.hm6-more:hover{text-decoration:underline}
+.hm6-more:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+/* Rows that open a project or a step: cover, name over one grey line, the figure at the right. */
+.hm6-rows{list-style:none;margin:0;padding:0}
+.hm6-rows>li+li{border-top:1px solid var(--hair)}
+.hm6-row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;min-height:48px;margin:0;padding:4px 16px;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer;transition:background-color var(--t-fast) var(--ease)}
+.hm6-row:hover{background:var(--raised)}
+.hm6-row:active{background:var(--hover)}
+.hm6-row:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.hm6-row-t{display:grid;min-width:0}
+.hm6-row-title{overflow:hidden;font-size:14px;line-height:20px;text-overflow:ellipsis;white-space:nowrap}
+.hm6-row:hover .hm6-row-title{color:var(--fg-1868DB)}
+.hm6-row-sub{display:flex;min-width:0;font-size:12px;line-height:16px;color:var(--muted)}
+.hm6-row-sub>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hm6-row-sub>span:first-child{flex:none}
+.hm6-row-sub>span+span::before{content:'·';margin:0 6px}
+.hm6-row>b{font-size:13px;line-height:20px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* ---------- 3. 流程状态分析: the four cards and their projects ---------- */
+/* Panel surface, hairline, version 59's radius; the figure's colour and the bar carry the meaning. */
+.hm6-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.hm6-card{display:grid;grid-template-rows:20px 32px 4px;align-content:start;row-gap:6px;min-width:0;min-height:88px;margin:0;padding:12px 16px;border:1px solid var(--hair);border-radius:6px;background:var(--panel);color:var(--text);font:inherit;text-align:left;cursor:pointer;transition:border-color var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease),background-color var(--t-fast) var(--ease)}
+.hm6-card:hover{border-color:var(--line);box-shadow:var(--card-hover)}
+.hm6-card:active{background:var(--raised)}
+.hm6-card:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.hm6-card[aria-expanded=true]{border-color:var(--action);box-shadow:inset 0 0 0 1px var(--action)}
+.hm6-card-k{overflow:hidden;font-size:13px;line-height:20px;color:var(--muted);text-overflow:ellipsis;white-space:nowrap}
+.hm6-card-n{display:flex;align-items:baseline;gap:6px;min-width:0}
+.hm6-card-n b{font-size:28px;line-height:32px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--text)}
+.hm6-card-n small{font-size:13px;line-height:20px;color:var(--muted)}
+.hm6-card.is-good .hm6-card-n b{color:var(--hm6-good)}
+.hm6-card.is-soon .hm6-card-n b{color:var(--hm6-soon)}
+.hm6-card.is-late .hm6-card-n b{color:var(--hm6-late)}
+.hm6-card.is-unplanned .hm6-card-n b{color:var(--hm6-grey)}
+:root[data-theme] .hm6-card.is-zero .hm6-card-n b{color:var(--faint);font-weight:500}
+.hm6-card.is-good .hm6-bar>i{background:var(--hm6-bar-good)}
+.hm6-card.is-unplanned .hm6-bar>i{background:var(--hm6-bar-grey)}
+/* The projects of the chosen card, in place under the cards: one panel with a head and rows. */
+.hm6-risk{margin-top:16px;border:1px solid var(--hair);border-radius:6px;background:var(--panel);overflow:hidden;animation:hm6-in .16s var(--ease) both}
+@keyframes hm6-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.hm6-risk{animation:none}}
+.hm6-risk-head{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 8px 4px 16px;border-bottom:1px solid var(--hair)}
+.hm6-risk-head h3{margin:0;font-size:14px;line-height:20px;font-weight:600}
+.hm6-risk-head .button.icon svg{width:14px;height:14px}
+.hm6-risk>.hm6-plain{border:0}
+
+/* ---------- 4. 设计节点状态 and 逾期集中环节 ---------- */
+/* One row, two parts, two thirds and one third; their tops line up, each part is open content under its title. */
+.hm6-split{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:24px;align-items:start}
+.hm6-part{min-width:0}
+/* Each part is as tall as its own rows: rows keep 44 px and the shorter part simply ends (round five, 1A1). The
+   split is three to two, as "待我处理" and "等别人处理" below, so the two rows share their middle edge. */
+.hm6-mx{display:grid;grid-auto-rows:auto;min-width:0}
+.hm6-mx-row{display:grid;grid-template-columns:minmax(136px,1fr) repeat(var(--hm6-mx-n,4),minmax(0,1fr));align-items:center;column-gap:12px;min-height:44px;padding:4px 0;border-top:1px solid var(--hair)}
+.hm6-mx-row.is-head{min-height:32px;padding:0;border-top:0;border-bottom:1px solid var(--hair);font-size:12px;line-height:16px;color:var(--muted)}
+.hm6-mx-row.is-head+.hm6-mx-row{border-top:0}
+.hm6-mx-row:last-child{border-bottom:1px solid var(--hair)}
+.hm6-mx.is-3{--hm6-mx-n:3}
+.hm6-mx-col{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap}
+.hm6-mx-col>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.hm6-mx-ph{display:grid;min-width:0}
+.hm6-mx-ph strong{font-size:14px;line-height:20px;font-weight:500;color:var(--text)}
+.hm6-mx-ph small{font-size:12px;line-height:16px;color:var(--muted);white-space:nowrap}
+.hm6-mx-c{display:grid;grid-template-columns:36px minmax(0,1fr);align-items:center;gap:8px;min-width:0}
+.hm6-mx-c b{font-size:14px;line-height:20px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums;color:var(--text)}
+.hm6-mx-c.is-late b{color:var(--hm6-late)}
+.hm6-mx-c.is-soon b{color:var(--hm6-soon)}
+.hm6-mx-c.is-planned b{color:var(--text)}
+.hm6-mx-c.is-missing b{color:var(--muted)}
+/* The totals close the columns: the same right edge as the figures above, muted, no bar. */
+.hm6-mx-row.is-sum{min-height:36px;padding:0}
+.hm6-mx-row.is-sum .hm6-mx-ph strong{font-size:13px;color:var(--muted);font-weight:400}
+.hm6-mx-row.is-sum .hm6-mx-c b{font-weight:400;color:var(--muted)}
+/* The ranking: step, bar, count, and a chevron that unfolds the projects behind it. */
+.hm6-ranks{list-style:none;margin:0;padding:0;border-top:1px solid var(--hair)}
+.hm6-ranks>li{border-bottom:1px solid var(--hair)}
+.hm6-rank>summary{display:grid;grid-template-columns:minmax(0,1fr) 120px 64px 14px;align-items:center;gap:8px;min-height:44px;padding:4px 4px 4px 8px;list-style:none;font-size:13px;line-height:16px;cursor:pointer;border-radius:4px;transition:background-color var(--t-fast) var(--ease)}
+.hm6-rank>summary::-webkit-details-marker{display:none}
+.hm6-rank>summary:hover{background:var(--raised)}
+.hm6-rank>summary:active{background:var(--hover)}
+.hm6-rank>summary:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.hm6-rank-k{min-width:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;color:var(--text)}
+.hm6-rank summary>b{font-weight:600;text-align:right;white-space:nowrap;color:var(--hm6-late);font-variant-numeric:tabular-nums}
+.hm6-rank summary>svg{width:14px;height:14px;color:var(--muted);transition:transform var(--t-fast) var(--ease)}
+.hm6-rank[open]>summary>svg{transform:rotate(90deg)}
+.hm6-rank>ul{list-style:none;margin:0;padding:0 0 8px}
+.hm6-rank-p{display:grid;grid-template-columns:20px minmax(0,1fr) 64px 14px;align-items:center;column-gap:8px;width:100%;min-height:36px;margin:0;padding:4px 4px 4px 16px;border:0;border-radius:4px;background:none;color:var(--text);font:inherit;font-size:13px;line-height:16px;text-align:left;cursor:pointer}
+.hm6-rank-pn{min-width:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.hm6-rank-p:hover{background:var(--raised)}
+.hm6-rank-p:hover>span:not(.hm6-cv){color:var(--fg-1868DB)}
+.hm6-rank-p:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.hm6-rank-p>b{font-weight:400;text-align:right;white-space:nowrap;color:var(--muted);font-variant-numeric:tabular-nums}
+.hm6-part>.hm6-more{border-top:0}
+
+/* ---------- 5. 人员流程表现 and 统计口径 ---------- */
+/* The summary band: three figures in one panel, on one baseline. */
+.hm6-band{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 16px;border:1px solid var(--hair);border-radius:6px;background:var(--panel)}
+.hm6-band.is-none{grid-template-columns:minmax(0,1fr)}
+.hm6-fig{display:grid;grid-template-rows:20px 36px auto;align-content:start;row-gap:8px;min-width:0;padding:16px 20px}
+.hm6-fig+.hm6-fig{border-left:1px solid var(--hair)}
+.hm6-fig-k{display:flex;align-items:center;gap:6px;font-size:13px;line-height:20px;color:var(--muted);white-space:nowrap}
+.hm6-fig-n{display:flex;align-items:baseline;gap:6px}
+.hm6-fig-n b{font-size:28px;line-height:36px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}
+.hm6-fig-n b.is-good{color:var(--hm6-good)}
+.hm6-fig-n b.is-zero{font-size:20px}
+.hm6-fig-n small{font-size:13px;color:var(--muted)}
+.hm6-fig-s{font-size:12px;line-height:16px;color:var(--muted)}
+/* The designers, seven columns: who; the rate's bar and figure; on time over finished; the overdue bar and figure;
+   the follow-up mark. A head ends where its figure ends; every column has a head. */
+.hm6-table{min-width:0}
+.hm6-th,.hm6-tr{display:grid;grid-template-columns:minmax(176px,1.2fr) minmax(64px,1fr) 48px 88px minmax(64px,1fr) 40px 88px;align-items:center;column-gap:12px;padding:0 12px}
+/* The overdue bar keeps a clear gap from the on-time figures before it. */
+.hm6-td-lb{margin-left:20px}
+.hm6-th{min-height:32px;border-bottom:1px solid var(--hair);font-size:12px;line-height:16px;color:var(--muted)}
+.hm6-th>span{white-space:nowrap}
+.hm6-th>:is(.hm6-th-rate,.hm6-th-late){grid-column:span 2;text-align:right}
+.hm6-th>:is(.hm6-th-s,.hm6-th-tag){text-align:right}
+.hm6-tbody{list-style:none;margin:0;padding:0}
+.hm6-tbody>li{border-bottom:1px solid var(--hair)}
+.hm6-tr{width:100%;min-height:44px;margin:0;border:0;background:none;color:var(--text);font:inherit;font-size:14px;line-height:20px;text-align:left;cursor:pointer;transition:background-color var(--t-fast) var(--ease)}
+.hm6-tr:hover{background:var(--raised)}
+.hm6-tr:active{background:var(--hover)}
+.hm6-tr:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.hm6-td-who{display:flex;align-items:center;gap:8px;min-width:0}
+:root[data-theme] .hm6-td-who .avatar{flex:none;width:24px;height:24px;font-size:10px;line-height:24px}
+.hm6-td-nm{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-width:0}
+.hm6-td-name{min-width:0}
+.hm6-td-ok{grid-column:span 2;font-size:13px;line-height:20px;text-align:right;white-space:nowrap;color:var(--faint)}
+.hm6-tr:hover .hm6-td-name{color:var(--fg-1868DB)}
+:root[data-theme] .hm6-home .hm6-td-nm .tag{flex:none;text-transform:none;letter-spacing:0}
+.hm6-td-bar{min-width:0}
+.hm6-td-n{font-weight:600;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.hm6-td-s{font-size:12px;line-height:16px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.hm6-td-none{grid-column:span 3;font-size:13px;white-space:nowrap;text-align:right;color:var(--faint);padding-right:100px}
+.hm6-td-tag{display:flex;justify-content:flex-end}
+.hm6-table>.hm6-more{border-top:0}
+/* 统计口径: a quiet disclosure under the designers. */
+.hm6-flow>.hm6-method{margin-top:12px}
+.hm6-method{font-size:13px;line-height:20px;color:var(--muted)}
+.hm6-method>summary{display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:0 4px;border-radius:4px;list-style:none;cursor:pointer}
+.hm6-method>summary::-webkit-details-marker{display:none}
+.hm6-method>summary:hover{color:var(--text)}
+.hm6-method>summary:focus-visible{outline:2px solid var(--focus);outline-offset:0}
+.hm6-method>summary svg{width:14px;height:14px;transition:transform var(--t-fast) var(--ease)}
+.hm6-method[open]>summary svg{transform:rotate(90deg)}
+.hm6-method-text{max-width:80ch;padding:4px 0 0 22px}
+.hm6-method-text p{margin:0 0 4px}
+
+/* ---------- 6. 待我处理 and 等别人处理 ---------- */
+:root[data-theme] .hm6-home .hm6-panel{display:flex;flex-direction:column;min-width:0}
+.hm6-panel-body{flex:1 1 auto;min-width:0}
+:root[data-theme] .hm6-home .hm6-panel>.home-head{flex-wrap:nowrap;gap:8px;min-height:52px;padding:8px 12px 8px 16px;border-bottom:1px solid var(--hair)}
+:root[data-theme] .hm6-home .hm6-panel>.home-head h2{margin:0;font-size:16px;line-height:24px;font-weight:600;white-space:nowrap}
+:root[data-theme] .hm6-home .home-head>b.hm6-count{padding:0;border-radius:0;background:none;font-size:13px;line-height:20px;font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
+.hm6-panel .home-head .text-button{font-size:13px;white-space:nowrap}
+:root[data-theme] .hm6-home .wk-group h3{padding:12px 16px 4px}
+:root[data-theme] .hm6-home .hm6-wk{min-height:44px;padding:4px 16px;gap:12px}
+:root[data-theme] .hm6-home .hm6-wk .ht-text>*{max-width:100%}
+.hm6-wk .wk-when{display:inline-flex;align-items:center;white-space:nowrap}
+.hm6-wk .wk-act:empty{display:none}
+:root[data-theme] .hm6-home .hm6-wk:not(.hm6-wt) .ht-sub{display:flex;min-width:0;overflow:hidden;white-space:nowrap}
+:root[data-theme] .hm6-home .hm6-wk:not(.hm6-wt) .ht-sub>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+:root[data-theme] .hm6-home .hm6-wk:not(.hm6-wt) .ht-sub>span:not(:last-child){flex:none;max-width:60%}
+/* The narrow column's rows: the title has two lines, the project a line of its own, the state under it; the date or
+   the wait has its own right-aligned column, one width per tab, so the figures line up. */
+:root[data-theme] .hm6-home .hm6-wt{align-items:flex-start;padding-top:8px;padding-bottom:8px}
+:root[data-theme] .hm6-home .hm6-wt>.type,:root[data-theme] .hm6-home .hm6-wt>.wk-act{margin-top:2px}
+:root[data-theme] .hm6-home .hm6-wt .ht-text{flex:1 1 auto;display:grid;min-width:0}
+:root[data-theme] .hm6-home .hm6-wt .ht-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow:hidden;overflow-wrap:anywhere}
+.hm6-wt-where,.hm6-wt-state{display:block;min-width:0;overflow:hidden;font-size:12px;line-height:16px;color:var(--muted);text-overflow:ellipsis;white-space:nowrap}
+.hm6-home .hm6-wt-state.is-wait{color:var(--amber)}
+.hm6-wt-when{flex:none;display:flex;justify-content:flex-end;margin-top:2px;white-space:nowrap}
+.hm6-wt-list.is-tasks .hm6-wt-when{width:44px}
+:root[data-theme] .hm6-home .hm6-wt .hm6-wt-line{display:flex;align-items:baseline;gap:12px;width:100%;min-width:0}
+:root[data-theme] .hm6-home .hm6-wt .hm6-wt-line>.hm6-wt-state{flex:0 1 auto}
+:root[data-theme] .hm6-home .hm6-wt .hm6-wt-wait{flex:none;margin-left:auto;white-space:nowrap}
+.hm6-wt-wait>*{font-size:12px;line-height:16px}
+.hm6-wt-when:empty{visibility:hidden}
+.hm6-wt-when>*{font-size:12px;line-height:16px}
+/* Waiting is amber from the third day; red stays for overdue. */
+:root[data-theme] .hm6-home .hm6-wait{padding:0;border-radius:0;background:none;font-size:12px;line-height:16px;font-weight:400;color:var(--muted)}
+:root[data-theme] .hm6-home .hm6-wait.is-long{color:var(--amber);font-weight:500}
+.hm6-face{flex:none;display:inline-flex}
+:root[data-theme] .hm6-face .avatar{width:24px;height:24px;font-size:10px;line-height:24px}
+/* The two kinds of "等别人处理": version 59's tabs on their own row under the head. */
+:root[data-theme] .hm6-home .hm6-tabs{display:flex;gap:0;align-self:auto;margin:0;padding:0 12px;border-bottom:1px solid var(--hair)}
+:root[data-theme] .hm6-home .hm6-tabs button{height:40px;margin:0 4px -1px 0}
+.hm6-links{display:flex;flex-wrap:wrap;gap:8px;padding:16px}
+
+/* ---------- 7. 项目进度 tiles ---------- */
+.hm6-tiles{list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0;padding:0}
+.hm6-tiles>li{display:grid;min-width:0}
+.hm6-tiles.is-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+:root[data-theme] .hm6-home .hm6-tiles.is-3 a.hm6-tile{grid-template-columns:72px minmax(0,1fr)}
+/* Three to a row: the phase goes under the name, so the name keeps two full lines. */
+.hm6-tiles.is-3 .hm6-tile-head{flex-direction:column;align-items:flex-start;gap:4px}
+.hm6-tiles.is-odd>li:last-child:not(:first-child){grid-column:1/-1}
+:root[data-theme] .hm6-home a.hm6-tile{display:grid;grid-template-columns:96px minmax(0,1fr);min-width:0;min-height:136px;border:1px solid var(--hair);border-radius:6px;background:var(--panel);color:var(--text);text-decoration:none;overflow:hidden;transition:border-color var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease)}
+:root[data-theme] .hm6-home a.hm6-tile:hover{border-color:var(--line);box-shadow:var(--card-hover)}
+.hm6-tile:active{background:var(--raised)}
+.hm6-tile:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.hm6-tile>.hm6-tile-cv{width:auto;height:auto;min-height:100%;border-radius:0}
+.hm6-tile-body{display:grid;grid-template-rows:auto 1fr auto auto;gap:8px;min-width:0;padding:16px}
+.hm6-tile-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;min-width:0}
+.hm6-tile-head strong{min-width:0;min-height:40px;font-size:14px;line-height:20px;font-weight:600;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+:root[data-theme] .hm6-home .hm6-tile-head .tag{flex:none;text-transform:none;letter-spacing:0}
+.hm6-meters{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px 12px;align-self:center;margin:4px 0}
+.hm6-meter{display:contents}
+.hm6-meter-k{font-size:12px;line-height:16px;color:var(--muted);white-space:nowrap}
+:root[data-theme] .hm6-meter .pg{width:auto;min-width:0;height:4px;border-radius:2px;background:var(--hover)}
+.hm6-meter .pg i[style^="width:0%"]{display:none}
+.hm6-meter>b{min-width:2.8em;font-size:13px;line-height:16px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.hm6-meter>b.is-none{font-weight:400;color:var(--faint)}
+.hm6-tile-foot{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;min-width:0;font-size:12px;line-height:16px;color:var(--muted)}
+/* The note keeps two lines of room, so the meters and the foot of every tile in a row stand on one line. */
+.hm6-tile-note{min-width:0;min-height:32px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;font-size:12px;line-height:16px;color:var(--muted)}
+.hm6-tile-note>span+span::before{content:'，'}
+:lang(en) .hm6-tile-note>span+span::before,[data-lang=en] .hm6-tile-note>span+span::before{content:', '}
+.hm6-home .hm6-tile-due.is-late{color:var(--hm6-late);font-weight:500}
+/* A finished figure is quiet: a full bar is grey, not green. */
+:root[data-theme] .hm6-meter .pg.is-full i{background:var(--ln-8C8F97)}
+.hm6-tile-late{color:var(--hm6-late);font-weight:500;white-space:nowrap}
+.hm6-tile-foot:not(:has(.hm6-tile-late)) .hm6-tile-due{margin-left:0}
+.hm6-tile-due{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* ---------- 8. 截止日历 ---------- */
+:root[data-theme] .hm6-home .hm6-cal>.home-head{flex-wrap:nowrap;gap:8px;min-height:52px;padding:8px 12px 8px 16px}
+:root[data-theme] .hm6-home .hm6-cal>.home-head h2{margin:0;font-size:16px;line-height:24px;font-weight:600}
+.hm6-nav{display:inline-flex;align-items:center;gap:4px}
+.hm6-nav .button.icon svg{width:16px;height:16px}
+.hm6-nav .is-prev svg{transform:rotate(180deg)}
+/* An entry has two lines for its name, as the Tasks calendar. */
+:root[data-theme] .hm6-cal .hw-cell>.cal-item{flex:none;height:auto !important;min-height:24px;align-items:flex-start;padding-top:4px;padding-bottom:4px}
+:root[data-theme] .hm6-cal .hw-cell>.cal-item>svg{margin-top:1px}
+:root[data-theme] .hm6-cal .hw-cell>.cal-item:not(:has(>svg))::before{margin-top:4px}
+:root[data-theme] .hm6-cal .hw-cell>.cal-item>.ci-t{min-width:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;line-height:16px;overflow-wrap:anywhere}
+/* The day's list, in place under the day. */
+.hm6-cal .hw-cell.is-open{z-index:4}
+.hm6-pop{position:absolute;z-index:5;top:32px;left:4px;width:300px;max-width:calc(100cqw - 16px);border:1px solid var(--line);border-radius:6px;background:var(--panel);box-shadow:var(--shadow-overlay,0 8px 24px rgb(9 30 66 / .16));animation:hm6-in .14s var(--ease) both;text-align:left}
+.hm6-pop.is-left{left:auto;right:4px}
+@media (prefers-reduced-motion:reduce){.hm6-pop{animation:none}}
+.hm6-pop-head{display:flex;align-items:center;gap:8px;min-height:40px;padding:4px 4px 4px 12px;border-bottom:1px solid var(--hair)}
+.hm6-pop-head strong{font-size:13px;line-height:20px;font-weight:600;white-space:nowrap}
+.hm6-pop-head .button.icon svg{width:14px;height:14px}
+.hm6-pop-list{list-style:none;max-height:320px;margin:0;padding:4px 0;overflow:auto}
+.hm6-pop-row{display:grid;grid-template-columns:16px minmax(0,1fr);align-items:start;gap:8px;width:100%;margin:0;padding:6px 12px;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.hm6-pop-row:hover{background:var(--raised)}
+.hm6-pop-row:active{background:var(--hover)}
+.hm6-pop-row:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.hm6-pop-mark{display:grid;place-items:center;width:16px;height:20px;color:var(--muted)}
+.hm6-pop-mark svg{width:13px;height:13px}
+.hm6-pop-mark:empty::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--blue)}
+.hm6-pop-mark.is-plan:empty::before{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ln-8C8F97)}
+.hm6-pop-mark.is-late:empty::before{background:var(--hm6-bar-late)}
+.hm6-pop-mark.is-late{color:var(--hm6-late)}
+.hm6-pop-t{display:grid;min-width:0}
+.hm6-pop-title{font-size:13px;line-height:20px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.hm6-pop-sub{display:block;min-width:0;font-size:12px;line-height:16px;color:var(--muted)}
+.hm6-pop-sub>span+span::before{content:'·';margin:0 6px}
+.hm6-pop-sub .is-late{color:var(--hm6-late);font-weight:500}
+/* The narrow calendar's day: a dot for each kind and the count. Hidden while the entries have room. */
+.hm6-cal-n{display:none;align-items:center;gap:3px;align-self:flex-start;height:22px;margin:0;padding:0 6px;border:0;border-radius:11px;background:var(--hover);color:var(--text);font:inherit;font-size:12px;line-height:22px;cursor:pointer}
+.hm6-cal-n:hover{background:var(--line)}
+.hm6-cal-n:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.hm6-cal-n b{margin-left:2px;font-weight:600;font-variant-numeric:tabular-nums}
+.hm6-cd{width:6px;height:6px;border-radius:50%;background:var(--blue)}
+.hm6-cd:is(.is-plan,.is-own){background:var(--ln-8C8F97)}
+.hm6-cd.is-run{background:var(--blue)}
+.hm6-cd.is-mile{background:var(--purple,var(--ln-8C8F97))}
+.hm6-cd.is-late{background:var(--hm6-bar-late)}
+:root[data-theme] .hm6-cal .cal-more{align-self:flex-start;padding:0 6px;border:0;background:none;color:var(--muted);font:inherit;font-size:12px;line-height:20px;cursor:pointer;border-radius:3px}
+:root[data-theme] .hm6-cal .cal-more:hover{color:var(--fg-1868DB);text-decoration:underline}
+
+/* ---------- 9. Editing ---------- */
+.hm6-hs-grip{position:absolute;z-index:2;top:-11px;left:50%;transform:translateX(-50%);display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px 0 4px;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--fg-505258);font-size:12px;line-height:20px;white-space:nowrap;cursor:grab;touch-action:none;user-select:none}
+.hm6-hs-grip:hover{background:var(--hover);color:var(--text)}
+.hm6-hs-grip svg{width:14px;height:14px;fill:currentColor;stroke:none;pointer-events:none}
+.hm6-hs-grip span{pointer-events:none}
+:root[data-theme] .hm6-home .home-flow.is-editing>.hs{position:relative}
+:root[data-theme] .hm6-home .home-flow.is-editing>.hs.home-drop{outline:2px solid var(--focus);outline-offset:2px}
+:root[data-theme] .hs-set .sn-row.hm6-set-row{grid-template-columns:20px minmax(0,1fr) auto auto auto;gap:10px;cursor:default}
+.hm6-set-row .sn-grip{cursor:grab;touch-action:none}
+.hm6-set-row .sn-grip svg{pointer-events:none}
+.hm6-set-row .sn-move button:first-child svg{transform:rotate(180deg)}
+:root[data-theme] .hm6-set-row.home-drop{background:var(--blue-light)}
+.hs-set .hs-opt select{width:auto;min-width:160px}
+
+/* ---------- 10. Narrow widths ---------- */
+/* Under about 860 px of page the two-part rows stack, so the narrow column never squeezes its rows. */
+@container (max-width:860px){
+  .hm6-split,.hm6-pair,.hm6-pair.is-wide,.hm6-pair.is-narrow{grid-template-columns:minmax(0,1fr)}
+  .hm6-split{row-gap:32px}
+  .hm6-pair{row-gap:32px}
+}
+@container (max-width:780px){
+  /* A calendar day too narrow for names shows its dots and count; the count opens the day's list. */
+  :root[data-theme] .hm6-cal .hw-cell>:is(.cal-item,.cal-more){display:none}
+  .hm6-cal .hm6-cal-n{display:inline-flex}
+  :root[data-theme] .hm6-cal .hw-cell{min-height:72px}
+}
+@container (max-width:720px){
+  /* The designers keep their figures; the bars go. */
+  /* The designers keep their bars at a fixed short length; heads stay on one line (round five, 1A2). */
+  .hm6-th,.hm6-tr{grid-template-columns:minmax(132px,1fr) 56px 44px 88px 56px 32px 76px;column-gap:8px}
+  .hm6-td-lb{margin-left:8px}
+  .hm6-td-none{padding-right:96px}
+  .hm6-tiles,.hm6-tiles.is-3{grid-template-columns:minmax(0,1fr)}
+  :root[data-theme] .hm6-home .hm6-tiles.is-3 a.hm6-tile{grid-template-columns:96px minmax(0,1fr)}
+  .hm6-tiles.is-3 .hm6-tile-head{flex-direction:row;justify-content:space-between}
+}
+@container (max-width:560px){
+  /* Too narrow for bars: the figures stay, each column right-aligned. */
+  .hm6-th,.hm6-tr{grid-template-columns:minmax(112px,1fr) 0 44px 80px 0 32px 76px;column-gap:6px}
+  .hm6-td-bar{visibility:hidden}
+  .hm6-td-lb{margin-left:0}
+  .hm6-td-none{padding-right:86px}
+  .hm6-cards{gap:12px}
+  .hm6-card{padding:12px 16px 16px}
+  .hm6-band{grid-template-columns:minmax(0,1fr)}
+  .hm6-fig+.hm6-fig{border-left:0;border-top:1px solid var(--hair)}
+  .hm6-mx-row{grid-template-columns:minmax(96px,1fr) repeat(var(--hm6-mx-n,4),minmax(0,1fr));column-gap:8px}
+  .hm6-mx-c{grid-template-columns:minmax(0,1fr)}
+  .hm6-mx-c .hm6-bar{display:none}
+  .hm6-mx-c b{text-align:left}
+}
+@media (max-width:640px){
+  .hm6-set-row .sn-move{display:none}
+  :root[data-theme] .hs-set .sn-row.hm6-set-row{grid-template-columns:20px minmax(0,1fr) auto auto}
+}
+
+/* ---------- 11. Small pieces ---------- */
+/* Quiet tags: green best rate, amber lowest rate, red priority; tinted fill, never a border on one edge. */
+.hm6-tag{flex:none;display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:3px;background:var(--hover);color:var(--muted);font-size:12px;line-height:20px;font-weight:500;white-space:nowrap}
+.hm6-tag.is-high{background:var(--green-light);color:var(--green)}
+.hm6-tag.is-low{background:var(--amber-light);color:var(--amber)}
+.hm6-tag.is-pri{background:var(--red-light);color:var(--red)}
+.hm6-date{font-size:12px;line-height:16px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.hm6-date.is-late{color:var(--hm6-late);font-weight:500}
+/* Calendar entries stay quiet: an overdue entry is a red dot and red words, not a filled block. */
+:root[data-theme] .hm6-cal .cal-item.late{background:transparent;box-shadow:none}
+:root[data-theme] .hm6-cal .cal-item:hover{background:var(--hover)}
+.hm6-mx-c.is-zero b{color:var(--faint);font-weight:400}
+/* In the narrow list the wait leads the grey line, so the title keeps the row's width. */
+.hm6-wk .ht-sub>.wait{flex:none;padding:0;background:none;font-size:12px;line-height:16px}
+:root[data-theme] .hm6-wk .ht-sub>.wait{padding:0;border-radius:0;background:none;color:var(--muted);font-weight:400}
+:root[data-theme] .hm6-wk .ht-sub>.wait.stall{color:var(--red);font-weight:500}
+:root[data-theme] dialog .cal-daylist .cal-item.late{background:transparent;box-shadow:none}
+:root[data-theme] dialog .cal-daylist .cal-item:hover{background:var(--hover)}
+/* Stacked, the ranking takes the full width: the bar starts after a fixed name column instead of at the far end. */
+/* The designer panel opened from Home. */
+.hm6-pn-story{display:grid;gap:4px;margin:0 0 20px;font-size:14px;line-height:20px;color:var(--text)}
+.hm6-pn-story p{margin:0}
+.hm6-pn-story p+p{font-size:13px;color:var(--muted)}
+.hm6-pn-story span+span::before{content:'，'}
+:lang(en) .hm6-pn-story span+span::before,[data-lang=en] .hm6-pn-story span+span::before{content:', '}
+.hm6-pn-story .is-late{color:var(--hm6-late);font-weight:600}
+.hm6-pn-block+.hm6-pn-block,.hm6-pn-none+.hm6-pn-block{margin-top:20px}
+:root[data-theme] .hm6-pn-list{list-style:none;margin:0;padding:0}
+.hm6-pn-proj>ul{list-style:none;margin:0;padding:0 0 4px}
+:root[data-theme] dialog.hm6-pn .hm6-pn-list,:root[data-theme] dialog.hm6-pn .hm6-pn-list>li{border:0;border-radius:0;background:none;box-shadow:none}
+:root[data-theme] dialog.hm6-pn .hm6-pn-proj>ul>li{border:0}
+:root[data-theme] dialog.hm6-pn .hm6-pn-proj+.hm6-pn-proj{border-top:1px solid var(--hair)}
+:root[data-theme] dialog.hm6-pn .hm6-cv.is-sm{flex:none;width:20px;height:20px;min-height:0;border-radius:4px}
+.hm6-pn-ph{display:flex;align-items:center;gap:8px;min-height:36px;padding:8px 12px 2px;font-size:12px;line-height:16px;color:var(--muted)}
+.hm6-pn-ph>span{flex:1 1 auto;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-weight:600;color:var(--text)}
+.hm6-pn-ph>b{flex:none;font-weight:400;font-variant-numeric:tabular-nums}
+.hm6-pn-row{display:flex;align-items:center;gap:12px;width:100%;min-height:32px;margin:0;padding:4px 12px 4px 40px;border:0;background:none;color:var(--text);font:inherit;font-size:13px;line-height:18px;text-align:left;cursor:pointer}
+.hm6-pn-row:hover{background:var(--raised)}
+.hm6-pn-row:hover .hm6-pn-t{color:var(--fg-1868DB)}
+.hm6-pn-row:active{background:var(--hover)}
+.hm6-pn-row:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.hm6-pn-t{flex:1 1 auto;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.hm6-pn-d{flex:none;display:inline-flex;gap:6px;font-size:12px;line-height:16px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.hm6-pn-d.is-late{color:var(--hm6-late);font-weight:500}
+.hm6-pn-d.is-soon{color:var(--amber);font-weight:500}
+.hm6-pn-lag{color:var(--muted)}
+.hm6-pn-none{margin:0;padding:12px;border:1px solid var(--hair);border-radius:4px;font-size:13px;color:var(--muted)}
+:root[data-theme] .hm6-pn-more{border-top:0;padding-left:12px}
+
+/* The designer panel's left edge resizes it, as the step panel's does (v60-project.css, .pp6-grip). */
+dialog>.hm6-grip{position:absolute;top:0;bottom:0;left:-3px;z-index:2;width:7px;cursor:col-resize;touch-action:none}
+dialog>.hm6-grip::after{content:"";position:absolute;top:0;bottom:0;left:3px;width:1px;background:transparent;transition:background-color var(--t-fast) var(--ease)}
+dialog>.hm6-grip:hover::after,dialog.hm6-sizing>.hm6-grip::after,dialog>.hm6-grip:focus-visible::after{width:2px;background:var(--ln-1868DB)}
+dialog>.hm6-grip:focus-visible{outline:none}
+dialog.hm6-sizing{transition:none !important;user-select:none}
+/* Terminal look: its monospaced type is wider, so the phase column takes the room "Design preparation" needs on
+   one line and the state heads set a size smaller, so the four heads stay whole on one line. */
+@container (min-width:561px){
+  :root:root[data-skin=tech] .hm6-mx-row{grid-template-columns:minmax(156px,1fr) repeat(var(--hm6-mx-n,4),minmax(0,1fr));column-gap:6px}
+  :root:root[data-skin=tech] .hm6-mx-row.is-head{font-size:11px}
+  :root:root[data-skin=tech] .hm6-mx-col{gap:4px}
+}
+/* Integration: in Terminal's wide monospace the project name under a work row keeps at least 30 characters. */
+:root:root[data-skin=tech] .hm6-home .hm6-wk:not(.hm6-wt) .ht-sub{flex-direction:column;align-items:flex-start}
+:root:root[data-skin=tech] .hm6-home .hm6-wk:not(.hm6-wt) .ht-sub>span+span::before{content:none;display:none}
+:root:root[data-skin=tech] .hm6-home .hm6-wk:not(.hm6-wt) .ht-sub>span:last-child{max-width:100%}
+/* Integration: Terminal's monospace made the three Waiting on others tabs 25 px wider than the panel. */
+:root:root[data-skin=tech] .hm6-home .hm6-tabs{padding:0 6px}
+:root:root[data-skin=tech] .hm6-home .hm6-tabs button{margin-right:0;padding-left:6px;padding-right:6px}
+
+/* ============================================================================
+   12. Round six: frame and sheet
+   Every Home widget is a soft frame that carries its title, with its content on an inset white sheet: structure
+   comes from surfaces as well as lines, as in the references the owner chose. Figures that matter are large; the
+   one chosen item carries Engineering Desk's own blueprint drawing in brand blue; projects carry their cover
+   drawings; people appear as faces. Colours keep one meaning: blue on track or chosen, amber due within 7 days,
+   red overdue, grey not planned.
+   ============================================================================ */
+.hm6-home,dialog.hm6-pn{--hm6-fill-soon:color-mix(in srgb,var(--amber) 55%,var(--amber-light));--hm6-good:var(--text);
+  --hm6-bar-good:var(--blue);--hm6-bar-soon:var(--hm6-fill-soon);--hm6-bar-grey:var(--ln-B7B9BE)}
+.hm6-home{--hm6-r:18px;--hm6-rs:14px;--hm6-frame:color-mix(in srgb,var(--panel) 95%,var(--text));--hm6-edge:var(--hair);
+  --hm6-lift:0 1px 2px rgb(16 24 40 / .05);--hm6-up:0 8px 20px rgb(16 24 40 / .10);--hm6-ease:cubic-bezier(.2,.7,.2,1)}
+:root[data-theme=dark] .hm6-home{--hm6-frame:color-mix(in srgb,var(--panel) 90%,var(--text));--hm6-edge:var(--line);--hm6-lift:none;--hm6-up:none;
+  --hm6-fill-soon:color-mix(in srgb,var(--amber) 85%,#fff)}
+.hm6-flowing>*+*,.hm6-flow>*+*{margin-top:16px}
+.hm6-pair,.hm6-pair.is-wide,.hm6-pair.is-narrow{gap:16px}
+:root[data-theme] .hm6-home .home-hello.home-cover{margin:0 0 16px;border-radius:var(--hm6-r)}
+.hm6-dot.is-good,.hm6-dot.is-planned{background:var(--blue)}
+.hm6-dot.is-soon{background:var(--hm6-fill-soon)}
+.hm6-dot.is-unplanned,.hm6-dot.is-missing{background:var(--hm6-bar-grey)}
+
+/* Frames: the widget's surface and its head. */
+.hm6-box,.hm6-team .hm6-part,:root[data-theme] .hm6-home .home-panel,.hm6-home .hm6-sec:not(.hm6-box){min-width:0;padding:0 6px 6px;border:0;border-radius:var(--hm6-r);background:var(--hm6-frame);box-shadow:none}
+.hm6-box.hm6-team{padding:0;border-radius:0;background:none}
+.hm6-box>.hm6-h,.hm6-team .hm6-part>.hm6-h,.hm6-home .hm6-sec>.hm6-h,:root[data-theme] .hm6-home .home-panel>.home-head{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;min-height:48px;margin:0;padding:6px 8px 6px 10px;border:0;border-radius:0;background:none}
+.hm6-box>.hm6-h h2,.hm6-team .hm6-part>.hm6-h h2,.hm6-home .hm6-sec>.hm6-h h2,:root[data-theme] .hm6-home .home-panel>.home-head h2{margin:0;font-size:15px;line-height:22px;font-weight:600;color:var(--text);white-space:nowrap}
+/* The count in a head: a white pill on the frame; the person's own work is blue. */
+.hm6-home .hm6-h>b.hm6-count,:root[data-theme] .hm6-home .home-head>b.hm6-count{flex:none;padding:0 8px;border-radius:10px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--hm6-edge);color:var(--text);font-size:12px;line-height:20px;font-weight:600;font-variant-numeric:tabular-nums}
+:root[data-theme] .hm6-home #overview-tasks>.home-head>b.hm6-count{background:var(--action);box-shadow:none;color:#fff}
+.hm6-home .hm6-h>.hm6-note{margin-left:4px;font-size:12px;color:var(--muted)}
+/* Sheets: the content, inset in its frame. */
+.hm6-gt,.hm6-pcard,.hm6-team .hm6-mx,.hm6-team .hm6-ranks,.hm6-pp>.hm6-gauge,.hm6-pp .hm6-table,.hm6-home .hm6-panel-body,.hm6-home .hm6-box>.hm6-plain,.hm6-home .hm6-risk>.hm6-plain,.hm6-home .hm6-part>.hm6-plain{border:1px solid var(--hm6-edge);border-radius:var(--hm6-rs);background-color:var(--panel);box-shadow:var(--hm6-lift)}
+/* "N more" on a frame: a quiet link under the sheet. */
+.hm6-home .hm6-risk>.hm6-more,.hm6-home .hm6-part>.hm6-more{width:auto;min-height:36px;margin:2px 0 0;padding:0 10px;border:0;border-radius:10px;background:none}
+.hm6-home .hm6-risk>.hm6-more:hover,.hm6-home .hm6-part>.hm6-more:hover{background:var(--panel);text-decoration:none}
+
+/* Workflow analysis: four tiles choose the group, its projects stand under them as cards. */
+.hm6-gts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.hm6-gt{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"k ico" "n n";align-items:start;row-gap:14px;min-width:0;margin:0;padding:14px 14px 14px 16px;color:var(--text);font:inherit;text-align:left;cursor:pointer;overflow:hidden;background-color:var(--panel);background-size:cover;background-position:center;transition:box-shadow .2s var(--hm6-ease),transform .2s var(--hm6-ease),border-color .2s var(--hm6-ease)}
+.hm6-gt:hover{box-shadow:var(--hm6-up);transform:translateY(-1px)}
+.hm6-gt:active{transform:translateY(0);box-shadow:var(--hm6-lift)}
+.hm6-gt:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.hm6-gt-k{grid-area:k;min-width:0;font-size:13px;line-height:20px;font-weight:500;color:var(--fg-505258,var(--muted))}
+.hm6-gt-ico{grid-area:ico;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--hover);color:var(--muted)}
+.hm6-gt-ico svg{width:16px;height:16px}
+.hm6-gt.is-late .hm6-gt-ico{background:var(--red-light);color:var(--red)}
+.hm6-gt.is-soon .hm6-gt-ico{background:var(--amber-light);color:var(--amber)}
+.hm6-gt.is-good .hm6-gt-ico{background:var(--blue-light);color:var(--fg-1868DB)}
+.hm6-gt-n{grid-area:n;display:flex;align-items:baseline;gap:6px;min-width:0}
+.hm6-gt-n b{font-size:36px;line-height:40px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.hm6-gt.is-late:not(.is-zero) .hm6-gt-n b{color:var(--danger)}
+.hm6-gt.is-zero .hm6-gt-n b{color:var(--faint)}
+.hm6-gt-n small{font-size:13px;line-height:20px;color:var(--muted)}
+/* The chosen group: the blueprint drawing under a brand-blue wash, white type; the icon keeps its status colour. */
+.hm6-gt[aria-pressed=true]{border-color:transparent;color:#fff}
+.hm6-gt[aria-pressed=true]::before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(150deg,color-mix(in srgb,var(--action) 62%,transparent),color-mix(in srgb,var(--action) 92%,#000))}
+.hm6-gt[aria-pressed=true] .hm6-gt-k,.hm6-gt[aria-pressed=true] .hm6-gt-n small{color:rgb(255 255 255 / .86)}
+.hm6-gt[aria-pressed=true] .hm6-gt-n b{color:#fff}
+.hm6-gt[aria-pressed=true] .hm6-gt-ico{background:#fff}
+.hm6-gt[aria-pressed=true]:not(.is-late):not(.is-soon):not(.is-good) .hm6-gt-ico{color:var(--fg-505258)}
+/* The chosen group's projects. */
+.hm6-projects>.hm6-risk{margin:6px 0 0;padding:0;border:0;border-radius:0;background:none;animation:none}
+.hm6-projects>.hm6-risk>.hm6-risk-head{display:none}
+.hm6-projects .hm6-rows{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0;padding:0;list-style:none}
+.hm6-projects .hm6-rows>li{display:grid;min-width:0;border:0}
+.hm6-pcard{display:grid;grid-template-rows:64px minmax(0,1fr);width:100%;min-width:0;height:100%;margin:0;padding:0;color:var(--text);font:inherit;text-align:left;cursor:pointer;overflow:hidden;transition:box-shadow .2s var(--hm6-ease),transform .2s var(--hm6-ease)}
+.hm6-pcard:hover{box-shadow:var(--hm6-up);transform:translateY(-1px)}
+.hm6-pcard:active{transform:none;box-shadow:var(--hm6-lift)}
+.hm6-pcard:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.hm6-pc-cv{display:block;width:100%;height:64px;background-size:cover;background-position:center}
+.hm6-pc-body{display:grid;grid-template-rows:auto auto 1fr auto;min-width:0;padding:12px 14px}
+.hm6-pc-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:14px;line-height:20px;font-weight:600;overflow-wrap:anywhere}
+.hm6-pcard:hover .hm6-pc-name{color:var(--fg-1868DB)}
+.hm6-pc-code{font-size:12px;line-height:16px;color:var(--muted);font-variant-numeric:tabular-nums}
+.hm6-pc-why{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:8px;font-size:12px;line-height:16px;color:var(--fg-505258,var(--muted));overflow-wrap:anywhere}
+.hm6-pc-foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;margin-top:12px}
+.hm6-pc-foot>b{padding:0 8px;border-radius:11px;background:var(--hover);color:var(--text);font-size:12px;line-height:22px;font-weight:600;white-space:nowrap}
+.hm6-pc-foot>b.is-late{background:var(--red-light);color:var(--red)}
+.hm6-pc-foot>b.is-soon{background:var(--amber-light);color:var(--amber)}
+.hm6-pc-foot>b.is-quiet{background:var(--blue-light);color:var(--fg-1868DB)}
+.hm6-pc-foot>span.is-late{padding:0 8px;border-radius:11px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--red) 40%,transparent);color:var(--red);font-size:12px;line-height:22px;font-weight:500;white-space:nowrap}
+.hm6-pc-foot .pc-faces{display:inline-flex;flex:none;align-items:center}
+.hm6-pc-foot .pc-face{display:inline-flex}
+.hm6-pc-foot .pc-face+.pc-face{margin-left:-6px}
+:root[data-theme] .hm6-pc-foot .pc-face .avatar{width:24px;height:24px;font-size:9px;line-height:24px;box-shadow:0 0 0 2px var(--panel)}
+.hm6-pc-foot .pc-more{margin-left:4px;font-size:12px;color:var(--muted)}
+.hm6-projects .hm6-risk>.hm6-plain{padding:20px 16px}
+
+/* Design steps and Overdue by step: two frames side by side. */
+.hm6-team>.hm6-split{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:stretch;margin:0;padding:0;border:0}
+.hm6-team .hm6-part{display:flex;flex-direction:column}
+.hm6-team .hm6-mx{flex:1 1 auto;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.hm6-team .hm6-mx-row{display:grid;grid-template-columns:minmax(136px,1.15fr) repeat(4,minmax(0,1fr));align-items:center;column-gap:12px;min-height:0;padding:0 16px;border:0}
+.hm6-team .hm6-mx-row+.hm6-mx-row{border-top:1px solid var(--hair)}
+.hm6-team .hm6-mx-row.is-head{flex:none;height:36px;background:var(--raised);font-size:12px;line-height:16px;font-weight:500;color:var(--muted);border-bottom:0}
+.hm6-team .hm6-mx-row.is-head .hm6-dot{display:none}
+.hm6-team .hm6-mx-row.is-head .hm6-mx-col{white-space:nowrap}
+.hm6-team .hm6-mx-row.is-head .hm6-mx-col>span{overflow:visible}
+.hm6-team .hm6-mx-row:not(.is-head):not(.is-sum){flex:1 1 68px;padding-top:12px;padding-bottom:12px}
+.hm6-team .hm6-mx-row.is-sum{flex:none;height:40px;background:var(--raised)}
+.hm6-team .hm6-mx-ph{display:grid;min-width:0}
+.hm6-team .hm6-mx-ph strong{font-size:14px;line-height:20px;font-weight:600}
+.hm6-team .hm6-mx-ph small{font-size:12px;line-height:16px;color:var(--muted)}
+.hm6-team .hm6-mx-row.is-sum .hm6-mx-ph strong{font-size:13px;font-weight:500;color:var(--muted)}
+.hm6-team .hm6-mx-c{display:grid;grid-template-columns:minmax(0,1fr);row-gap:6px;align-content:center}
+.hm6-team .hm6-mx-c b{font-size:22px;line-height:26px;font-weight:600;letter-spacing:-.01em;text-align:left;color:var(--text);font-variant-numeric:tabular-nums}
+.hm6-team .hm6-mx-c.is-late b{color:var(--danger)}
+.hm6-team .hm6-mx-c.is-zero b{font-weight:400;color:var(--faint)}
+.hm6-team .hm6-mx-c .hm6-bar{display:block;height:6px;border-radius:3px;background:var(--hover);visibility:visible}
+.hm6-team .hm6-mx-c .hm6-bar.is-none{visibility:hidden}
+.hm6-team .hm6-mx-c .hm6-bar>i{border-radius:3px}
+.hm6-team .hm6-mx-c.is-late .hm6-bar>i{background:var(--danger)}
+.hm6-team .hm6-mx-c.is-soon .hm6-bar>i{background:var(--hm6-fill-soon)}
+.hm6-team .hm6-mx-c.is-planned .hm6-bar>i{background:var(--blue)}
+.hm6-team .hm6-mx-c.is-missing .hm6-bar>i{background:var(--hm6-bar-grey)}
+.hm6-team .hm6-mx-row.is-sum .hm6-mx-c{row-gap:0}
+.hm6-team .hm6-mx-row.is-sum .hm6-mx-c b{font-size:13px;line-height:20px;font-weight:600}
+.hm6-team .hm6-mx-row.is-sum .hm6-mx-c.is-zero b{font-weight:400}
+/* The ranking: the step with the most overdue carries full red, the others a lighter red. */
+.hm6-team .hm6-ranks{flex:1 1 auto;margin:0;padding:0;list-style:none;overflow:hidden;border-top:1px solid var(--hm6-edge)}
+.hm6-team .hm6-ranks>li{border:0}
+.hm6-team .hm6-ranks>li+li{border-top:1px solid var(--hair)}
+.hm6-team .hm6-rank>summary{grid-template-columns:minmax(0,1fr) 112px minmax(64px,auto) 14px;gap:12px;min-height:44px;padding:4px 12px 4px 16px;border-radius:0}
+.hm6-team .hm6-rank-k{font-weight:500}
+.hm6-team .hm6-rank .hm6-bar{height:8px;border-radius:4px;background:var(--hover)}
+.hm6-team .hm6-rank .hm6-bar>i{border-radius:4px;background:color-mix(in srgb,var(--danger) 45%,var(--panel))}
+.hm6-team .hm6-ranks>li:first-child .hm6-rank .hm6-bar>i{background:var(--danger)}
+.hm6-team .hm6-rank summary>b{font-size:13px}
+.hm6-team .hm6-rank-p{padding-left:28px;border-radius:0}
+
+/* On-time delivery: the gauge sheet beside the designers' sheet. */
+.hm6-box>.hm6-pp{display:grid;grid-template-columns:248px minmax(0,1fr);gap:6px;padding:0;align-items:stretch}
+.hm6-pp>.hm6-gauge{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-width:0;padding:20px 16px;text-align:center}
+.hm6-g-dial{position:relative;width:188px}
+.hm6-g-dial svg{display:block;width:100%;height:auto;overflow:visible}
+.hm6-g-track,.hm6-g-ok,.hm6-g-late{fill:none;stroke-width:10;stroke-linecap:round}
+.hm6-g-track{stroke:var(--hover)}
+.hm6-g-ok{stroke:var(--blue);animation:hm6-arc .9s var(--hm6-ease) both}
+.hm6-g-late{stroke:var(--danger);animation:hm6-fade .3s .75s both}
+@keyframes hm6-arc{from{stroke-dashoffset:var(--hm6-len,0)}to{stroke-dashoffset:0}}
+@keyframes hm6-fade{from{opacity:0}}
+.hm6-g-c{position:absolute;left:0;right:0;bottom:-4px;display:grid;justify-items:center}
+.hm6-g-c b{font-size:34px;line-height:38px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--text)}
+.hm6-g-c b.is-zero{font-size:18px;line-height:24px;font-weight:500;color:var(--faint)}
+.hm6-g-c span{font-size:12px;line-height:16px;color:var(--muted)}
+.hm6-g-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px;margin:6px 0 0;padding:0;list-style:none;font-size:12px;line-height:20px;color:var(--muted)}
+.hm6-g-legend li{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.hm6-g-legend b{font-size:14px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}
+.hm6-g-legend b.is-late{color:var(--danger)}
+.hm6-g-s{margin:0;font-size:12px;line-height:16px;color:var(--faint)}
+.hm6-pp .hm6-table{min-width:0;overflow:hidden}
+.hm6-pp .hm6-th,.hm6-pp .hm6-tr{grid-template-columns:minmax(150px,1.3fr) minmax(56px,1fr) 44px 92px minmax(48px,.8fr) 44px;column-gap:12px;padding:0 16px}
+.hm6-pp .hm6-th{min-height:36px;background:var(--raised);border-bottom:1px solid var(--hair);font-weight:500}
+.hm6-th>span{overflow:visible}
+.hm6-pp :is(.hm6-th-tag,.hm6-td-tag){display:none}
+.hm6-pp .hm6-tbody>li{border:0}
+.hm6-pp .hm6-tbody>li+li{border-top:1px solid var(--hair)}
+.hm6-pp .hm6-tr{min-height:48px;border-radius:0}
+:root[data-theme] .hm6-pp .hm6-td-who .avatar{width:28px;height:28px;font-size:10px;line-height:28px}
+.hm6-pp .hm6-td-nm{flex-wrap:nowrap}
+.hm6-pp .hm6-td-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.hm6-pp .hm6-bar{height:6px;border-radius:3px}
+.hm6-pp .hm6-bar>i{border-radius:3px}
+.hm6-pp .hm6-td-n.is-late{justify-self:end;min-width:28px;padding:0 6px;border-radius:10px;text-align:center;line-height:20px}
+.hm6-pp .hm6-tr:has(.hm6-tag.is-pri) .hm6-td-n.is-late{background:var(--danger);color:#fff}
+.hm6-pp .hm6-table>.hm6-more{min-height:40px;padding:0 16px;border-top:1px solid var(--hair);border-radius:0}
+.hm6-tag{border-radius:6px}
+.hm6-tag.is-high,.hm6-tag.is-low{background:var(--hover);color:var(--fg-505258)}
+.hm6-box>.hm6-method{margin:2px 0 0;padding:4px 6px 0}
+/* Bars grow in once, as the charts in the references do; nothing moves for people who ask for less motion. */
+.hm6-team .hm6-bar>i,.hm6-pp .hm6-bar>i{transform-origin:left center;animation:hm6-grow .7s var(--hm6-ease) both}
+@keyframes hm6-grow{from{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.hm6-g-ok,.hm6-g-late,.hm6-team .hm6-bar>i,.hm6-pp .hm6-bar>i{animation:none}.hm6-gt,.hm6-pcard{transition:none}}
+
+/* Needs my action and Waiting on others: the list on a sheet; each row's kind in a tinted square. */
+:root[data-theme] .hm6-home .hm6-panel{display:flex;flex-direction:column}
+.hm6-home .hm6-panel-body{flex:1 1 auto;min-width:0;overflow:hidden}
+.hm6-home .hm6-panel-body>.wk-group+.wk-group{border-top:1px solid var(--hair)}
+:root[data-theme] .hm6-home .wk-group h3{padding:12px 16px 4px}
+:root[data-theme] .hm6-home .hm6-wk{min-height:52px;padding:6px 16px;gap:12px}
+:root[data-theme] .hm6-home .hm6-wk>.type{flex:none;display:grid;place-items:center;width:32px;height:32px;margin:0;border-radius:10px;background:var(--hover);color:var(--fg-505258)}
+:root[data-theme] .hm6-home .hm6-wk>.type svg{width:16px;height:16px}
+:root[data-theme] .hm6-home .hm6-wk>.type.drawing{background:var(--blue-light);color:var(--fg-1868DB)}
+:root[data-theme] .hm6-home .hm6-wk>.type.dispatch{background:var(--amber-light);color:var(--amber)}
+.hm6-home .hm6-panel-body>.hm6-more,.hm6-home .wk-group>.hm6-more{border-top:1px solid var(--hair)}
+:root[data-theme] .hm6-home .hm6-wait.is-long{color:var(--red);font-weight:400}
+/* Waiting on others: the tabs are pills on the frame. */
+:root[data-theme] .hm6-home .hm6-tabs{display:flex;gap:4px;margin:0 0 6px;padding:0 2px;border:0}
+:root[data-theme] .hm6-home .hm6-tabs button{height:32px;margin:0;padding:0 12px;border:0;border-radius:16px;background:none;box-shadow:none;color:var(--fg-505258);font-size:13px;font-weight:500}
+:root[data-theme] .hm6-home .hm6-tabs button:hover{background:color-mix(in srgb,var(--panel) 60%,transparent);color:var(--text)}
+:root[data-theme] .hm6-home .hm6-tabs button[aria-selected=true]{background:var(--panel);color:var(--text);font-weight:600;box-shadow:0 1px 2px rgb(16 24 40 / .08),inset 0 0 0 1px var(--hm6-edge)}
+:root[data-theme] .hm6-home .hm6-tabs button b{padding:0 6px;border-radius:9px;background:var(--hover);color:var(--text);font-size:11px;line-height:18px}
+:root[data-theme] .hm6-home .hm6-tabs button[aria-selected=true] b{background:var(--action);color:#fff}
+/* Waiting rows: the title on one line, the project and the state on the line under it. */
+:root[data-theme] .hm6-home .hm6-wt{align-items:center;padding-top:6px;padding-bottom:6px}
+:root[data-theme] .hm6-home .hm6-wt .ht-text{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:0}
+:root[data-theme] .hm6-home .hm6-wt .ht-title{flex:1 0 100%;display:block;-webkit-line-clamp:unset;white-space:nowrap;text-overflow:ellipsis}
+:root[data-theme] .hm6-home .hm6-wt .hm6-wt-where{flex:0 1 auto;max-width:62%}
+:root[data-theme] .hm6-home .hm6-wt .hm6-wt-line{flex:1 1 0;width:auto;min-width:0}
+:root[data-theme] .hm6-home .hm6-wt .hm6-wt-where+.hm6-wt-line>.hm6-wt-state::before{content:'·';margin:0 6px}
+:root[data-theme] .hm6-home .hm6-wt>:is(.type,.wk-act,.hm6-wt-when){margin-top:0}
+:root[data-theme] .hm6-home #hm6-waiting{container:hm6wt / inline-size}
+.hm6-wt-wide{display:none}
+@container hm6wt (min-width:560px){
+  :root[data-theme] .hm6-home .hm6-wt .hm6-wt-line>.hm6-wt-wait{display:none}
+  :root[data-theme] .hm6-home .hm6-wt>.hm6-wt-wide{display:flex;align-self:center;width:auto}
+}
+
+/* Deadlines: the week head and the days form one sheet; entries are soft chips in their state's colour. */
+:root[data-theme] .hm6-home .hm6-cal{overflow:visible}
+:root[data-theme] .hm6-cal>.hw-week{margin:0;background:var(--raised);border:1px solid var(--hm6-edge);border-bottom:1px solid var(--hair);border-radius:var(--hm6-rs) var(--hm6-rs) 0 0}
+:root[data-theme] .hm6-cal>.hw-grid{background:var(--panel);border:1px solid var(--hm6-edge);border-top:0;border-radius:0 0 var(--hm6-rs) var(--hm6-rs);box-shadow:var(--hm6-lift)}
+:root[data-theme] .hm6-cal>.hw-grid>.hw-cell:nth-last-child(7){border-bottom-left-radius:calc(var(--hm6-rs) - 1px)}
+:root[data-theme] .hm6-cal>.hw-grid>.hw-cell:last-child{border-bottom-right-radius:calc(var(--hm6-rs) - 1px)}
+:root[data-theme] .hm6-cal .hw-cell>.cal-item{border-radius:6px}
+:root[data-theme] .hm6-cal .hw-cell>.cal-item.run{background:var(--blue-light);color:var(--fg-1868DB)}
+:root[data-theme] .hm6-cal .hw-cell>.cal-item.late,:root[data-theme] dialog .cal-daylist .cal-item.late{background:var(--red-light);color:var(--red);box-shadow:none}
+:root[data-theme] .hm6-cal .hw-cell>.cal-item.mile{background:var(--amber-light);color:var(--amber)}
+:root[data-theme] .hm6-cal .hw-cell>.cal-item:is(.plan,.own){background:var(--hover);color:var(--text)}
+:root[data-theme] .hm6-cal .hw-cell>.cal-item.done{background:none;color:var(--faint)}
+:root[data-theme] .hm6-cal .hw-cell>.cal-item:hover{filter:brightness(.97)}
+
+/* The member's project tiles: sheets with their cover drawing; the name keeps its width, the phase under it. */
+.hm6-home .hm6-sec:not(.hm6-box)>.hm6-tiles{gap:6px}
+:root[data-theme] .hm6-home a.hm6-tile{border:1px solid var(--hm6-edge);border-radius:var(--hm6-rs);background:var(--panel);box-shadow:var(--hm6-lift);transition:box-shadow .2s var(--hm6-ease),transform .2s var(--hm6-ease)}
+:root[data-theme] .hm6-home a.hm6-tile:hover{border-color:var(--hm6-edge);box-shadow:var(--hm6-up);transform:translateY(-1px)}
+.hm6-tile-head,.hm6-tiles.is-3 .hm6-tile-head{flex-direction:column;align-items:flex-start;gap:6px}
+.hm6-tile-head strong{min-height:0}
+:root[data-theme] .hm6-home .hm6-tile-head .tag{background:var(--blue-light);color:var(--fg-1868DB);border-radius:10px;font-weight:500}
+:root[data-theme] .hm6-meter .pg{height:6px;border-radius:3px}
+.hm6-home .hm6-sec:not(.hm6-box)>.hm6-plain{border:1px solid var(--hm6-edge);border-radius:var(--hm6-rs);background:var(--panel)}
+
+/* Narrower pages. */
+@container (max-width:980px){
+  .hm6-projects .hm6-rows:has(>li:nth-child(2):last-child),.hm6-projects .hm6-rows:has(>li:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (max-width:860px){
+  .hm6-pair,.hm6-split,.hm6-team>.hm6-split{grid-template-columns:minmax(0,1fr);row-gap:16px}
+  .hm6-gts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hm6-projects .hm6-rows{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hm6-box>.hm6-pp{grid-template-columns:minmax(0,1fr)}
+  .hm6-team .hm6-rank>summary{grid-template-columns:minmax(0,1fr) minmax(120px,1.4fr) minmax(64px,auto) 14px}
+  .hm6-tiles.is-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  :root[data-theme] .hm6-home .hm6-tiles.is-3 a.hm6-tile{grid-template-columns:minmax(0,1fr);grid-template-rows:80px auto}
+  .hm6-tiles.is-3 .hm6-tile>.hm6-tile-cv{min-height:0;height:80px}
+}
+@container (max-width:720px){
+  .hm6-tiles:not(.is-3){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hm6-tiles.is-odd>li:last-child:not(:first-child){grid-column:1/-1}
+}
+@container (max-width:600px){
+  .hm6-projects .hm6-rows{grid-template-columns:minmax(0,1fr)}
+  .hm6-tiles.is-3{grid-template-columns:minmax(0,1fr)}
+  :root[data-theme] .hm6-home .hm6-tiles.is-3 a.hm6-tile{grid-template-columns:96px minmax(0,1fr);grid-template-rows:auto}
+  .hm6-tiles.is-3 .hm6-tile>.hm6-tile-cv{height:auto;min-height:100%}
+}
+@container (max-width:560px){
+  .hm6-gt-n b{font-size:28px;line-height:32px}
+  .hm6-team .hm6-mx-row{grid-template-columns:minmax(96px,1fr) repeat(4,minmax(0,1fr));column-gap:8px}
+  .hm6-team .hm6-mx-c b{font-size:16px}
+  .hm6-pp .hm6-th,.hm6-pp .hm6-tr{grid-template-columns:minmax(112px,1fr) 0 44px 64px 0 40px}
+}
+/* Review fixes. */
+.hm6-box>.hm6-h,.hm6-team .hm6-part>.hm6-h,.hm6-home .hm6-sec>.hm6-h,:root[data-theme] .hm6-home .home-panel>.home-head{padding-left:22px}
+.hm6-pc-body{padding:12px 16px 14px}
+.hm6-pc-code{display:flex;flex-wrap:wrap;column-gap:0;min-width:0}
+.hm6-pc-code>.is-late{color:var(--red);font-weight:500}
+.hm6-pc-code>span+span::before{content:'·';margin:0 6px;color:var(--muted)}
+.hm6-pc-why{overflow-wrap:break-word}
+.hm6-pc-foot{flex-wrap:nowrap}
+.hm6-gt[aria-pressed=true]::before{background:linear-gradient(150deg,color-mix(in srgb,var(--action) 30%,transparent),color-mix(in srgb,var(--action) 78%,#000))}
+.hm6-gt[aria-pressed=true]:not(.hm6-x) .hm6-gt-n b{color:#fff}
+.hm6-projects .hm6-rows:has(>li:nth-child(2):last-child),.hm6-projects .hm6-rows:has(>li:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+@container (max-width:600px){.hm6-projects .hm6-rows:is(*){grid-template-columns:minmax(0,1fr)}}
+.hm6-g-dial{width:208px}
+/* A head starts at the frame's 6 px edge, as the sheets do; 17 px puts its title on the sheets' text edge (1 px border + 16). */
+.hm6-box>.hm6-h,.hm6-team .hm6-part>.hm6-h,.hm6-home .hm6-sec>.hm6-h,:root[data-theme] .hm6-home .home-panel>.home-head{padding-left:17px}
+/* The wash is strongest behind the words and the figure, so the drawing shows at the right without crossing them. */
+.hm6-gt[aria-pressed=true]::before{background:linear-gradient(100deg,color-mix(in srgb,var(--action) 94%,#000) 0%,color-mix(in srgb,var(--action) 82%,transparent) 45%,color-mix(in srgb,var(--action) 30%,transparent) 100%)}
+/* Tiles keep the text colour: amber and red live on the icon and on the overdue figure only. */
+.hm6-home .hm6-gt:is(.is-soon,.is-late,.is-good,.is-unplanned){color:var(--text)}
+.hm6-home .hm6-gt[aria-pressed=true]:is(.is-soon,.is-late,.is-good,.is-unplanned){color:#fff}
+/* A designer's full name and tag fit: the name column takes the room the bars can spare. */
+.hm6-pp .hm6-th,.hm6-pp .hm6-tr{grid-template-columns:minmax(210px,1.5fr) minmax(48px,1fr) 44px 92px minmax(40px,.7fr) 44px}
+:root[data-theme=dark] .hm6-gt[aria-pressed=true]::before{background:linear-gradient(100deg,color-mix(in srgb,var(--action) 55%,#000) 0%,color-mix(in srgb,var(--action) 50%,transparent) 50%,color-mix(in srgb,var(--action) 20%,transparent) 100%)}
+
+/* ---------- 17. Simple project cards; no sentences ----------
+   A card says which project and how much: a small cover, the name, the figure and the people. The rest (code, the
+   step and its date) is in the card's tooltip and one click away. */
+.hm6-pcard{grid-template-rows:none;grid-template-columns:48px minmax(0,1fr);align-items:center;column-gap:12px;height:100%;padding:12px}
+.hm6-pc-cv{width:48px;height:48px;border-radius:10px}
+.hm6-pc-body{grid-template-rows:none;display:grid;gap:6px;min-width:0;padding:0}
+.hm6-pc-name{-webkit-line-clamp:1;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hm6-pc-foot{margin-top:0}
+.hm6-projects .hm6-rows{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* The designer panel opened from Home: three values over the lists. */
+.hm6-pn-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 20px;border:1px solid var(--hair);border-radius:12px}
+.hm6-pn-stats>span{display:grid;gap:2px;min-width:0;padding:12px 14px}
+.hm6-pn-stats>span+span{border-left:1px solid var(--hair)}
+.hm6-pn-stats b{font-size:22px;line-height:28px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--text)}
+.hm6-pn-stats b.is-late{color:var(--danger)}
+.hm6-pn-stats b.is-zero{font-weight:400;color:var(--faint)}
+.hm6-pn-stats small{font-size:12px;line-height:16px;color:var(--muted);white-space:nowrap}
+@container (max-width:860px){.hm6-projects .hm6-rows{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:600px){.hm6-projects .hm6-rows:is(*){grid-template-columns:minmax(0,1fr)}}
+
+/* ---------- 18. Folding panels; the calendar's options ---------- */
+.hm6-fold svg{transition:transform var(--t-fast) var(--ease)}
+.hm6-fold[aria-expanded=false] svg{transform:rotate(-90deg)}
+.hm6-box.is-folded>:not(.hm6-h),.hm6-part.is-folded>:not(.hm6-h),.hm6-home .hm6-sec.is-folded>:not(.hm6-h),:root[data-theme] .hm6-home .home-panel.is-folded>:not(.home-head){display:none}
+.hm6-team .hm6-part.is-folded{align-self:start}
+.hm6-home .is-folded{padding-bottom:0}
+.hm6-pair>.hm6-blk:has(>.is-folded){align-self:start}
+/* The menu opens from the calendar head, above the days, and never over the edge of the window. */
+.hm6-cal-menu{position:relative}
+.hm6-cal-menu>.menu-list{right:0;left:auto;z-index:20}
+/* Without weekends the week has five columns. */
+:root[data-theme] .hm6-cal.no-rest>.hw-week,:root[data-theme] .hm6-cal.no-rest>.hw-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+:root[data-theme] .hm6-cal.no-rest>.hw-grid>.hw-cell:nth-last-child(7){border-bottom-left-radius:0}
+:root[data-theme] .hm6-cal.no-rest>.hw-grid>.hw-cell:nth-last-child(5){border-bottom-left-radius:calc(var(--hm6-rs) - 1px)}
+/* The switch rows keep the menu's 14 px inset, as the rows above them. */
+:root[data-theme] .hm6-cal-menu .dp-swlist{padding:0 14px}
+:root[data-theme] .hm6-cal-menu .dp-swlist .dp-sw:hover{background:none;color:var(--fg-1868DB)}
+:root[data-theme] .hm6-cal-menu footer{padding:6px 14px 8px;border-top:1px solid var(--hair)}
+:root[data-theme] .hm6-cal-menu footer{padding-left:6px}
+
+/* One radius scale across the product, not too round: containers 12 px, cards and sheets 10 px. */
+.hm6-home{--hm6-r:12px;--hm6-rs:10px}
+:root[data-theme] .hm6-home a.hm6-tile,.hm6-pcard,.hm6-gt{border-radius:var(--hm6-rs)}
+.hm6-pc-cv{border-radius:8px}
+
+/* ---- 19. 11 December 2026: focus (the owner: "not focusing the look on the right thing ... bland, dispersed") ----
+   The cover carries the two figures a person opens Home for, large, in place of a sentence. In the steps table only
+   what is overdue is a large coloured figure; the other columns are plain numbers, so one thing leads. */
+:root[data-theme] .hm6-home .home-hello.home-cover{min-height:124px;align-items:flex-end}
+.hm6-hero{position:absolute;right:20px;bottom:16px;z-index:1;display:flex;align-items:flex-end;gap:28px}
+.hm6-hf{display:grid;justify-items:end;gap:2px;color:#fff;text-decoration:none;text-shadow:0 1px 8px rgba(10,20,40,.45)}
+.hm6-hf>b{font-size:34px;line-height:36px;font-weight:650;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.hm6-hf>span{font-size:12.5px;line-height:16px;font-weight:500;opacity:.92}
+.hm6-hf.is-late>b{color:#FFD5D2}
+.hm6-hf:hover>span{text-decoration:underline}
+.hm6-hf:focus-visible{outline:2px solid #fff;outline-offset:4px;border-radius:4px}
+:root[data-theme] .hm6-team .hm6-mx-row:not(.is-sum) .hm6-mx-c:not(.is-late) b{font-size:15px;line-height:22px;font-weight:500;color:var(--text)}
+:root[data-theme] .hm6-team .hm6-mx-row:not(.is-sum) .hm6-mx-c.is-zero b{color:var(--faint);font-weight:400}
+:root[data-theme] .hm6-team .hm6-mx-row:not(.is-sum) .hm6-mx-c:not(.is-late) .hm6-bar{height:4px}
+:root:root[data-theme] .hm6-home .home-cover .hm6-hf,:root:root[data-theme] .hm6-home .home-cover .hm6-hf>b,:root:root[data-theme] .hm6-home .home-cover .hm6-hf>span{color:#fff}
+:root:root[data-theme] .hm6-home .home-cover .hm6-hf.is-late>b{color:#FFC9C4}
+
+/* ---- 20. 11 December 2026: one density, one emphasis ----
+   The analysis blocks were tall and empty (two table rows of 93 px, a gauge in a 370 px box). Rows are now 40 to 56 px,
+   the gauge is as tall as its table, and section titles carry the weight; the page is about a quarter shorter. */
+:root[data-theme] .hm6-home .hm6-flowing{row-gap:12px}
+:root[data-theme] .hm6-home :is(.hm6-h,.home-head)>h2{font-size:15px;line-height:22px;font-weight:650;letter-spacing:-.1px}
+:root[data-theme] .hm6-team .hm6-mx-row:not(.is-head):not(.is-sum){flex:1 1 52px;padding-top:8px;padding-bottom:8px}
+:root[data-theme] .hm6-team .hm6-mx-row.is-late-row b{font-size:22px}
+:root[data-theme] .hm6-team .hm6-rank>summary{min-height:38px;padding-top:0;padding-bottom:0}
+:root[data-theme] .hm6-team .hm6-rank-k{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:root[data-theme] .hm6-pp .hm6-tr{min-height:40px}
+:root[data-theme] .hm6-pp>.hm6-gauge{padding:12px 16px;gap:6px}
+:root[data-theme] .hm6-pp .hm6-g-dial{width:168px}
+:root[data-theme] .hm6-home .hm6-more{min-height:36px}
+
+/* ---- 21. 11 December 2026: Workflow analysis without the drawing ----
+   The owner: the blueprint behind the chosen figure "doesnt fit and doesnt convey the box message", the group that
+   opened by itself was "weird", the project cards "doesn't hold much info". Each tile now carries its own meaning:
+   the count, and a bar of its share of all projects in the colour of that state. The chosen tile takes that colour
+   as a soft surface and edge. Its projects are a table: project, the step that put it there, date, people, count. */
+:root:root[data-theme] .hm6-home .hm6-gt{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr auto;gap:6px 8px;min-height:0;padding:14px 16px 14px;border:1px solid var(--ln-E4E5E7,var(--line));border-radius:10px;background:var(--panel);background-image:none;color:var(--text);box-shadow:none;text-align:left;transition:background-color var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease)}
+:root:root[data-theme] .hm6-home .hm6-gt::before,:root:root[data-theme] .hm6-home .hm6-gt::after{content:none}
+:root:root[data-theme] .hm6-home .hm6-gt{--gt:var(--fg-6B6E76);--gt-soft:var(--hover)}
+:root:root[data-theme] .hm6-home .hm6-gt.is-late{--gt:var(--danger);--gt-soft:var(--red-light)}
+:root:root[data-theme] .hm6-home .hm6-gt.is-soon{--gt:var(--hm6-fill-soon,#C9891A);--gt-soft:var(--v6-amber-soft,var(--hover))}
+:root:root[data-theme] .hm6-home .hm6-gt.is-good{--gt:var(--blue);--gt-soft:var(--blue-light)}
+:root:root[data-theme] .hm6-home .hm6-gt:hover{border-color:var(--gt)}
+:root:root[data-theme] .hm6-home .hm6-gt.is-on{border-color:var(--gt);background:var(--gt-soft);box-shadow:inset 0 0 0 1px var(--gt)}
+:root:root[data-theme] .hm6-home .hm6-gt .hm6-gt-k{grid-area:1/1;align-self:center;font-size:13px;line-height:18px;font-weight:500;color:var(--fg-505258,var(--text))}
+:root:root[data-theme] .hm6-home .hm6-gt .hm6-gt-ico{grid-area:1/2;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--gt-soft);color:var(--gt);border:0;box-shadow:none}
+:root:root[data-theme] .hm6-home .hm6-gt.is-on .hm6-gt-ico{background:var(--panel)}
+:root:root[data-theme] .hm6-home .hm6-gt .hm6-gt-ico svg{width:14px;height:14px}
+:root:root[data-theme] .hm6-home .hm6-gt .hm6-gt-n{grid-area:2/1/3/3;display:flex;align-items:baseline;gap:6px;color:var(--text)}
+:root:root[data-theme] .hm6-home .hm6-gt .hm6-gt-n>b{font-size:30px;line-height:34px;font-weight:650;letter-spacing:-.4px;color:var(--text);font-variant-numeric:tabular-nums}
+:root:root[data-theme] .hm6-home .hm6-gt.is-late .hm6-gt-n>b{color:var(--danger)}
+:root:root[data-theme] .hm6-home .hm6-gt.is-zero .hm6-gt-n>b{color:var(--faint);font-weight:500}
+:root:root[data-theme] .hm6-home .hm6-gt .hm6-gt-n>small{font-size:12.5px;color:var(--fg-6B6E76)}
+.hm6-gt-share{grid-area:3/1/4/3;display:flex;align-items:center;gap:8px}
+.hm6-gt-share>span{flex:1;height:4px;border-radius:2px;background:var(--hover);overflow:hidden}
+.hm6-gt.is-on .hm6-gt-share>span{background:var(--panel)}
+.hm6-gt-share>span>i{display:block;height:100%;min-width:3px;border-radius:2px;background:var(--gt)}
+.hm6-gt.is-zero .hm6-gt-share>span>i{min-width:0}
+.hm6-gt-share>em{flex:none;min-width:30px;text-align:right;font-style:normal;font-size:11.5px;line-height:16px;color:var(--fg-6B6E76);font-variant-numeric:tabular-nums}
+/* The table of the chosen group */
+:root:root[data-theme] .hm6-home .hm6-risk{margin:6px 0 0;padding:0;border:1px solid var(--ln-E4E5E7,var(--line));border-radius:10px;background:var(--panel);overflow:hidden}
+.hm6-rr{display:grid;grid-template-columns:minmax(220px,2.2fr) minmax(120px,1.4fr) 64px 84px minmax(132px,auto);align-items:center;column-gap:16px;width:100%;margin:0;padding:0 16px;border:0;background:none;color:var(--text);font:inherit;text-align:left}
+.hm6-rr-h{min-height:34px;border-bottom:1px solid var(--ln-E4E5E7,var(--line));background:var(--raised);font-size:12px;line-height:16px;font-weight:500;color:var(--fg-6B6E76)}
+.hm6-rrs{margin:0;padding:0;list-style:none}
+.hm6-rrs>li+li{border-top:1px solid var(--ln-E4E5E7,var(--line))}
+button.hm6-rr{min-height:52px;cursor:pointer;transition:background-color var(--t-fast) var(--ease)}
+button.hm6-rr:hover{background:var(--raised)}
+button.hm6-rr:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.hm6-rr-p{display:flex;align-items:center;gap:10px;min-width:0}
+.hm6-rr-p>.cv{flex:none;width:36px;height:36px;border-radius:6px}
+.hm6-rr-nm{display:grid;min-width:0}
+.hm6-rr-name{font-size:13.5px;line-height:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hm6-rr-nm>small{font-size:11.5px;line-height:15px;color:var(--fg-6B6E76);font-variant-numeric:tabular-nums}
+.hm6-rr-step{min-width:0;font-size:13px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hm6-rr-d{font-size:13px;font-variant-numeric:tabular-nums;color:var(--fg-505258)}
+.hm6-rr-d.is-late{color:var(--danger);font-weight:500}
+.hm6-rr-fig{justify-self:end;font-size:12.5px;white-space:nowrap}
+.hm6-rr-fig>b{font-weight:600}
+.hm6-rr-fig>b.is-late{color:var(--danger)}
+.hm6-rr-fig>b.is-quiet{font-weight:400;color:var(--fg-6B6E76)}
+:root[data-theme] .hm6-home .hm6-risk>.hm6-more{border-top:1px solid var(--ln-E4E5E7,var(--line));width:100%;padding-left:16px}
+@media (max-width:1060px){.hm6-rr{grid-template-columns:minmax(160px,2fr) minmax(90px,1.2fr) 56px 0 minmax(110px,auto);column-gap:10px}.hm6-rr-who,.hm6-rr-h>:nth-child(4){visibility:hidden}}
+:root:root[data-theme=dark] .hm6-home .hm6-gt.is-on{background:var(--raised)}
+:root:root[data-theme=dark] .hm6-home .hm6-gt.is-on :is(.hm6-gt-ico,.hm6-gt-share>span){background:var(--hover)}
+:root:root[data-theme] .hm6-home .hm6-risk{animation:rise-in .16s var(--ease,ease) both}
+@media (prefers-reduced-motion:reduce){:root:root[data-theme] .hm6-home .hm6-risk{animation:none}}
+
+/* ---- 22. 11 December 2026 (evening): Home in a professional register ----
+   The owner: "cần có style hơn, nhưng không bị cảm giác personal app quá, cần chuyên nghiệp, màu sắc chuyên nghiệp,
+   patten rõ ràng, contrast tốt, hiện tại trông nhạt nhoà và incomplete". No pastel fills. Each Workflow analysis
+   card is a white sheet under a band in the state's own saturated colour (red overdue, orange due soon, slate
+   unplanned, the theme's blue on track) with a diagonal hatch, a white icon and the share of all projects; the
+   count is large in ink and a bar in the same colour shows the share again. The chosen card is ringed in its colour.
+   The on-time gauge is the page's one deep card: ink navy with a dot grid, white figures. */
+:root:root:root[data-theme] .hm6-home .hm6-gts{gap:12px}
+:root:root:root[data-theme] .hm6-home .hm6-gt{--gt:#44546F;position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:52px auto auto auto;gap:0 8px;min-height:0;padding:0 16px 14px;border:1px solid var(--ln-D3D5D9,#D3D5D9);border-radius:12px;overflow:hidden;background:var(--panel);background-image:none;color:var(--text);text-align:left;box-shadow:0 1px 2px rgb(9 30 66 / .06);opacity:1;transition:box-shadow var(--t-fast) var(--ease),transform var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease)}
+:root:root:root[data-theme] .hm6-home .hm6-gt.is-late{--gt:#C9372C}
+:root:root:root[data-theme] .hm6-home .hm6-gt.is-soon{--gt:#C25100}
+:root:root:root[data-theme] .hm6-home .hm6-gt.is-unplanned{--gt:#44546F}
+:root:root:root[data-theme] .hm6-home .hm6-gt.is-good{--gt:var(--blue)}
+:root:root:root[data-theme] .hm6-home .hm6-gt::before{content:"";position:absolute;inset:0 0 auto 0;height:52px;background-color:var(--gt);background-image:repeating-linear-gradient(135deg,rgb(255 255 255 / .16) 0 2px,transparent 2px 10px);-webkit-mask:linear-gradient(90deg,#000 0,#000 100%);pointer-events:none}
+:root:root:root[data-theme] .hm6-home .hm6-gt::after{content:"";position:absolute;inset:0 auto auto 0;width:46%;height:52px;background:linear-gradient(90deg,var(--gt) 30%,transparent);pointer-events:none}
+:root:root:root[data-theme] .hm6-home .hm6-gt:hover{border-color:var(--gt);transform:translateY(-1px);box-shadow:0 6px 16px rgb(9 30 66 / .14)}
+:root:root:root[data-theme] .hm6-home .hm6-gt.is-on{border-color:var(--gt);background:var(--panel);box-shadow:0 0 0 2px var(--gt)}
+:root:root:root[data-theme] .hm6-home .hm6-gt .hm6-gt-ico{grid-area:1/1;position:relative;z-index:1;align-self:center;justify-self:start;display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:rgb(255 255 255 / .2);color:#fff;box-shadow:none}
+:root:root:root[data-theme] .hm6-home .hm6-gt.is-on .hm6-gt-ico{background:rgb(255 255 255 / .2)}
+:root:root:root[data-theme] .hm6-home .hm6-gt .hm6-gt-ico svg{width:16px;height:16px;stroke-width:2.2}
+:root:root:root[data-theme] .hm6-home .hm6-gt .hm6-gt-ring{grid-area:1/2;position:relative;z-index:1;align-self:center;display:block;width:auto;height:auto}
+:root:root:root[data-theme] .hm6-home .hm6-gt .hm6-gt-ring::before{content:none}
+:root:root:root[data-theme] .hm6-home .hm6-gt .hm6-gt-ring>em{display:block;padding:2px 9px;border-radius:10px;background:rgb(255 255 255 / .22);color:#fff;font-style:normal;font-size:12px;line-height:18px;font-weight:650;font-variant-numeric:tabular-nums}
+:root:root:root[data-theme] .hm6-home .hm6-gt .hm6-gt-k{grid-area:2/1/3/3;align-self:end;margin-top:14px;font-size:13px;line-height:18px;font-weight:600;color:var(--fg-505258);opacity:1}
+:root:root:root[data-theme] .hm6-home .hm6-gt .hm6-gt-n{grid-area:3/1/4/3;display:flex;align-items:baseline;gap:6px;margin-top:2px;color:var(--text)}
+:root:root:root[data-theme] .hm6-home .hm6-gt .hm6-gt-n>b,:root:root:root[data-theme] .hm6-home .hm6-gt.is-zero .hm6-gt-n>b{font-size:34px;line-height:40px;font-weight:700;letter-spacing:-.6px;color:var(--text);font-variant-numeric:tabular-nums}
+:root:root:root[data-theme] .hm6-home .hm6-gt.is-late .hm6-gt-n>b{color:var(--danger)}
+:root:root:root[data-theme] .hm6-home .hm6-gt .hm6-gt-n>small{font-size:13px;color:var(--fg-505258);opacity:1}
+:root:root:root[data-theme] .hm6-home .hm6-gt.is-zero{opacity:1}
+.hm6-gt-bar{grid-area:4/1/5/3;display:block;height:6px;margin-top:12px;border-radius:3px;background:var(--hover);overflow:hidden}
+.hm6-gt-bar>i{display:block;width:calc(var(--p) * 1%);min-width:6px;height:100%;border-radius:3px;background:var(--gt)}
+:root[data-theme=dark] .hm6-gt-bar{background:rgb(255 255 255 / .10)}
+/* the gauge: the one deep card */
+:root:root:root[data-theme] .hm6-home .hm6-pp>.hm6-gauge{border:0;border-radius:12px;color:#fff;box-shadow:none;
+  background-color:#101B33;
+  background-image:radial-gradient(circle,rgb(255 255 255 / .16) 1px,transparent 1.4px),linear-gradient(160deg,color-mix(in srgb,var(--blue) 46%,#101B33) 0,#101B33 62%);
+  background-size:14px 14px,auto;background-position:7px 7px,0 0}
+:root:root:root[data-theme] .hm6-home .hm6-pp>.hm6-gauge .hm6-g-track{stroke:rgb(255 255 255 / .18)}
+:root:root:root[data-theme] .hm6-home .hm6-pp>.hm6-gauge .hm6-g-ok{stroke:#fff}
+:root:root:root[data-theme] .hm6-home .hm6-pp>.hm6-gauge .hm6-g-late{stroke:#FF8F73}
+:root:root:root[data-theme] .hm6-home .hm6-pp>.hm6-gauge .hm6-g-c b{color:#fff}
+:root:root:root[data-theme] .hm6-home .hm6-pp>.hm6-gauge .hm6-g-c b.is-zero{color:rgb(255 255 255 / .7)}
+:root:root:root[data-theme] .hm6-home .hm6-pp>.hm6-gauge .hm6-g-c span,:root:root:root[data-theme] .hm6-home .hm6-pp>.hm6-gauge .hm6-g-legend{color:rgb(255 255 255 / .8)}
+:root:root:root[data-theme] .hm6-home .hm6-pp>.hm6-gauge .hm6-g-legend b,:root:root:root[data-theme] .hm6-home .hm6-pp>.hm6-gauge .hm6-g-legend b.is-late{color:#fff}
+:root:root:root[data-theme] .hm6-home .hm6-pp>.hm6-gauge .hm6-dot.is-good{background:#fff}
+:root:root:root[data-theme] .hm6-home .hm6-pp>.hm6-gauge .hm6-dot.is-late{background:#FF8F73}
+/* Reminders button on the Deadlines head */
+.hm6-alarm{margin-right:8px}
+.hm6-alarm-n{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--blue);color:#fff;font-size:11px;line-height:18px;font-weight:600;text-align:center}
+/* dark mode: the theme's blue is pale there, so the On track band takes a deeper blue that carries white */
+:root:root:root[data-theme=dark] .hm6-home .hm6-gt.is-good{--gt:color-mix(in srgb,var(--blue) 62%,#0E1F4D)}
+:root:root:root[data-theme=dark] .hm6-home .hm6-gt.is-unplanned{--gt:#596780}
+
+/* ---- 23. 11 December 2026 (night): the rest of Home in the same register as the cards ----
+   The top of the page had firm colour and contrast; the lists and the calendar below were still pale. This pass
+   changes contrast and hierarchy only, not content or order:
+   - every panel frame has an edge, and every sheet a firmer one, so the modules read as modules;
+   - in "Needs my action" a group head is ink with a count pill (red for Overdue, amber for Due in 7 days, blue for
+     approvals and sign-offs), and the buttons that sign or approve are blue, so the column of actions is found
+     at once; other buttons stay neutral;
+   - "Overdue by step" bars are one solid red on a neutral track: length carries the comparison, not paleness;
+   - calendar entries have a firmer tint and ink text; today's cell is tinted; */
+:root:root:root[data-theme] .hm6-home :is(.hm6-sec.hm6-box,.hm6-part,.home-panel.hm6-panel,.home-panel.hm6-cal){box-shadow:inset 0 0 0 1px var(--ln-E4E5E7,var(--line))}
+:root:root:root[data-theme] .hm6-home :is(.hm6-mx,.hm6-ranks,.hm6-panel-body,.hm6-pp>:not(.hm6-gauge)){border-color:var(--ln-D3D5D9,#D3D5D9)}
+/* Needs my action */
+:root:root:root[data-theme] .hm6-home .hm6-group>h3{display:flex;align-items:center;gap:8px;margin:0;padding:12px 16px 6px;font-size:12.5px;line-height:18px;font-weight:650;color:var(--text)}
+:root:root:root[data-theme] .hm6-home .hm6-group>h3>b{min-width:18px;height:18px;padding:0 6px;border-radius:9px;background:var(--hover);color:var(--fg-505258);font-size:11.5px;line-height:18px;font-weight:650;text-align:center;font-variant-numeric:tabular-nums}
+:root:root:root[data-theme] .hm6-home .hm6-group:is(.is-approve,.is-sign,.is-ack)>h3>b{background:var(--blue);color:#fff}
+:root:root:root[data-theme] .hm6-home .hm6-group.is-late>h3{color:var(--danger)}
+:root:root:root[data-theme] .hm6-home .hm6-group.is-late>h3>b{background:var(--danger);color:#fff}
+:root:root:root[data-theme] .hm6-home .hm6-group.is-soon>h3>b{background:color-mix(in srgb,#E2B203 34%,var(--panel));color:#533F04}
+:root:root:root[data-theme=dark] .hm6-home .hm6-group.is-soon>h3>b{color:#F5CD47}
+:root:root:root[data-theme] .hm6-home :is(.hm6-group,.hm6-waiting) .ht-title{font-weight:500;color:var(--text)}
+:root:root:root[data-theme] .hm6-home .hm6-group:is(.is-approve,.is-sign,.is-ack) .mini-act{border-color:var(--blue);background:var(--blue);color:#fff;font-weight:600}
+:root:root:root[data-theme] .hm6-home .hm6-group:is(.is-approve,.is-sign,.is-ack) .mini-act:hover{background:color-mix(in srgb,var(--blue) 88%,#000);border-color:color-mix(in srgb,var(--blue) 88%,#000)}
+:root:root:root[data-theme=dark] .hm6-home .hm6-group:is(.is-approve,.is-sign,.is-ack) .mini-act{color:#0B1220}
+/* Waiting on others: the chosen tab */
+:root:root:root[data-theme] .hm6-home .hm6-tabs button[aria-selected=true]{box-shadow:0 1px 2px rgb(16 24 40 / .10),inset 0 0 0 1px var(--ln-D3D5D9,#D3D5D9)}
+:root:root:root[data-theme] .hm6-home .hm6-tabs button[aria-selected=true]>b{background:var(--blue);color:#fff}
+/* Overdue by step */
+:root:root:root[data-theme] .hm6-home .hm6-team .hm6-rank .hm6-bar>i,:root:root:root[data-theme] .hm6-home .hm6-team .hm6-ranks>li:first-child .hm6-rank .hm6-bar>i{background:var(--danger)}
+/* Deadlines */
+:root:root:root[data-theme] .hm6-home .hm6-cal .hw-cell>.cal-item{background:color-mix(in srgb,var(--blue) 12%,var(--panel));color:var(--text);font-weight:500}
+:root:root:root[data-theme] .hm6-home .hm6-cal .hw-cell>.cal-item.late{background:color-mix(in srgb,var(--danger) 13%,var(--panel));color:var(--fg-AE2E24);box-shadow:none}
+:root:root:root[data-theme=dark] .hm6-home .hm6-cal .hw-cell>.cal-item.late{color:#FD9891}
+:root:root:root[data-theme] .hm6-home .hm6-cal .hw-cell>.cal-item:hover{filter:brightness(.96)}
+:root:root:root[data-theme] .hm6-home .hm6-cal .hw-cell.today{background:color-mix(in srgb,var(--blue) 5%,var(--panel))}
+
+/* ---- 24. 11 December 2026 (night): Workflow analysis without the four boxed cards ----
+   "Homepage need more style. this is so cliche." One sheet in the frame: a bar split by state, then the four groups
+   as columns of one row (figure, name, covers of their projects). Colour keeps its one meaning: red overdue, amber
+   due in 7 days, grey not planned, blue on track. */
+.hm6-home .hm6-st{border:1px solid var(--ln-D3D5D9,var(--line));border-radius:12px;background:var(--panel);overflow:hidden}
+.hm6-home .hm6-st-bar{display:flex;gap:3px;height:10px;margin:18px 20px 4px}
+.hm6-home .hm6-st-bar>i{min-width:10px;border-radius:5px;transform-origin:left center;animation:hm6-st-grow .5s cubic-bezier(.2,.8,.2,1) both}
+.hm6-home .hm6-st-bar>i.is-late{background:var(--danger)}
+.hm6-home .hm6-st-bar>i.is-soon{background:var(--tl-wait,#E2B203)}
+.hm6-home .hm6-st-bar>i.is-unplanned{background:var(--fg-8C8F97,#8C8F97)}
+.hm6-home .hm6-st-bar>i.is-good{background:var(--blue)}
+@keyframes hm6-st-grow{from{transform:scaleX(0)}to{transform:none}}
+.hm6-home .hm6-st-cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.hm6-home .hm6-sg{position:relative;display:grid;align-content:start;gap:4px;min-width:0;margin:8px;padding:10px 12px 12px;border:0;border-radius:10px;background:none;font:inherit;color:var(--text);text-align:left;cursor:pointer;transition:background-color .12s}
+.hm6-home .hm6-sg+.hm6-sg::before{content:"";position:absolute;left:-8px;top:6px;bottom:6px;width:1px;background:var(--ln-E4E5E7,var(--line))}
+.hm6-home .hm6-sg:hover{background:var(--hover)}
+.hm6-home .hm6-sg.is-on{background:var(--bg-E9F2FE);box-shadow:inset 0 0 0 1.5px var(--blue)}
+.hm6-home .hm6-sg:focus-visible{outline:2px solid var(--ln-1868DB);outline-offset:1px}
+.hm6-home .hm6-sg-k{display:flex;align-items:center;gap:8px;min-width:0;font-size:13px;font-weight:600;color:var(--fg-292A2E,var(--text))}
+.hm6-home .hm6-sg-k>i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--fg-8C8F97,#8C8F97)}
+.hm6-home .hm6-sg.is-late .hm6-sg-k>i{background:var(--danger)}
+.hm6-home .hm6-sg.is-soon .hm6-sg-k>i{background:var(--tl-wait,#E2B203)}
+.hm6-home .hm6-sg.is-good .hm6-sg-k>i{background:var(--blue)}
+.hm6-home .hm6-sg-k>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hm6-home .hm6-sg-n{display:flex;align-items:baseline;gap:6px}
+.hm6-home .hm6-sg-n>b{font-size:40px;line-height:44px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--text)}
+.hm6-home .hm6-sg.is-late:not(.is-zero) .hm6-sg-n>b{color:var(--danger)}
+.hm6-home .hm6-sg.is-zero .hm6-sg-n>b{color:var(--fg-8C8F97,#8C8F97)}
+.hm6-home .hm6-sg-n>small{font-size:13px;color:var(--fg-505258)}
+.hm6-home .hm6-sg-cv{display:flex;align-items:center;min-height:28px;margin-top:6px;padding-left:2px}
+.hm6-home .hm6-sg-cv>i.pj-cv{flex:none;width:28px;height:28px;margin-left:-6px;border-radius:8px;box-shadow:0 0 0 2px var(--panel)}
+.hm6-home .hm6-sg-cv>i.pj-cv:first-child{margin-left:0}
+.hm6-home .hm6-sg:hover .hm6-sg-cv>i.pj-cv{box-shadow:0 0 0 2px var(--hover)}
+.hm6-home .hm6-sg.is-on .hm6-sg-cv>i.pj-cv{box-shadow:0 0 0 2px var(--bg-E9F2FE)}
+.hm6-home .hm6-sg-cv>em{margin-left:8px;font-style:normal;font-size:12px;font-weight:600;color:var(--fg-505258);font-variant-numeric:tabular-nums}
+@media (max-width:900px){.hm6-home .hm6-st-cols{grid-template-columns:repeat(2,minmax(0,1fr))}.hm6-home .hm6-sg:nth-child(3)::before{display:none}.hm6-home .hm6-sg:nth-child(n+3)::after{content:"";position:absolute;left:-8px;right:-8px;top:-8px;height:1px;background:var(--ln-E4E5E7,var(--line))}.hm6-home .hm6-sg-n>b{font-size:32px;line-height:36px}}
+@media (prefers-reduced-motion:reduce){.hm6-home .hm6-st-bar>i{animation:none}}

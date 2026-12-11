@@ -14,18 +14,29 @@
 @media(prefers-reduced-motion:no-preference){#desk :is(header,#toolbar,footer){transition:background-color .2s cubic-bezier(.2,.75,.25,1),border-color .2s cubic-bezier(.2,.75,.25,1)}#sheet{animation:sheet-arrive .2s ease-out both}@keyframes sheet-arrive{from{opacity:.82;transform:translateY(4px)}to{opacity:1;transform:none}}}
 @media(prefers-reduced-motion:reduce){#desk :is(button,.tools a){transition:none!important}#sheet{animation:none!important}}
 @media(prefers-contrast:more){#desk :is(button,.tools a,select,#word textarea){border:1px solid currentColor}#permission{font-weight:700}}
-/* 第二十五版：批注工具条跟工作台用同一套颜色（蓝 #1868DB、4px 圆角），浅色主题为默认。 */
-:root[data-theme=light]{--review-bg:#F0F1F2;--review-bar:255 255 255;--review-ink:#292A2E;--review-hover:#F0F1F2;--review-sub:#505258;--edge:#D3D5D9;--accent:#1868DB}
-:root[data-theme=dark]{--accent:#8FB4FF}
-:root[data-theme] #desk :is(button,.tools a,select){border-radius:4px}
-:root[data-theme=light] #desk button[aria-pressed=true]{background:#E9F2FE;color:#1868DB}
-:root[data-theme=dark] #desk button[aria-pressed=true]{background:#1C2B4A;color:#A9C5FF}
-:root[data-theme] #permission{padding:2px 6px;border-radius:3px;background:rgb(127 127 127 / .16);color:var(--review-sub);font-size:12px;font-weight:600;cursor:help}
-:root[data-theme] #permission.is-edit{background:#E9F2FE;color:#1868DB}
-:root[data-theme=dark] #permission.is-edit{background:#1C2B4A;color:#A9C5FF}
-:root[data-theme] #word{border:1px solid var(--edge);border-radius:8px}
-:root[data-theme] #word textarea{width:320px;max-width:70vw;border-radius:4px;font:inherit;color:inherit;background:transparent}
-:root[data-theme] #word form{display:grid;gap:10px}
-:root[data-theme] #word form>div{display:flex;justify-content:flex-end;gap:8px}
-:root[data-theme] #word button{width:auto;height:32px;padding:0 12px;border:1px solid var(--edge);border-radius:4px}
-:root[data-theme] #word button[value=ok]{background:#1868DB;border-color:#1868DB;color:#fff}
+#panes{display:flex;flex:1;min-height:0;overflow-x:auto;overscroll-behavior-x:contain}
+.review-pane{flex:1 0 0;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+#panes.comparing>.review-pane{min-width:min(440px,48%)}
+.compare-pane{position:relative;border-left:2px solid var(--edge)}.compare-pane iframe{width:100%;height:100%;min-height:0;border:0}
+#filmstrip{flex:none;background:rgb(var(--review-bar));border-bottom:1px solid var(--edge)}
+#thumb-list{display:flex;gap:7px;padding:6px 10px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
+.thumb-item{position:relative;flex:none}
+#desk .thumb{width:132px;height:88px;display:grid;grid-template-rows:47px 16px 14px;grid-template-columns:minmax(0,1fr);gap:2px;padding:2px 5px;background:var(--review-bg);color:var(--review-ink);border:1px solid var(--edge);border-radius:7px}
+.thumb small,#workflow-stage{font-size:11px;white-space:nowrap;color:var(--review-ink)}
+.thumb img{width:100%;height:100%;object-fit:contain}.thumb span{width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11px;text-align:center}
+#desk .thumb[aria-current=true]{border:2px solid var(--accent);padding:1px 4px}.thumb.in-compare{box-shadow:inset 0 -3px var(--accent)}
+#desk .thumb-more{position:absolute;right:3px;top:3px;width:22px;height:20px;background:rgb(var(--review-bar));border:1px solid var(--edge);border-radius:4px;opacity:0}
+.thumb-item:is(:hover,:focus-within) .thumb-more{opacity:1!important}@media(pointer:coarse){#desk .thumb-more{opacity:1}}
+#thumb-menu{position:fixed;z-index:5;display:grid;gap:2px;background:rgb(var(--review-bar));border:1px solid var(--edge);border-radius:7px;padding:4px;box-shadow:0 4px 14px #0004}
+#thumb-menu button{display:flex;align-items:center;gap:8px;width:100%;padding:0 12px;white-space:nowrap}#compare-close{width:auto;padding:0 8px;white-space:nowrap;font-size:12px}
+.comparing header{flex-wrap:wrap}.comparing #toolbar,html.side-pane #toolbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}.comparing #toolbar .tools,html.side-pane #toolbar .tools{flex-wrap:nowrap;flex:none}
+html.side-pane header{flex-wrap:wrap}.comparing #view-actions,html.side-pane #view-actions{flex-wrap:wrap}
+@media(max-height:480px){#desk .thumb{height:67px;grid-template-rows:28px 15px 13px}}
+@keyframes sheet-arrive{from{opacity:.82}to{opacity:1}}
+#reading{position:relative;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;background:var(--review-bg);scrollbar-color:var(--edge) var(--review-bg)}
+.reading-page{width:min(var(--page-width),calc(var(--page-height)*var(--ratio)));margin:12px auto 18px}
+.reading-surface{position:relative;display:grid;place-items:center;aspect-ratio:var(--ratio);background:#fff;box-shadow:0 2px 12px #0003}
+.reading-surface canvas{display:block;width:100%;height:100%}
+.reading-page figcaption{display:flex;align-items:center;justify-content:space-between;padding:4px 2px;color:var(--review-sub);font-size:12px;font-variant-numeric:tabular-nums}
+#desk .reading-page button{width:auto;height:28px;padding-inline:10px;background:rgb(var(--review-bar));color:var(--review-ink);border:1px solid var(--edge)}
+#change-filter{display:flex;gap:6px;align-items:center;padding:6px 12px;background:rgb(var(--review-bar));border-bottom:1px solid var(--edge);font-size:13px}#change-count{color:var(--review-sub)}

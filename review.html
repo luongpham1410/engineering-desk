@@ -1,9 +1,17 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>图纸审阅</title><link rel="stylesheet" href="/review.css?v=20261129-v25"><script src="/i18n-en.js?v=20261129-v25"></script><script src="/i18n.js?v=20261129-v25"></script><script defer src="/review.js?v=20261129-v25"></script></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>图纸审阅</title><link rel="stylesheet" href="/review.css?v=20261128-page-revisions"><script defer src="/review.js?v=20261128-page-revisions"></script></head>
 <body><main id="desk">
-<header><div class="identity"><small id="code">图纸审阅</small><strong id="title">正在载入图纸</strong></div><span id="permission"></span><div id="view-actions" class="tools"></div></header>
+<label id="change-filter" hidden><input type="checkbox" id="changed-only">只看变更页 <span id="change-count"></span></label>
+<nav id="filmstrip" hidden aria-label="图纸缩略图"><div id="thumb-list"></div></nav>
+<div id="thumb-menu" hidden aria-label="图纸操作" role="group">
+<button id="thumb-open" type="button"><svg aria-hidden="true"><use href="/review-icons.svg#ExternalLink"/></svg>在新窗口打开</button>
+<button id="compare-add" type="button"><svg aria-hidden="true"><use href="/review-icons.svg#PanelTopClose"/></svg>加入对比展示</button></div>
+<div id="panes"><section class="review-pane" id="primary-pane" aria-label="主图">
+<header><div class="identity"><small id="code">图纸审阅</small><strong id="title">正在载入图纸</strong></div><span id="workflow-stage"></span><span id="permission"></span><div id="view-actions" class="tools"></div></header>
 <div id="toolbar" role="toolbar" aria-label="批注工具"><div class="tools" id="drawing-tools"></div><div class="tools" id="style-tools"><input type="color" value="#e03943" id="color" title="笔色" aria-label="笔色"><select id="width" title="线宽" aria-label="线宽"><option value="2">细线</option><option value="4" selected>中线</option><option value="8">粗线</option></select></div><div class="tools" id="history-tools"></div></div>
 <div id="stage" tabindex="0" aria-label="图纸画布"><canvas id="sheet" hidden aria-label="图纸与批注"></canvas></div>
+<div id="reading" hidden tabindex="0" role="region" aria-label="连续阅读"></div>
 <footer><div class="tools" id="paging"></div><span id="message" role="status" aria-live="polite"></span><span id="scale"></span></footer>
+</section></div>
 <dialog id="word"><form method="dialog"><label for="content">文字批注</label><textarea id="content" maxlength="250" rows="3"></textarea><div><button value="cancel">取消</button><button value="ok">添加文字</button></div></form></dialog>
 </main></body></html>

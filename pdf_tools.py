@@ -12,20 +12,25 @@ All coordinates for `stamp` are fractions of the page box, so the caller never
 needs to know paper size or orientation. `page_index` is 0-based.
 """
 import json
+from collections import Counter
+import hashlib
+from datetime import date
 import base64
 import math
-import os
+import re
+import unicodedata
 import sys
 from pathlib import Path
 
-vendor = Path(os.environ.get('DESK_PDF_VENDOR') or Path(__file__).resolve().parent.parent / 'PDF运行库')
+vendor = Path(__file__).resolve().parent.parent / 'PDF运行库'
 if vendor.is_dir():
     sys.path.insert(0,str(vendor))
 try:
     import pymupdf as fitz
 except ImportError:
-    # 开发用的 Mac 上没有 PyMuPDF（包里带的是 Windows 版）。看图和批注只需要把页面画成图片，
-    # 这一步在 Mac 上改用系统自带的 PDFKit（见 mac_pdf.swift）；签名、盖章、合并仍然需要 PyMuPDF。
+    # Version 60: a Mac used for development has no PyMuPDF (the package ships the Windows build). Viewing and
+    # markup only need pages drawn as pictures, which macOS can do with PDFKit (mac_pdf.swift).
+    # Signing, sealing, merging and conversion still need PyMuPDF.
     fitz = None
 
 CJK_FONT = "china-s"
@@ -36,10 +41,10 @@ COVER_FONT = Path("C:/Windows/Fonts/simsun.ttc")
 
 # 标题栏里各签审栏的写法。CAD 里中文字常被拆成单字 + 全角空格，检测前先合并。
 ROLE_LABELS = (
-    ("design", ("设计", "制图", "绘图", "设计人", "DESIGNEDBY", "DESIGN")),
-    ("check", ("标准化", "标准", "校对", "校核", "复核", "查对", "STANDARD", "CHECKEDBY", "CHECK")),
-    ("review", ("审核", "审查", "复核审核", "REVIEWEDBY", "REVIEW")),
-    ("approve", ("批准", "审定", "核准", "APPROVEDBY", "APPROVE")),
+    ("design", ("设计", "制图", "绘图", "设计人", "DESIGNEDBY", "DESIGNED", "DESIGNER", "DESIGN", "DRAWNBY", "DRAWN")),
+    ("check", ("标准化", "标准", "校对", "校核", "复核", "查对", "STANDARD", "CHECKEDBY", "CHECKED", "CHECKER", "CHECK")),
+    ("review", ("审核", "审查", "复核审核", "REVIEWEDBY", "REVIEWED", "REVIEWER", "REVIEW")),
+    ("approve", ("批准", "审定", "核准", "APPROVEDBY", "APPROVED", "APPROVER", "APPROVE", "APP.")),
 )
 # 标题栏里常见的固定栏目，用来判断这一段文字确实落在图框里而不是图面注释。
 TB_HINTS = ("设计", "校对", "审核", "批准", "标准化", "工艺", "日期", "签字", "图样代号",
@@ -218,14 +223,17 @@ def _phrases(page):
     return merged
 
 
-def _role_of(text):
+def _role_of(text, *, field_label=False):
     """短语属于哪个签审栏，返回 (role, 匹配强度)。"""
-    upper = _norm(text)
+    upper = _norm(text).strip(":：")
     best = (None, 0)
     for role, aliases in ROLE_LABELS:
         for alias in aliases:
             if upper == alias:
                 score = 3
+            elif field_label and alias.isascii():
+                # "Designation" and "DESIGNED CHECKED APPROVED" are not signature fields.
+                continue
             elif upper.startswith(alias) or upper.endswith(alias):
                 score = 2
             elif alias in upper:
@@ -237,24 +245,29 @@ def _role_of(text):
     return best
 
 
-def _title_block(candidates):
-    """找标题栏：同一片区域里同时出现多个固定栏目的地方。"""
-    if not candidates:
-        return []
-    scores = []
-    for item in candidates:
-        height = max(1.0, item[3] - item[1])
-        near = 0
-        for other in candidates:
-            if other is item:
+def _title_labels(phrases):
+    """先比较候选区域的不同岗位数，再在该区域内挑选各岗位的标签。"""
+    candidates = []
+    for box in phrases:
+        role, score = _role_of(box[4], field_label=True)
+        if role:
+            candidates.append((role, score, box))
+    best, best_rank = {}, ()
+    for _, _, anchor in candidates:
+        height = max(1., anchor[3] - anchor[1])
+        group = {}
+        for role, score, box in candidates:
+            if abs(box[1] - anchor[1]) > 12 * height or abs(box[0] - anchor[0]) > 40 * height:
                 continue
-            if abs(other[1] - item[1]) <= 12 * height and abs(other[0] - item[0]) <= 40 * height:
-                near += 1
-        scores.append(near)
-    if max(scores) <= 0:
-        return []
-    # 只保留最密集的那一片，图面注释里偶然出现的「审核」不会被当成标题栏。
-    return [item for item, score in zip(candidates, scores) if score >= max(1, max(scores) // 2)]
+            rank = (score, round(box[3] - box[1], 1), -abs(box[0] - anchor[0]))
+            if role not in group or rank > group[role][0]:
+                group[role] = (rank, box)
+        rank = (len(group), sum(r[0] for r, _ in group.values()),
+                sum(abs(box[0] - anchor[0]) <= 2 * height for _, box in group.values()))
+        if rank > best_rank:
+            best_rank = rank
+            best = {role: box for role, (_, box) in group.items()}
+    return best
 
 
 def _signature_cell(phrases, box, height):
@@ -322,17 +335,7 @@ def sign(source, target, entries_path):
     with fitz.open(source) as doc:
         for page in doc:
             phrases = _phrases(page)
-            found = {}
-            for item in phrases:
-                role, score = _role_of(item[4])
-                if not role:
-                    continue
-                # 同一栏常有中文大字 + 英文小注（设计 / DESIGNED BY）：
-                # 取字号大的那个当行标签，英文注脚只是说明。
-                key = (score, round(item[3] - item[1], 1), item[1])
-                if role not in found or key > found[role][0]:
-                    found[role] = (key, item)
-            clusters = _title_block([pair[1] for pair in found.values()])
+            found = _title_labels(phrases)
             for role, entry in wanted.items():
                 name = entry['name']
                 boxes = entry.get('boxes')
@@ -349,11 +352,9 @@ def sign(source, target, entries_path):
                         placed.append(spot)
                         continue
                 if role not in found:
+                    missing_pages.append({'role':role,'page':page.number,'reason':'未识别到标题栏标签'})
                     continue
-                _key, box = found[role]
-                # 同一页出现多次时，选落在标题栏那一片里的那个。
-                if clusters and not any(box is item for item in clusters):
-                    continue
+                box = found[role]
                 signed = bool(entry.get('seal_key'))
                 if signed:
                     start, width = _signature_cell(phrases, box, max(6.0,box[3]-box[1]))
@@ -379,6 +380,7 @@ def sign(source, target, entries_path):
                     left, width = _signature_cell(phrases,box,max(6.,box[3]-box[1]))
                     cell = fitz.Rect(left,box[1],left+width,box[3])
                     if cell.is_empty:
+                        missing_pages.append({'role':role,'page':page.number,'reason':'签名栏空间不足'})
                         continue
                     page.insert_image(cell,stream=base64.b64decode(entry['ink_png']),overlay=True)
                     spot = {'page':page.number,'x':left,'baseline':box[3],'size':cell.height,'ink':entry['ink_key']}
@@ -388,9 +390,6 @@ def sign(source, target, entries_path):
                     placed.append({"role": role, "name": name, "seal":entry.get('seal_key'), **spot})
                 else:
                     missing_pages.append({"role": role, "page": page.number, "reason": "格子太窄"})
-        for role in wanted:
-            if role not in {p["role"] for p in placed}:
-                missing_pages.append({"role": role, "page": 0, "reason": "未找到该签字栏"})
         try:
             doc.subset_fonts()
         except Exception:  # noqa: BLE001 - 老版本没有这个接口
@@ -473,6 +472,53 @@ def info(source):
                                     for p in doc]}))
 
 
+def text_pdf(source, target):
+    """Create a paginated, searchable PDF from a plain-text file."""
+    path = Path(source)
+    try:
+        text = path.read_text(encoding='utf-8-sig')
+    except UnicodeDecodeError:
+        text = path.read_text(encoding='gb18030', errors='replace')
+    font = fitz.Font('china-s')
+    width, height, margin, size = 595.28, 841.89, 42, 10
+    max_width = width - margin * 2
+    lines = []
+    for raw in text.replace('\r\n', '\n').replace('\r', '\n').split('\n'):
+        raw = raw.expandtabs(4)
+        if not raw:
+            lines.append('')
+            continue
+        current = ''
+        for char in raw:
+            if current and font.text_length(current + char, fontsize=size) > max_width:
+                lines.append(current)
+                current = ''
+            current += char
+        lines.append(current)
+    per_page = int((height - 2 * margin) / (size * 1.55))
+    document = fitz.open()
+    for offset in range(0, max(1, len(lines)), per_page):
+        page = document.new_page(width=width, height=height)
+        page.insert_text((margin, margin + size), '\n'.join(lines[offset:offset + per_page]),
+                         fontsize=size, fontname='china-s', lineheight=1.45, color=(.12, .14, .17))
+    Path(target).parent.mkdir(parents=True, exist_ok=True)
+    document.save(target, garbage=3, deflate=True)
+    document.close()
+    print(json.dumps({'pages': max(1, (len(lines) + per_page - 1) // per_page)}))
+
+
+def image_pdf(source, target):
+    """Wrap a single raster image in a PDF page at its native aspect ratio."""
+    suffix = Path(source).suffix.lower().lstrip('.')
+    with fitz.open(source) as image:
+        target_bytes = image.convert_to_pdf()
+    if not target_bytes.startswith(b'%PDF-'):
+        raise ValueError('图片无法转换为 PDF。')
+    Path(target).parent.mkdir(parents=True, exist_ok=True)
+    Path(target).write_bytes(target_bytes)
+    print(json.dumps({'pages': 1, 'format': suffix}))
+
+
 def optimize(source, target):
     """Re-save with deflate and garbage collection. Vector geometry is untouched,
     so this only drops redundancy rather than resampling the drawing."""
@@ -513,8 +559,94 @@ def split(source, outdir, ranges):
     print(json.dumps({"files": written}))
 
 
+def sheet_identity(page):
+    text = unicodedata.normalize('NFKC',page.get_text(sort=True)).upper()
+    pattern = r'(?:图\s*(?:纸|样)?\s*(?:编号|代号|号)|DRAWING\s*(?:NUMBER|NO\.?|#)|DWG\s*(?:NO\.?|#))\s*[:：]?\s*([A-Z0-9][A-Z0-9._,/\-]{1,79})'
+    codes = {v.rstrip('.') for v in re.findall(pattern,text) if any(c.isdigit() for c in v)}
+    if len(codes)==1:
+        code=codes.pop()
+        explicit = r'(?:图\s*(?:纸|样)?\s*页(?:码|次)|\b(?:SHEET|PAGE)(?:\s+NO\.?)?)\s*[:：#]?\s*(\d{1,5})\s*(?:/|OF\b|共)\s*\d{1,5}'
+        numbers={int(value) for value in re.findall(explicit,text)}
+        if not numbers:
+            numbers={int(value) for value in re.findall(r'(?:页次\s*[:：]?\s*|第\s*)(\d{1,5})(?=\s*(?:OF\b|/|页|$))',text,re.MULTILINE)}
+        return f'{code} · {numbers.pop()}' if len(numbers)==1 else code
+    page_label=page.get_label().strip().upper()
+    return page_label if not codes and re.fullmatch(r'(?=.*[A-Z])(?=.*\d)[A-Z0-9._/-]{2,80}',page_label) else ''
+
+
+def revise_pages(original, incoming, targets=None, output=None, identities=None):
+    with fitz.open(original) as base,fitz.open(incoming) as patch:
+        if not all(d.is_pdf and not d.needs_pass and len(d)>0 for d in (base,patch)):
+            raise ValueError('请选择可打开的 PDF 图册。')
+        originals=[sheet_identity(p) for p in base]
+        if identities is not None:
+            if len(identities)!=len(base):raise ValueError('基础图册与页版本记录不一致。')
+            originals=[item.get('code') or code for item,code in zip(identities,originals)]
+        incoming_codes=[sheet_identity(p) for p in patch]
+        if targets is None:
+            matches={}
+            for n,code in enumerate(originals,1):
+                aliases=identities[n-1].get('aliases',[]) if identities else []
+                for identifier in set([code,*aliases])-{''}:
+                    matches[identifier]=n if identifier not in matches else None
+            counts=Counter(incoming_codes)
+            roots={code.split(' · ')[0] for code in matches}
+            complete=all(originals)
+            targets=[]
+            for code in incoming_codes:
+                target=None
+                if code and counts[code]==1:
+                    if code in matches:
+                        target=matches[code]
+                    elif complete and code.split(' · ')[0] not in roots:
+                        target=0
+                targets.append(target)
+            mapped=Counter(n for n in targets if n)
+            targets=[None if n and mapped[n]>1 else n for n in targets]
+            return {'original':originals,'incoming':incoming_codes,'targets':targets}
+        if len(targets)!=len(patch) or any(type(n) is not int or not 0<=n<=len(base) for n in targets):
+            raise ValueError('请核对每张变更页的对应页码。')
+        positive=[n for n in targets if n]
+        if len(set(positive))!=len(positive):
+            raise ValueError('同一原图页不能被替换两次。')
+        operations=[]
+        added=0
+        for i,n in enumerate(targets):
+            if not n:
+                added+=1
+            operations.append(dict(page=n or len(originals)+added,source_page=i+1,action='replace' if n else 'append',code=incoming_codes[i]))
+        # Edit a temporary copy of the unsigned master. Historical controlled PDFs are separate blobs.
+        for operation in operations:
+            at=operation['page']-1
+            source=operation['source_page']-1
+            if operation['action']=='replace':
+                base.insert_pdf(patch,from_page=source,to_page=source,start_at=at)
+                base.delete_page(at+1)
+            else:
+                base.insert_pdf(patch,from_page=source,to_page=source)
+        base.save(output,garbage=3,deflate=True)
+        return {'original':originals,'operations':operations}
+
+
+def mark_page_edition(page,edition):
+    # Check the rotated view, then write in PDF coordinates so sheet size and scale are preserved.
+    width,height=page.rect.width,page.rect.height
+    size=8
+    box_width=fitz.get_text_length(edition,fontname='helv',fontsize=size)+8
+    display=page.get_displaylist()
+    for y in (height-20,6,height-34,20):
+        for x in (width-box_width-12,12,(width-box_width)/2):
+            box=fitz.Rect(x,y,x+box_width,y+14)
+            if not page.rect.contains(box):continue
+            pixels=display.get_pixmap(matrix=fitz.Matrix(1,1),clip=box,colorspace=fitz.csGRAY,alpha=False)
+            if pixels.width and pixels.height and min(pixels.samples)>=248:
+                origin=fitz.Point(x+4,y+10)*page.derotation_matrix
+                page.insert_text(origin,edition,fontsize=size,fontname='helv',color=(.2,.2,.2),rotate=page.rotation)
+                return
+
+
 def _mac_tool(*args):
-    """用系统自带的 PDFKit 处理（只在没有 PyMuPDF 的 Mac 上用）。脚本编译一次，放在缓存目录里。"""
+    """Use PDFKit through mac_pdf.swift (only on a Mac without PyMuPDF). The script is compiled once into the cache folder."""
     import subprocess
     script = Path(__file__).resolve().parent / 'mac_pdf.swift'
     cache = Path.home() / 'Library' / 'Caches' / 'EngineeringDesk'
@@ -545,14 +677,20 @@ def _without_pymupdf(argv, command):
         shutil.copyfile(argv[2], argv[3])
         size = Path(argv[2]).stat().st_size
         return print(json.dumps({"before": size, "after": size}))
-    raise SystemExit('这台电脑没有安装 PDF 处理库（PyMuPDF），不能签名、盖章或合并 PDF。请在 Windows 主机上操作。')
+    raise SystemExit('这台电脑没有安装 PDF 处理库（PyMuPDF），不能签名、盖章、合并或转换 PDF。请在 Windows 主机上操作。')
 
 
 def main(argv):
     command = argv[1] if len(argv) > 1 else ""
     if fitz is None:
         return _without_pymupdf(argv, command)
-    if command == "seal":
+    if command=='page-changes':
+        args=argv[4:];identities=None
+        if args and args[0]=='--identities':
+            identities=json.loads(Path(args[1]).read_text(encoding='utf-8'));args=args[2:]
+        targets=json.loads(Path(args[0]).read_text(encoding='utf-8')) if args else None
+        print(json.dumps(revise_pages(argv[2],argv[3],targets,args[1] if targets is not None else None,identities)))
+    elif command == "seal":
         seal(argv[2], *(argv[3:5] or []))
     elif command == "demo":
         demo(argv[2], *argv[3:5])
@@ -560,6 +698,50 @@ def main(argv):
         render(argv[2], argv[3], int(argv[4]) if len(argv) > 4 else 2000)
     elif command == "stamp":
         stamp(argv[2], argv[3], argv[4], argv[5], argv[6], argv[7], argv[8])
+    elif command in ('department-stamp', 'stamp-preview'):
+        from department_stamp.app.security import load_seal
+        from department_stamp.app.settings import Settings, resource_root, STAMP_POSITIONS
+        from department_stamp.app.stamping import prepare_stamps, stamp_document, apply_position, placements, verify_stamped_pages
+        config = (resource_root() / 'config/settings.json').read_bytes()
+        settings = Settings.from_dict(json.loads(config))
+        if not settings.seal.enabled:
+            raise ValueError('当前配置已停用受控章，请在主机核对盖章配置。')
+        if command == 'stamp-preview':
+            from copy import deepcopy
+            with fitz.open(argv[2]) as doc:
+                page = doc[int(argv[3]) - 1]
+                w, h = page.rect.width, page.rect.height
+                layouts = {}
+                for name in (*STAMP_POSITIONS, 'custom'):
+                    variant = deepcopy(settings)
+                    center = apply_position(variant, {'x':.5, 'y':.5} if name == 'custom' else name)
+                    try:
+                        boxes = placements(page, variant, center)
+                    except ValueError:
+                        continue  # This layout does not fit this particular sheet.
+                    layouts[name] = {part:[r.x0/w, r.y0/h, r.x1/w, r.y1/h] for part,r in boxes.items()}
+                scale = min(1500/max(w,h), 2)
+                png = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False).tobytes('png')
+                print(json.dumps({'layouts':layouts, 'image':base64.b64encode(png).decode('ascii')}))
+            return
+        position = json.loads(argv[5]) if len(argv) > 5 else 'configured'
+        center = apply_position(settings, position)
+        seal, label = load_seal()
+        stamps = prepare_stamps(settings, seal, label, date.fromisoformat(argv[4]))
+        with fitz.open(argv[2]) as doc:
+            stamp_document(doc, settings, stamps, center=center)
+            if len(argv)>6:
+                edition=json.loads(Path(argv[6]).read_text(encoding='utf-8'))
+                items=edition.get('pages')
+                if items is not None and len(items)!=len(doc):raise ValueError('页版本与签署页数不一致。')
+                labels=[items[i]['label'] if items else edition['label'] for i in range(len(doc))]
+                for page,version_label in zip(doc,labels):
+                    mark_page_edition(page,version_label)
+                doc.set_page_labels([dict(startpage=i,prefix=f'{i+1} - {value}',style='') for i,value in enumerate(labels)])
+            doc.save(argv[3], garbage=2, deflate=True)
+        verified = verify_stamped_pages(argv[2], argv[3], settings, center)
+        print(json.dumps(dict(pages=verified, verified_pages=verified, date=stamps.day.isoformat(), seal=stamps.seal_sha256,
+                              config=hashlib.sha256(config).hexdigest(), position=position)))
     elif command == "sign":
         sign(argv[2], argv[3], argv[4])
     elif command == "merge":
@@ -570,6 +752,10 @@ def main(argv):
         split(argv[2], argv[3], argv[4])
     elif command == "info":
         info(argv[2])
+    elif command == 'text-pdf':
+        text_pdf(argv[2], argv[3])
+    elif command == 'image-pdf':
+        image_pdf(argv[2], argv[3])
     else:
         raise SystemExit("用法：pdf_tools.py seal|render|stamp|sign|merge|optimize|split|info ...")
 

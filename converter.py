@@ -40,7 +40,7 @@ JOBS, PAGES, SEAL = DATA / 'jobs', DATA / 'pages', DATA / 'seal.png'
 BUNDLES = DATA / 'bundles'
 CONFIG = DATA / 'converter.json'
 PDF_PYTHON = Path(os.environ.get('DESK_PDF_PYTHON',sys.executable))
-PDF_VENDOR = Path(os.environ.get('DESK_PDF_VENDOR') or ROOT.parent / 'PDF运行库')
+PDF_VENDOR = ROOT.parent / 'PDF运行库'
 KERNEL_VERSION = HOME / 'app_version.py'
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 # One sheet of a hundred may be big; the cap only guards the server, and a PDF
@@ -65,11 +65,15 @@ BATCH_BYTES = int(os.environ.get('CAD_BATCH_BYTES', 120 * 1024 * 1024))
 _lock = threading.Lock()
 _cad = threading.Lock()  # one hidden CAD instance at a time
 _render = threading.RLock()
+_preview_locks = [threading.Lock() for _ in range(32)]
+_preview_slots = threading.BoundedSemaphore(2)
 _queued: set[tuple[int, int]] = set()
+_queued_card_previews: set[tuple[str, int, int]] = set()
 _db_path: Path | None = None
 _started = False
 _cad_queue: queue.Queue = queue.Queue()
 _doc_queue: queue.Queue = queue.Queue()
+_card_preview_queue: queue.Queue = queue.Queue(maxsize=128)
 
 
 class Failure(Exception):
@@ -231,6 +235,78 @@ def _run(args, timeout=120):
         return {}
 
 
+def preview_document(filename: str, contents: bytes) -> tuple[str, bytes]:
+    """Return an authorized card file as PDF bytes, converting when needed."""
+    suffix = Path(filename).suffix.lower()
+    if suffix == '.pdf':
+        if not contents.startswith(b'%PDF-'):
+            raise Failure('文件没有有效的 PDF 文件头，请核对原文件。')
+        return filename, contents
+
+    supported = {'.dwg', '.doc', '.docx', '.xls', '.xlsx', '.xlsm',
+                 '.csv', '.txt', '.jpg', '.jpeg', '.png'}
+    if suffix not in supported:
+        raise Failure('此文件格式暂不支持在线预览，请下载原文件查看。')
+    token = hashlib.sha256(suffix.encode('ascii') + b'\0' + contents).hexdigest()
+    cache = DATA / 'file-previews' / f'{token}.pdf'
+    if cache.is_file() and cache.stat().st_size and cache.read_bytes().startswith(b'%PDF-'):
+        return f'{Path(filename).stem}.pdf', cache.read_bytes()
+
+    preview_lock = _preview_locks[int(token[:8], 16) % len(_preview_locks)]
+    with preview_lock, _preview_slots:
+        if cache.is_file() and cache.stat().st_size and cache.read_bytes().startswith(b'%PDF-'):
+            return f'{Path(filename).stem}.pdf', cache.read_bytes()
+        work = DATA / 'tmp' / f'file-preview-{uuid.uuid4().hex}'
+        work.mkdir(parents=True, exist_ok=False)
+        source, target = work / f'input{suffix}', work / 'preview.pdf'
+        try:
+            source.write_bytes(contents)
+            if suffix == '.dwg':
+                ready, reason = available()
+                if not ready:
+                    raise Failure(f'DWG 转 PDF 未就绪：{reason}')
+                with _cad:
+                    pdf = convert_dwg(source, work / 'cad')
+                target.write_bytes(pdf.read_bytes())
+            elif suffix in {'.doc', '.docx', '.xls', '.xlsx', '.xlsm'}:
+                if not PYTHON.is_file():
+                    raise Failure('Office 转 PDF 运行时未安装，无法生成此文件的预览。')
+                worker = ROOT / 'office_pdf_worker.py'
+                try:
+                    completed = subprocess.run(
+                        [str(PYTHON), str(worker), str(source), str(target)], cwd=str(ROOT),
+                        capture_output=True, timeout=300, creationflags=NO_WINDOW,
+                        env=_worker_env(),
+                    )
+                except subprocess.TimeoutExpired as exc:
+                    raise Failure('Office 转 PDF 超过 5 分钟，请检查主机上的 Word/Excel 状态后重试。') from exc
+                text = completed.stdout.decode('utf-8', 'replace').strip()
+                if completed.returncode:
+                    detail = completed.stderr.decode('utf-8', 'replace').strip().splitlines()
+                    message = detail[-1] if detail else text or 'Office 没有生成 PDF。'
+                    raise Failure(f'Office 转 PDF 失败：{message[:240]}')
+            else:
+                command = 'image-pdf' if suffix in {'.jpg', '.jpeg', '.png'} else 'text-pdf'
+                try:
+                    _run([command, source, target], timeout=180)
+                except (Failure, OSError, subprocess.SubprocessError) as exc:
+                    raise Failure(f'文件转 PDF 失败：{exc}') from exc
+            if not target.is_file() or target.stat().st_size < 8:
+                raise Failure('转换器未生成有效的 PDF 文件。')
+            pdf = target.read_bytes()
+            if not pdf.startswith(b'%PDF-'):
+                raise Failure('转换器输出不是有效 PDF。')
+            if len(pdf) > MAX_PDF:
+                raise Failure(f'预览 PDF 超过 {MAX_PDF // 1024 // 1024} MB。')
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            staged = cache.with_name(cache.name + f'.{uuid.uuid4().hex}.tmp')
+            staged.write_bytes(pdf)
+            staged.replace(cache)
+            return f'{Path(filename).stem}.pdf', pdf
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+
+
 def seal_image() -> Path:
     path = Path(os.environ.get('DESK_SEAL_FILE') or DATA/'controlled-seal.png')
     if not path.is_file():
@@ -289,9 +365,7 @@ def _kill(folder):
 def _supervise(folder, timeout):
     """Poll the worker so a modal CAD dialog cannot hang a request forever."""
     log = (folder / 'worker.log').open('wb')
-    # AutoCAD 2024 的 COM 接口要多一层适配，走单独的启动脚本；其他 CAD 照旧。
-    worker = ROOT / 'cad_autocad_worker.py' if _read_status(folder).get('cadEngine', {}).get('family') == 'autocad' else WORKER
-    process = subprocess.Popen([str(PYTHON), '-B', str(worker), str(folder)], cwd=str(HOME),
+    process = subprocess.Popen([str(PYTHON), str(WORKER), str(folder)], cwd=str(HOME),
                                stdout=log, stderr=log, creationflags=NO_WINDOW,
                                env=_worker_env())
     started = time.monotonic()
@@ -436,6 +510,24 @@ def page_files(key: str) -> list[Path]:
     return sorted(folder.glob('page-*.png')) if folder.is_dir() else []
 
 
+def page_image(page: Path, thumbnail: bool) -> bytes:
+    if not thumbnail:
+        return page.read_bytes()
+    target = page.with_name('thumb-' + page.name)
+    if not target.is_file():
+        from PIL import Image
+        tmp = target.with_suffix('.' + uuid.uuid4().hex + '.tmp')
+        try:
+            with Image.open(page) as image:
+                image.thumbnail((224, 132), Image.Resampling.LANCZOS)
+                image.save(tmp, 'PNG')
+            if not target.exists():
+                tmp.replace(target)
+        finally:
+            tmp.unlink(missing_ok=True)
+    return target.read_bytes()
+
+
 def drop_pages(db_path, drawing_id, version, keep='') -> None:
     """同一版图纸只留一套分页图：签名一变，旧图就是错的。"""
     token = hashlib.sha1(str(Path(db_path).resolve()).encode('utf-8')).hexdigest()[:8]
@@ -448,25 +540,38 @@ def drop_pages(db_path, drawing_id, version, keep='') -> None:
             shutil.rmtree(folder, ignore_errors=True)
 
 
-def stamp(pdf: bytes, page, cx: float, cy: float, size: float) -> bytes:
-    """Return a new PDF with the seal embedded.
+def stamp_preview(pdf, page):
+    scratch = DATA / 'tmp'
+    scratch.mkdir(parents=True, exist_ok=True)
+    source = scratch / f'stamp-preview-{uuid.uuid4().hex}.pdf'
+    try:
+        source.write_bytes(pdf)
+        return _run(['stamp-preview', source, page])
+    finally:
+        source.unlink(missing_ok=True)
 
-    ``page`` is a 0-based page number or one of ``all`` / ``first`` / ``last``;
-    the whole set is stamped in one pass so a package does not spawn one
-    subprocess per page.
-    """
+
+def stamp(pdf: bytes, day: str, position='configured',edition=None) -> tuple[bytes, dict]:
+    """Apply the department's two stamps to every page of a signed PDF."""
     scratch = DATA / 'tmp'
     scratch.mkdir(parents=True, exist_ok=True)
     token = uuid.uuid4().hex
     src, dst = scratch / f'in-{token}.pdf', scratch / f'out-{token}.pdf'
+    metadata=scratch / f'edition-{token}.json'
     try:
         src.write_bytes(pdf)
-        _run(['stamp', str(src), str(dst), page, f'{cx:.5f}', f'{cy:.5f}', f'{size:.5f}',
-              str(seal_image())], timeout=600)
-        return dst.read_bytes()
+        args=['department-stamp',src,dst,day,json.dumps(position)]
+        if edition:
+            metadata.write_text(json.dumps(edition),encoding='utf-8')
+            args.append(metadata)
+        receipt = _run(args, timeout=600)
+        if not receipt.get('pages') or receipt.get('date') != day or receipt.get('position') != position:
+            raise Failure('盖章引擎未返回本次逐页用章记录。')
+        return dst.read_bytes(), receipt
     finally:
         src.unlink(missing_ok=True)
         dst.unlink(missing_ok=True)
+        metadata.unlink(missing_ok=True)
 
 
 def sign(pdf: bytes, entries) -> tuple[bytes, dict]:
@@ -537,6 +642,46 @@ def _start_workers() -> None:
         _started = True
         for lane, name in ((_cad_queue, 'cad'), (_doc_queue, 'doc')):
             threading.Thread(target=_loop, args=(lane,), name=f'convert-{name}', daemon=True).start()
+        threading.Thread(target=_card_preview_loop, name='convert-card-preview', daemon=True).start()
+
+
+def enqueue_card_preview(db_path, file_id: int, version: int) -> bool:
+    """Pre-convert uploaded DWG card files without holding the upload request."""
+    _start_workers()
+    key = (str(Path(db_path).resolve()), int(file_id), int(version))
+    with _lock:
+        if key in _queued_card_previews:
+            return False
+        try:
+            _card_preview_queue.put_nowait(key)
+        except queue.Full:
+            return False
+        _queued_card_previews.add(key)
+    return True
+
+
+def _card_preview_loop():
+    while True:
+        db_path, file_id, version = _card_preview_queue.get()
+        key = (db_path, file_id, version)
+        try:
+            import workflow as wf
+            with wf.database(db_path) as db:
+                row = db.execute('SELECT filename,contents FROM project_file_versions WHERE file_id=? AND version=?',
+                                 (file_id,version)).fetchone()
+                if row:
+                    filename,contents=row['filename'],bytes(row['contents'])
+                else:
+                    filename=contents=None
+            if filename is not None:
+                preview_document(filename,contents)
+        except Exception as exc:  # noqa: BLE001 - opening the preview retries this conversion
+            print(f'Card DWG preview conversion failed ({file_id} v{version}): {type(exc).__name__}: {exc}',
+                  file=sys.stderr)
+        finally:
+            with _lock:
+                _queued_card_previews.discard(key)
+            _card_preview_queue.task_done()
 
 
 def _loop(lane) -> None:

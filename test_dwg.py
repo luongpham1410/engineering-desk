@@ -8,7 +8,7 @@ import time
 import unittest
 
 from pdf_tools import fitz
-from test_workflow import Client
+from test_workflow import Client, prepared_designer
 import workflow as wf
 
 
@@ -46,6 +46,8 @@ class DwgUpload(unittest.TestCase):
                                                            reviewer_id=3, approver_id=1, stamper_id=5))['id']
                     task = call(owner, 'tasks', dict(project_id=project, title='CAD QA', due_at='2099-12-01', assignee_ids=[4]))['id']
                     call(designer, f'tasks/{task}/receive', {})
+                    with wf.database(db, True) as conn:
+                        prepared_designer(conn, project, 4)
                     drawing = call(designer, f'drawings/batch?project={project}&checker=2',
                                    upload=(sample.name, '', content))['drawing_id']
                     path = f'drawings/{drawing}'

@@ -1,0 +1,499 @@
+/* Engineering Desk, version 60: the Tasks page, the task window and the shell details (v60-tasks.js).
+   The components are version 59's own (refine.css, desk.css); this file holds only what V2's data adds. */
+
+/* An empty count does not draw a badge. */
+.tk6-work .tk-n:empty{display:none}
+/* Personal task progress on a card and in the checklist: version 59's small bar with its figure. */
+.tk6-work .kb-doc .pg{width:56px;flex:none}
+.tk6-work .tk-progress{margin:6px 0 0}
+/* "我的临时任务" section head: the clock in place of a cover. */
+.kb-pj .tk6-own-ico{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:6px;background:var(--bg-F0F1F2);color:var(--fg-505258)}
+.kb-pj .tk6-own-ico svg{width:16px;height:16px}
+/* Calendar: tasks with no due date, one line under the grid. */
+.tk6-undated{margin:12px 0 0}
+.tk6-undated .text-button{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.tk6-undated svg{width:16px;height:16px}
+.tk6-day{display:grid;gap:6px}
+.tk6-day .cal-item{max-width:none}
+
+/* Task window: the design steps of a WBS task, rows as in the subtask list. */
+.tk6-steps .sub-list{padding:0}
+.tk6-steps .tk6-phase{margin:0;padding:8px 12px 4px;font-size:12px;font-weight:600;color:var(--muted)}
+.tk6-steps .tk6-phase:not(:first-child){border-top:1px solid var(--ln-E4E5E7)}
+.tk6-steps ul{list-style:none;margin:0;padding:0}
+.tk6-step{display:grid;grid-template-columns:20px minmax(0,1fr) auto 64px;align-items:center;gap:10px;min-height:36px;padding:0 12px;font-size:13px}
+.tk6-step+.tk6-step{border-top:1px solid var(--ln-E4E5E7)}
+.tk6-step .st-ico,.tk6-step .fp-skip{justify-self:center}
+.tk6-step .sub-title{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tk6-step-st{font-size:12px;color:var(--muted);text-align:right;white-space:nowrap}
+.tk6-step-st[data-k=late]{color:var(--red)}
+.tk6-step-st[data-k=done]{color:var(--muted)}
+.tk6-step.is-done .sub-title{color:var(--muted)}
+/* Personal task progress: the figure and bar in the head, the slider under it. */
+.tk6-prog h3{display:flex;align-items:center;gap:12px}
+.tk6-prog h3 .sub-meter{display:inline-flex;align-items:center;gap:8px;margin-left:auto;font-size:13px}
+.tk6-prog h3 .sub-meter .pg{width:120px}
+.tk6-prog input[type=range]{width:100%;margin:4px 0 0;accent-color:var(--blue)}
+.dl-side .tk6-due{display:inline-flex;align-items:center;gap:6px}
+/* The quick subtask row in the side panel: the assignee list beside the date, as version 59's combo. */
+:root:root[data-theme] dialog.dk-peek .sub-new>select{flex:1 1 150px;min-width:130px}
+/* With a "back" crumb the side panel head keeps the title at full width: the crumb takes its own line. */
+:root:root[data-theme] dialog.tk6-peek .dialog-head>.dialog-crumb{flex:0 1 auto;max-width:calc(100% - 8px);margin:0 100% 4px 0}
+
+/* ---------- Round three: tables that a person can widen ---------- */
+/* One line per row: the name is cut with an ellipsis (the whole name is its tooltip); widen the column to read more. */
+:root:root[data-theme] .tk6-work .table.tt.tk6-tt{min-width:966px}
+:root:root[data-theme] .tk6-work .table.tt.tk6-dt{min-width:976px}
+:root:root[data-theme] .tk6-work .table.tt .tt-line>.text-button{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tk6-work .table.tt td,.tk6-work .table.tt th{font-variant-numeric:tabular-nums}
+.tk6-work .table.tt tbody td{height:44px;padding-top:0;padding-bottom:0}
+.tk6-none{font-size:13px;color:var(--faint)}
+/* Cross-team requests: the request with its project under it, then the people, the date, my part and the status. */
+.tk6-dt-name{display:grid;min-width:0}
+.tk6-dt-name>.text-button{justify-self:start;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tk6-dt-name>small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:16px;color:var(--muted)}
+:root:root[data-theme] .tk6-work .table.tk6-dt tbody td{height:52px}
+.tk6-dt .tk6-th{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tk6-parts{display:inline-flex;flex-wrap:nowrap;gap:4px;overflow:hidden}
+/* Design steps of a WBS task: dates in one format; an open step past its date is red, the state beside it says why. */
+.tk6-step .due.tk6-late{color:var(--red)}
+.tk6-step .sub-due{font-variant-numeric:tabular-nums}
+
+/* ---------- Table view by project (made for many tasks) ----------
+   The table scrolls inside its box with the column heads fixed; a section head folds its rows. */
+.tk6-tbar{display:flex;align-items:center;gap:12px;margin:0 0 8px;font-size:13px;color:var(--muted)}
+.tk6-tbar .grow{flex:1}
+:root:root[data-theme] .tk6-work .tk6-tt-wrap{max-height:calc(100dvh - 232px);overflow:auto;overscroll-behavior:contain}
+:root:root[data-theme] .tk6-work .table.tt.tk6-grouped{min-width:920px;border-collapse:separate;border-spacing:0}
+:root:root[data-theme] .tk6-grouped thead th{position:sticky;top:0;z-index:2;background:var(--raised);box-shadow:inset 0 -1px 0 var(--hair)}
+:root:root[data-theme] .tk6-work .tk6-grouped tbody td{height:36px;padding-block:0;border-bottom:1px solid var(--hair)}
+.tk6-grouped td.tt-key{padding-right:0}
+.tk6-grouped .tt-key .jc-key{min-width:0}
+.tk6-grouped .tk6-th{font-size:12px;color:var(--muted);font-weight:600}
+.tk6-grouped tr.is-done .tt-title .text-button{color:var(--muted)}
+.tk6-date{font-size:13px;color:var(--text);font-variant-numeric:tabular-nums}
+.tk6-pct{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tk6-pct .pg{width:56px;flex:none}
+.tk6-pct>span:last-child{min-width:32px;text-align:right}
+/* Section head: a full-width button over the row. */
+:root:root[data-theme] .tk6-grouped tr.tk6-sec-head>th{height:44px;padding:0;background:var(--bg-F8F8F8);border-bottom:1px solid var(--hair);text-align:left;font-weight:400}
+.tk6-grouped tbody+tbody tr.tk6-sec-head>th{border-top:8px solid var(--panel)}
+.tk6-sec-btn{display:flex;align-items:center;gap:10px;width:100%;height:44px;padding:0 16px 0 10px;border:0;background:none;color:var(--text);font:inherit;font-size:13px;text-align:left;cursor:pointer;position:sticky;left:0}
+.tk6-sec-btn:hover{background:var(--hover)}
+.tk6-sec-btn:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.tk6-sec-btn>svg:first-child{flex:none;width:16px;height:16px;color:var(--muted);transform:rotate(90deg);transition:transform .15s}
+.tk6-sec-btn[aria-expanded=false]>svg:first-child{transform:none}
+.tk6-sec-btn .pj-cv,.tk6-sec-btn .tk6-own-ico{flex:none;width:24px;height:24px;border-radius:4px}
+.tk6-sec-btn .tk6-own-ico{display:inline-grid;place-items:center;background:var(--bg-F0F1F2);color:var(--fg-505258)}
+.tk6-sec-btn .tk6-own-ico svg{width:14px;height:14px}
+.tk6-sec-btn strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600}
+.tk6-sec-btn .mono{flex:none;font-size:12px;color:var(--muted)}
+.tk6-sec-pg{display:inline-flex;align-items:center;gap:8px;margin-left:auto;flex:none;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tk6-sec-pg .pg{width:96px}
+.tk6-grouped tr.tk6-more td{height:36px;padding-left:16px}
+:root:root[data-theme] .tk6-grouped .row-link .tt-title .text-button{color:var(--text);font-weight:400}
+:root:root[data-theme] .tk6-grouped .row-link:hover .tt-title .text-button{color:var(--blue)}
+:root:root[data-theme] .tk6-grouped tr.is-done .tt-title .text-button{color:var(--muted)}
+/* Resizable heads: the grab zone is placed against the head cell (the helper sets this only on cells it can measure). */
+.tk6-work .table.tt thead th.v6-rz-cell:not([style*=sticky]){position:relative}
+:root:root[data-theme] .tk6-grouped thead th.v6-rz-cell{position:sticky}
+
+/* ---------- Standard drawings (通用图检索) ---------- */
+/* Reached from the sidebar, so the "back to Toolbox" link V2 puts above every tool is not shown here. */
+.main:has(>.gl6)>.toolbox-back,.main>.toolbox-back:has(+.gl6){display:none}
+.gl6 .page-head .page-actions{display:flex;gap:8px}
+:root:root[data-theme] .gl6 .general-panel{display:grid;height:calc(100dvh - 176px);min-height:420px;padding:0;overflow:hidden}
+:root:root[data-theme] .gl6 .general-panel iframe{width:100%;height:100%;border:0;background:var(--bg-FFF)}
+.gl6-wait{display:flex;align-items:center;justify-content:center;gap:10px;font-size:13px;color:var(--muted)}
+.gl6-wait[hidden],.gl6-down[hidden]{display:none}
+.gl6-down{align-self:center;justify-self:center;display:grid;justify-items:center;gap:8px;max-width:520px;padding:32px 24px;text-align:center}
+.gl6-down .hq-ico{display:grid;place-items:center;width:40px;height:40px;border-radius:8px;background:var(--bg-F0F1F2);color:var(--muted)}
+.gl6-down .hq-ico svg{width:20px;height:20px}
+.gl6-down strong{font-size:16px;font-weight:600;color:var(--text)}
+.gl6-down p{margin:0;font-size:13px;line-height:20px;color:var(--muted)}
+.gl6-steps{margin:4px 0;padding:12px 16px 12px 32px;border-radius:6px;background:var(--bg-F8F8F8);font-size:13px;line-height:20px;color:var(--text);text-align:left}
+.gl6-steps code,.gl6-why code{font-size:12px;overflow-wrap:anywhere}
+.gl6-why{display:grid;gap:2px;margin:0 0 8px}
+.gl6-why span{font-size:12px;color:var(--faint)}
+.gl6-why code{color:var(--muted)}
+
+/* Review round. Assign task, separate tasks: each chosen person's own fields read as one quiet card headed by the
+   name in body text, not a blue legend on a frame, so the tree on the left stays the one list of who is chosen. */
+:root[data-theme] .dispatch-detail .dispatch-fields[data-person]{border-color:var(--hair);border-radius:8px;padding:8px 14px 14px;background:var(--bg-F8F8F8)}
+:root[data-theme] .dispatch-detail .dispatch-fields[data-person]>legend{float:left;width:100%;margin:0 0 8px;padding:4px 0 0;color:var(--text);font-size:13px;font-weight:600}
+:root[data-theme] .dispatch-detail .dispatch-fields[data-person]>legend+*{clear:both}
+
+/* Round four. V2 puts the completion box on every card at all times, so a task is ticked off from the board in one
+   click. The box stays visible (quiet border at rest, version 59's box); a card the viewer may not update has none. */
+:root[data-theme] .tk-card.jc .jc-done{opacity:1}
+:root[data-theme] .tk-card.jc .jc-done:not([aria-pressed=true]){border-color:var(--ln-8C8F97);background:var(--bg-FFF);color:transparent}
+:root[data-theme] .tk-card.jc .jc-done:not([aria-pressed=true]):hover{border-color:var(--fg-1868DB);color:var(--fg-1868DB)}
+
+/* Round five (Members cards): the role and team line wraps instead of being cut. */
+.dkm-id small{white-space:normal;overflow:visible;text-overflow:clip}
+/* Round five: the list states a row's status in quiet words; one row height for every row */
+.ck-state{font-size:12.5px;color:var(--muted);white-space:nowrap}
+:root[data-theme] .ck-row{min-height:60px}
+/* Tasks calendar: a title gets two lines before it is cut (the tooltip keeps the whole name) */
+:root[data-theme] .tk6-cal .cal-cell>.cal-item:not(.is-card){flex:none;height:auto !important;min-height:22px;align-items:flex-start;padding-top:3px;padding-bottom:3px}
+:root[data-theme] .tk6-cal .cal-cell>.cal-item:not(.is-card) svg{margin-top:2px}
+:root[data-theme] .tk6-cal .cal-cell>.cal-item:not(.is-card)>.ci-t{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:16px;overflow-wrap:anywhere}
+.tk6-dt-note{display:flex;align-items:center;gap:8px;margin:0;padding:10px 16px;border-bottom:1px solid var(--hair);font-size:13px;color:var(--muted)}
+.tk6-dt-note svg{flex:none;width:14px;height:14px}
+dialog .personal-progress[hidden]{display:none}
+
+/* ---------- Round five, phase 3 ---------- */
+/* The task side panel opens under the top bar and keeps the width it was dragged to; its left edge is the grip. */
+:root:root[data-theme] dialog.dk-peek.tk6-peek{top:var(--tk6-top,48px);height:calc(100dvh - var(--tk6-top,48px));width:var(--tk6-pw,clamp(440px,42vw,540px));max-width:calc(100vw - 16px)}
+dialog:not(.tk6-peek)>.tk6-grip{display:none}
+.tk6-grip{position:absolute;top:0;bottom:0;left:0;z-index:3;width:7px;cursor:col-resize;touch-action:none}
+.tk6-grip::after{content:"";position:absolute;top:0;bottom:0;left:0;width:2px;background:transparent;transition:background var(--t-fast,.12s)}
+.tk6-grip:hover::after,.tk6-grip:focus-visible::after,dialog.is-sizing>.tk6-grip::after{background:var(--action,var(--blue))}
+.tk6-grip:focus-visible{outline:none}
+dialog.is-sizing{user-select:none;transition:none}
+
+/* Toolbar: the three views carry their names; below about 1100 px of page the toolbar takes two rows (scope and
+   search first, views, Filter and Display under them) instead of squeezing the search into an icon. */
+.tk6-work{container-type:inline-size}
+:root:root[data-theme] .tk6-work .seg.vw button[aria-pressed=false]>span{display:inline}
+:root:root[data-theme] .tk6-work .seg.vw button[aria-pressed=false]{padding:0 10px}
+/* Scope and search on the left, views, Filter and Display on the right; when they do not fit side by side the right
+   group moves to a second row as a whole (the search keeps at least 220 px). */
+:root:root[data-theme] .tk6-work .view-tools.vt-one{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+:root:root:root[data-theme] .tk6-work .vt-one .vt-left{flex:1 1 auto;flex-wrap:wrap}
+:root:root:root[data-theme] .tk6-work .vt-one .vt-left>.search{flex:1 1 220px;min-width:220px;max-width:360px}
+:root:root[data-theme] .tk6-work .vt-one .vt-right{flex:0 0 auto;flex-wrap:nowrap;margin-left:auto}
+@container (max-width:600px){
+  :root:root[data-theme] .tk6-work .vt-one .vt-left{flex-wrap:wrap}
+  :root:root[data-theme] .tk6-work .seg.vw button[aria-pressed=false]>span{display:none}
+}
+
+/* Board: empty Not started and Done columns fold to their head; the count shows only when it is not zero. Column
+   surfaces are version 59's (refine.css section 58: neutral, soft blue, soft green). */
+:root:root[data-theme] .tk6-work .kb[data-board=tasks]{grid-template-columns:var(--kb-cols,repeat(3,minmax(204px,380px)))}
+:root:root[data-theme] .tk6-work .kb-col.is-folded{align-self:start}
+:root:root[data-theme] .tk6-work .kb-col.is-folded>header .kb-name{color:var(--muted)}
+:root:root[data-theme] .tk6-work .kb-col.is-folded>ul{min-height:0;padding:0}
+:root:root[data-theme] .tk6-work .kb-col.is-folded.over>ul{min-height:56px;padding:0 0 8px}
+.tk6-work .kb-pj .grow{flex:1}
+.tk6-work .kb-pj .kb-pjpct{margin-left:auto}
+.tk6-work .kb-pj-add{flex:none;width:28px;height:28px;color:var(--muted)}
+.tk6-work .kb-pj-add:hover{color:var(--text)}
+/* Card tags: the linked step with its state glyph; a file waiting for me in amber, others grey. */
+.tk6-work .chip.tk6-node{display:inline-flex;align-items:center;gap:5px;max-width:100%}
+.tk6-work .chip.tk6-node>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tk6-work .chip.tk6-node .st-ico,.tk6-work .chip.tk6-node .fp-skip{flex:none;width:10px;height:10px}
+/* Round six: a card's date is version 59's date chip (refine.css: framed, red frame when late); a checklist row keeps
+   the same words without the frame, as version 59's checklist. */
+:root:root[data-theme] .tk6-work .ck-due .due{display:inline-flex;align-items:center;gap:4px;height:auto;padding:0;border:0;border-radius:0;background:none;box-shadow:none;font-size:12px;font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
+:root:root[data-theme] .tk6-work .ck-due .due svg{width:12px;height:12px}
+:root:root[data-theme] .tk6-work .ck-due .due.late{color:var(--red);font-weight:500}
+.tk6-work .kb-card h4{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.tk6-work .tk6-new .kb-card,.tk6-work article.tk6-new{animation:tq-new 1.6s ease-out}
+
+/* ---------- Round five, second fix pass ---------- */
+/* Board: one set of columns for the whole board (equal widths, folds decided once), so the sections share their
+   column edges. An empty column keeps the neutral surface and says so in one quiet line; no tint, no empty box. */
+:root:root[data-theme] .tk6-work .kb-col.is-empty>header .kb-name{color:var(--muted)}
+:root:root[data-theme] .tk6-work .kb-col.is-empty>ul{min-height:0}
+:root:root[data-theme] .tk6-work .kb-col.is-empty.over>ul{min-height:56px}
+:root:root[data-theme] .tk6-work .kb-none.tk6-none{padding:0 4px 6px;font-size:12.5px;line-height:18px;color:var(--muted);list-style:none}
+:root:root[data-theme] .tk6-work .kb-col.over .tk6-none{display:none}
+.tk6-own-none{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:0;padding:4px 0 8px;font-size:13px;color:var(--muted)}
+.tk6-own-none .text-button{display:inline-flex;align-items:center;gap:4px;font-size:13px}
+.tk6-own-none .text-button svg{width:14px;height:14px}
+/* The open task panel does not cover the board: the Tasks page gives back the panel's width and the board reflows. */
+:root:root[data-theme] body.tk6-peeking main:has(>.tk6-work, .tk6-work){padding-right:calc(var(--tk6-peek-w,540px) + 20px);transition:padding-right .18s cubic-bezier(.2,.8,.2,1)}
+:root:root[data-theme] body.tk6-peeking .tk6-work{--tk6-col-min:136px;--tk6-fold-w:108px}
+:root:root[data-theme] body.tk6-peeking .tk6-work .kb-card{padding:10px}
+@media (prefers-reduced-motion:reduce){:root:root[data-theme] body.tk6-peeking main{transition:none}}
+:root:root[data-theme] body.tk6-peeking .tk6-work .kb-card h4{-webkit-line-clamp:3}
+:root:root[data-theme] body.tk6-peeking .tk6-work .kb-pj .kb-pjpct .pg{display:none}
+/* Toolbar: the left group (scope and search) grows from 320 px, the search from 160 px, so scope, search, views,
+   Filter and Display share one row at 1280 px and the right group moves under them only when there is no room. */
+:root:root:root[data-theme] .tk6-work .vt-one .vt-left{flex:1 1 320px;min-width:0;flex-wrap:wrap}
+:root:root:root[data-theme] .tk6-work .vt-one .vt-left>.seg{flex:none}
+:root:root:root[data-theme] .tk6-work .vt-one .vt-left>.search{flex:1 1 160px;min-width:160px;max-width:360px}
+/* Bell: the name and what happened read as one sentence that wraps after the name; a task name gets two lines. */
+:root:root[data-theme] .nt-line{display:block;line-height:20px}
+:root:root[data-theme] .nt-line>b{margin-right:6px}
+:root:root[data-theme] .nt-line>.wait{margin-left:6px}
+:root:root[data-theme] .nt-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere}
+:root:root[data-theme] body.tk6-peeking .tk6-work .kb-pj>.mono{display:none}
+.tk6-work .kb-card .kb-chips>.chip{max-width:100%;min-width:0}
+.tk6-work .kb-card .kb-chips>.chip>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* The same rule in every look (v60.css gives the tech look's left group a whole row; the Tasks toolbar fits one). */
+:root:root:root:root[data-theme] .tk6-work .view-tools.vt-one>.vt-left.vt-left{flex:1 1 320px;min-width:0}
+
+/* ---------- Round five, third fix pass ---------- */
+/* Board: an empty column folds to its head the same way in every section. */
+:root:root:root[data-theme] .tk6-work .kb-col.is-folded{align-self:start}
+:root:root:root[data-theme] .tk6-work .kb-col.is-folded>header{padding-bottom:10px}
+:root:root:root[data-theme] .tk6-work .kb-col.is-folded>ul{min-height:0;padding:0}
+:root:root:root[data-theme] .tk6-work .kb-col.is-folded.over>ul{min-height:56px;padding:0 0 8px}
+/* With the task panel open the board keeps readable columns (at least 200 px) and scrolls sideways inside its own
+   box when the three do not fit; the page itself never scrolls sideways. */
+:root:root:root[data-theme] body.tk6-peeking .tk6-work{--tk6-col-min:200px;--tk6-fold-w:112px}
+:root:root:root[data-theme] .tk6-work .kb[data-board=tasks]{overflow-x:auto;overscroll-behavior-x:contain}
+:root:root:root[data-theme] body.tk6-peeking .tk6-work .kb-card h4{-webkit-line-clamp:2}
+/* Requests: the task name takes two lines before it is cut; dates and overdue in the list's one style. */
+:root:root[data-theme] .tk6-dt-name>.text-button{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere;text-align:left;line-height:18px}
+:root:root[data-theme] .tk6-work .table.tk6-dt tbody td{height:auto;min-height:52px;padding-top:8px;padding-bottom:8px}
+.tk6-dt .tk6-late{color:var(--red);font-weight:500;font-variant-numeric:tabular-nums}
+.tk6-dt .tk6-date{font-variant-numeric:tabular-nums}
+/* Cross-team request window: a status sentence, the stages without a box, the requester's words, then the facts. */
+.dp-body .dp-say{display:flex;align-items:flex-start;gap:10px;margin:0 0 16px}
+.dp-body .dp-say>.tag{flex:none;margin-top:1px}
+.dp-body .dp-say>p{margin:0;font-size:14px;line-height:22px;font-weight:600;color:var(--text)}
+:root:root[data-theme] .dp-body .tk-steps.dp-steps{margin:0 0 12px;padding:0 0 14px;border:0;border-bottom:1px solid var(--hair);border-radius:0;background:none;box-shadow:none}
+:root:root[data-theme] .dp-body .dp-next{margin:0 0 16px;padding:0;border:0;background:none;font-size:13px;line-height:20px;color:var(--fg-505258)}
+.dp-body .dp-words{margin:0 0 16px}
+.dp-body .dp-words>h3{margin:0 0 4px;font-size:12px;font-weight:600;color:var(--muted)}
+.dp-body .dp-words>p{margin:0;font-size:14px;line-height:22px;color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere}
+.dp-body .dp-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px;margin:0 0 16px;padding:12px 16px;border-radius:6px;background:var(--bg-F8F8F8)}
+.dp-body .dp-facts>div{display:grid;gap:2px;min-width:0}
+.dp-body .dp-facts dt{font-size:12px;color:var(--muted)}
+.dp-body .dp-facts dd{margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:20px;color:var(--text);font-variant-numeric:tabular-nums}
+.dp-body .dp-decide{margin-top:4px}
+.dp-body .dp-decide>label{display:block;margin:0 0 6px}
+/* Version 59's date field (the Plan's bulk fill): typed text with a calendar button inside its right edge. */
+.tk6-dbox{position:relative;display:block;min-width:0}
+:root:root[data-theme] .tk6-dbox>input[data-tk6-date]{width:100%;padding-right:36px;font-variant-numeric:tabular-nums}
+:root:root[data-theme] .tk6-dcal{position:absolute;top:50%;right:4px;display:grid;place-items:center;width:28px;height:28px;min-height:0;margin-top:-14px;padding:0;border:0;border-radius:4px;background:none;box-shadow:none;color:var(--fg-505258);cursor:pointer}
+:root:root[data-theme] .tk6-dcal:hover{background:var(--bg-F0F1F2);color:var(--fg-292A2E)}
+:root:root[data-theme] .tk6-dcal:focus-visible{outline:2px solid var(--action,var(--blue));outline-offset:-2px}
+.tk6-dcal svg{width:15px;height:15px}
+:root:root[data-theme] .tk6-cal-pick{position:absolute;right:0;bottom:0;width:1px;height:1px;min-height:0;padding:0;border:0;opacity:0;pointer-events:none}
+:root:root[data-theme] .dp-body .tk-steps.dp-steps b,:root:root[data-theme] .dp-body .tk-steps.dp-steps small{background:none}
+:root:root[data-theme] .ck-add>.tk6-dbox{flex:0 0 156px;display:block;width:156px;color:inherit}
+:root:root[data-theme] .ck-add>.tk6-dbox svg{width:15px;height:15px}
+/* The request's stages use the task window's strip: the connector runs between the discs, never behind a label. */
+:root:root[data-theme] .dp-body .tk-steps.is-side{display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:0}
+:root:root[data-theme] .dp-body .tk-steps.is-side li{display:grid;grid-template-columns:20px minmax(0,1fr);grid-template-rows:20px auto auto;column-gap:0;row-gap:2px;align-content:start;padding:0 8px 0 0;overflow:visible}
+:root:root[data-theme] .dp-body .tk-steps.is-side li::after{position:static;grid-column:2;grid-row:1;align-self:center;width:auto;height:2px;margin:0 2px 0 8px}
+:root:root[data-theme] .dp-body .tk-steps.is-side li:last-child::after{display:none}
+:root:root[data-theme] .dp-body .tk-steps.is-side b{grid-column:1/-1;grid-row:2;margin-top:4px;background:none}
+:root:root[data-theme] .dp-body .tk-steps.is-side small{grid-column:1/-1;grid-row:3;justify-content:flex-start;text-align:left}
+
+/* ---------- Round five, integration ---------- */
+/* Task table: the key cell fits its key (no fixed 68 px chip and no 40 px end padding inside an 75 px column). */
+:root:root[data-theme] .tk6-grouped td.tt-key{padding-right:8px}
+:root:root[data-theme] .tk6-grouped td.tt-key .jc-key{width:auto;margin-right:0}
+/* Board sections: a project's name takes up to two lines before it is cut, also while the task panel narrows the board. */
+:root:root[data-theme] .tk6-work h3.kb-pj .kb-pjname>strong{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:20px;overflow:hidden;overflow-wrap:anywhere;text-overflow:clip}
+/* Narrow widths: a person's team line in the assign form wraps. */
+:root:root[data-theme] dialog label.report-person>span>small{white-space:normal;overflow:visible;text-overflow:clip}
+
+/* ---------- Round five, fourth fix pass ---------- */
+/* Task panel open beside the board (1280 px): the three columns share what is left in equal parts and are never cut
+   or scrolled sideways; a card keeps its name (two lines), tags and date with face; the key is in the panel head. */
+:root:root:root:root[data-theme] body.tk6-peeking .tk6-work{--tk6-col-min:0px;--tk6-fold-w:96px}
+:root:root:root:root[data-theme] body.tk6-peeking .tk6-work .kb[data-board=tasks]{overflow-x:visible}
+:root:root:root:root[data-theme] body.tk6-peeking .tk6-work .kb-card>footer>.jc-key{display:none}
+:root:root:root:root[data-theme] body.tk6-peeking .tk6-work .kb-card>footer{justify-content:flex-end}
+:root:root:root:root[data-theme] body.tk6-peeking .tk6-work .kb-col>header{min-width:0}
+:root:root:root:root[data-theme] body.tk6-peeking .tk6-work .kb-col>header .kb-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* The project head gives its name the room the hidden bar leaves (the percentage keeps only its figure). */
+:root:root:root[data-theme] body.tk6-peeking .tk6-work .kb-pj .kb-pjpct{width:auto}
+/* A WBS design task's circle: the same circle as its neighbours, dashed and inert (it completes through its steps). */
+:root:root:root[data-theme] .tk-card.jc .jc-done.tk6-auto{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;border:1.5px dashed var(--ln-8C8F97);background:var(--bg-FFF);color:transparent;cursor:default;box-sizing:border-box}
+:root:root:root[data-theme] .tk-card.jc .jc-done.tk6-auto:hover{border-color:var(--ln-8C8F97);color:transparent}
+:root:root:root[data-theme] .tk-card.jc .jc-done.tk6-auto.is-on{border:0;background:var(--bg-F0F1F2);color:var(--fg-505258)}
+:root:root:root[data-theme] .tk-card.jc .jc-done.tk6-auto svg{width:12px;height:12px}
+/* Beside the open panel the circle stays at the card's top right (round six: the foot carries version 59's framed
+   date chip and the face, which need the card's whole width); the name takes up to three lines beside it. */
+:root:root:root:root[data-theme] body.tk6-peeking .tk6-work .tk-card.jc h4{-webkit-line-clamp:3}
+/* A folded column's head sits on the same line as its neighbours' heads, and its box is as tall as an empty open one. */
+:root:root:root:root[data-theme] .tk6-work .kb-col.is-folded>header{padding-bottom:0}
+:root:root:root:root[data-theme] .tk6-work .kb-col.is-folded>ul{padding:0 0 10px}
+/* Dark mode: a card is the raised surface with a hairline ring, so it stands off the page (its light-mode shadow does
+   not show on a dark ground). The Sketch, Terminal and Paper looks draw their own card edge and keep it. */
+:root:root:root[data-theme=dark]:not([data-skin=hand]):not([data-skin=tech]):not([data-skin=paper]) .tk6-work .kb-card.jc{background:var(--raised);box-shadow:0 0 0 1px var(--hair)}
+:root:root:root[data-theme=dark]:not([data-skin=hand]):not([data-skin=tech]):not([data-skin=paper]) .tk6-work .kb-card.jc:hover{box-shadow:0 0 0 1px var(--line),0 4px 10px #0000004d}
+:root:root:root[data-theme=dark] .tk6-work .tk-card.jc .jc-done:not([aria-pressed=true]):not(.is-on){background:transparent}
+/* Requests below about 960 px of room: the requester and approver columns give way (the viewer's part and the
+   request window still name them), so the table fits without scrolling sideways; the toolbar puts the scope on one
+   row and search with its two filters on the next. */
+.tk6-work .view-tools.vt-one{container:tk6tools/inline-size}
+.tk6-work #results-tasks{container:tk6list/inline-size}
+@container tk6list (max-width:960px){
+  :root:root:root[data-theme] .tk6-work .table.tt.tk6-dt{min-width:0}
+  .tk6-dt :is(th[data-rz=requester],th[data-rz=approver],td.tk6-c-requester,td.tk6-c-approver){display:none}
+}
+@container tk6tools (max-width:960px){
+  :root:root:root:root[data-theme] .tk6-work .vt-left:has(>.bar){flex-wrap:wrap;row-gap:12px}
+  :root:root:root:root[data-theme] .tk6-work .vt-left>.bar{flex:1 1 100%;min-width:0}
+  :root:root:root:root[data-theme] .tk6-work .vt-left>.bar>.bar-left{display:flex;flex-wrap:nowrap;gap:8px;width:100%;min-width:0}
+  :root:root:root:root[data-theme] .tk6-work .vt-left>.bar>.bar-left>.search{flex:1 1 auto;min-width:0;max-width:none}
+  :root:root:root:root[data-theme] .tk6-work .vt-left>.bar>.bar-left>select{flex:0 1 160px;min-width:0}
+}
+/* A returned or withdrawn request's date is history: muted, never red. */
+:root:root:root[data-theme] .tk6-dt .tk6-date.tk6-none{color:var(--muted)}
+/* Bell foot: the way to the whole to-do list on Home, then how long notifications are kept. */
+.nt-foot>.nt-home{font-size:12px;line-height:16px}
+/* With the panel open the page head keeps one row: the guidance line for people who cannot assign steps aside. */
+:root:root:root[data-theme] body.tk6-peeking main:has(.tk6-work) .page-head>div>p{display:none}
+/* A narrow card: the "not acknowledged" tag is cut with an ellipsis inside its frame, never by the card's edge. */
+.tk6-work .kb-card .kb-chips>.rc{display:inline-flex;max-width:100%;min-width:0}
+:root:root[data-theme] .tk6-work .kb-card .kb-chips>.rc>.wait{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Integration: a status word on a card is never cut; in a narrow column (task window open) it wraps instead. */
+:root:root[data-theme] .tk6-work .kb-card .kb-chips>.rc>.wait{white-space:normal;overflow:visible;text-overflow:clip;height:auto;min-height:18px;line-height:18px;padding-top:0;padding-bottom:0}
+:root:root[data-theme] .tk6-work .kb-card .kb-chips>.rc{height:auto;max-height:none;overflow:visible}
+/* Integration: the project under a request title gets two lines before it is shortened, like the title above it. */
+:root:root[data-theme] .tk6-dt-name>small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow:hidden}
+/* Integration: Sketch and Paper type needs a taller line so a project name on the board is not clipped at the foot. */
+:root:root[data-skin=paper] .tk6-work h3.kb-pj .kb-pjname>strong,:root:root[data-skin=hand] .tk6-work h3.kb-pj .kb-pjname>strong{line-height:23px}
+
+/* ---------- Round six: version 59's board surfaces and date chips ---------- */
+/* Beside the open task panel the columns are narrow: the date chip drops its calendar glyph (the frame still says
+   "date") so it and the face share the card's foot, and a file tag wraps instead of being cut. */
+:root:root:root:root[data-theme] body.tk6-peeking .tk6-work .kb-card>footer>.kb-facts{gap:6px}
+:root:root:root:root[data-theme] body.tk6-peeking .tk6-work .kb-card .kb-facts>.due>svg{display:none}
+:root:root:root:root[data-theme] body.tk6-peeking .tk6-work .kb-card .kb-chips>.chip{height:auto;min-height:20px;line-height:18px}
+:root:root:root:root[data-theme] body.tk6-peeking .tk6-work .kb-card .kb-chips>.chip>span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+
+/* ---------- Round six, second pass: soft containers, one chip language, equal columns ----------
+   The board keeps version 59's tinted columns (In progress soft blue, Done soft green, Not started neutral), now with
+   Home's corners (12 px columns, 10 px cards). Dates, file asks and projects on a card are the shared chips
+   (v60.css .v6-chip); a project is marked by its cover. Tables lose their row rules: a header band, spacing and a
+   soft hover, inside one container with Home's edge and shadow. */
+.tk6-work{--tk6-r:var(--v6-r,14px);--tk6-lift:var(--v6-lift,none)}
+:root:root:root[data-theme] .tk6-work .kb[data-board=tasks]{gap:12px;padding:0;overflow:visible}
+:root:root:root[data-theme] .tk6-work .kb[data-board=tasks]>.kb-col{border-radius:12px;padding:0 8px 8px}
+:root:root:root[data-theme] .tk6-work .kb[data-board=tasks]>.kb-col>header{min-height:40px;padding:0 4px}
+:root:root:root[data-theme] .tk6-work .kb[data-board=tasks]>.kb-col>header b{min-width:20px;height:20px;padding:0 7px;border-radius:10px;font-size:12px;line-height:20px;font-weight:600}
+:root:root:root[data-theme] .tk6-work .kb[data-board=tasks] .kb-card.jc{border-radius:10px}
+:root:root:root[data-theme] .tk6-work .kb[data-board=tasks]>.kb-col>ul{gap:8px;padding:0}
+:root:root:root[data-theme] .tk6-work .kb[data-board=tasks]>.kb-col.is-empty>ul{padding:0 0 4px}
+:root:root:root[data-theme] .tk6-work .kb-none.tk6-none{padding:0 4px 4px;font-size:13px;line-height:20px;color:var(--muted)}
+/* A finished card steps back: no date, quiet title, no shadow lift. */
+:root:root:root[data-theme] .tk6-work .kb-card.jc.is-done h4{color:var(--muted)}
+.tk6-work .kb-card .kb-facts{display:inline-flex;align-items:center;gap:8px}
+.tk6-due{font-variant-numeric:tabular-nums}
+/* The project chip on a card or in the bell: a small cover in front of the name. */
+.chip.tk6-pjchip{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-width:0}
+.chip.tk6-pjchip>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tk6-cvxs{flex:none;display:inline-block;width:14px;height:14px;border-radius:3px;background-size:cover;background-position:center}
+.v6-chip.tk6-ftag>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Tables: one soft container, a header band, no rules between rows; hover fills the row. */
+:root:root:root[data-theme] .tk6-work :is(.tk6-tt-wrap,#results-tasks.view-list:has(>.table-scroll>.tk6-dt)){overflow:hidden;border:1px solid var(--v6-edge,var(--hair));border-radius:var(--tk6-r);background:var(--panel);box-shadow:var(--tk6-lift)}
+:root:root:root[data-theme] .tk6-work .table.tt.tk6-tt{border-collapse:separate;border-spacing:0;border:0}
+:root:root:root[data-theme] .tk6-work .table.tt.tk6-tt thead th{height:40px;background:var(--bg-F8F8F8);border:0;box-shadow:inset 0 -1px 0 var(--ln-E4E5E7)}
+:root:root:root[data-theme] .tk6-work .table.tt.tk6-tt tbody td{border:0;border-top:0;border-bottom:0;box-shadow:none}
+/* Structure restored (owner, message 5): a hairline between rows, and each project a sub-head on a tinted band, as
+   version 59's checklist; the band meets the row above without a gap. */
+:root:root:root[data-theme] .tk6-work .table.tt.tk6-grouped tbody tr:not(.tk6-sec-head)>td{border-bottom:1px solid var(--ln-E4E5E7)}
+:root:root:root[data-theme] .tk6-work .table.tt.tk6-grouped tbody:last-child>tr:last-child>td{border-bottom:0}
+:root:root:root[data-theme] .tk6-work .table.tt.tk6-tt :is(th,td){border-left:0;border-right:0}
+:root:root:root[data-theme] .tk6-work .table.tt.tk6-tt tbody tr.row-link:hover>td{background:var(--hover)}
+:root:root:root[data-theme] .tk6-work .tk6-grouped tr.tk6-sec-head>th{height:44px;background:var(--bg-F8F8F8);border:0;border-bottom:1px solid var(--ln-E4E5E7)}
+:root:root:root[data-theme] .tk6-work .tk6-grouped tbody+tbody tr.tk6-sec-head>th{border-top:0;padding-top:0}
+:root:root:root[data-theme] .tk6-work .tk6-grouped tbody:last-child>tr.tk6-sec-head:last-child>th{border-bottom:0}
+:root:root:root[data-theme] .tk6-work .tk6-sec-btn{height:44px;border-radius:0}
+:root:root:root[data-theme] .tk6-work .tk6-sec-btn:hover{background:var(--bg-F0F1F2,var(--hover))}
+:root:root:root[data-theme] .tk6-work .tk6-sec-btn .pj-cv{border-radius:6px}
+:root:root:root[data-theme] .tk6-work .tk6-tbar{margin:0 0 12px}
+:root:root:root[data-theme] .tk6-work .tk6-dt-note{border:0;padding:12px 16px 4px}
+
+/* Task window: the status is a soft pill menu (state tint, state text), so the only filled blue is the next action. */
+:root:root:root[data-theme] dialog.tq-dialog .dk-top-a .st-btn.tq-st{display:inline-flex;grid-template-columns:none;align-items:center;gap:6px;height:32px;min-height:32px;padding:0 10px 0 14px;border-radius:16px;background:var(--hover);box-shadow:inset 0 0 0 1px var(--hair);color:var(--text);font-size:13px;font-weight:600;filter:none}
+:root:root:root[data-theme] dialog.tq-dialog .dk-top-a .st-btn.tq-st.blue{background:var(--blue-light);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--blue) 30%,transparent);color:var(--fg-1868DB)}
+:root:root:root[data-theme] dialog.tq-dialog .dk-top-a .st-btn.tq-st.green{background:var(--green-light);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--green) 30%,transparent);color:var(--fg-216E4E)}
+:root:root:root[data-theme] dialog.tq-dialog .dk-top-a .st-btn.tq-st.is-fixed{padding:0 14px}
+:root:root:root[data-theme] dialog.tq-dialog .dk-top-a summary.st-btn.tq-st:hover{background:color-mix(in srgb,currentColor 8%,var(--hover))}
+:root:root:root[data-theme] dialog.tq-dialog .dk-top-a summary.st-btn.tq-st:focus-visible{outline:2px solid var(--focus,var(--blue));outline-offset:2px}
+:root:root:root[data-theme] dialog.tq-dialog .dk-top-a .st-menu[open]>.st-btn.tq-st{box-shadow:inset 0 0 0 1px var(--ln-1868DB,var(--blue))}
+:root:root:root[data-theme] dialog.tq-dialog .dk-top-a .st-btn.tq-st:hover:not(summary){filter:none}
+/* The head box: Home's soft container. */
+:root:root:root[data-theme] dialog .tq-top.dk-top{border-radius:12px}
+:root:root:root[data-theme] dialog .tq-list{border-radius:12px}
+/* Requests: the list box is the one container; the table inside it has no frame of its own. */
+:root:root:root[data-theme] .tk6-work #results-tasks.view-list>.table-scroll:has(>.tk6-dt){border:0;border-radius:0;box-shadow:none}
+/* A finished row steps back: its date and bar in grey, not a green bar on every done row. */
+:root:root:root[data-theme] .tk6-work .tk6-grouped tr.is-done .pg>i{background:var(--ln-B7B9BE)}
+:root:root:root[data-theme] .tk6-work .tk6-grouped tr.is-done .tk6-pct{color:var(--faint)}
+/* Calendar: done is the palette's green dot (not version 59's olive) and a done entry is quiet. */
+:root:root:root[data-theme] .tk6-cal .cal-item.done::before{background:var(--ok)}
+:root:root:root[data-theme] .tk6-cal .cal-item.done .ci-t{color:var(--muted)}
+/* List and calendar: the same soft container as the tables; the list has no rules between rows, its group heads are
+   quiet labels with the cover and a count pill, and a row fills softly on hover. */
+:root:root:root[data-theme] .tk6-work #results-tasks:is(.view-check,.view-calendar){overflow:hidden;border:1px solid var(--v6-edge,var(--hair));border-radius:var(--tk6-r);background:var(--panel);box-shadow:var(--tk6-lift)}
+:root:root:root[data-theme] .tk6-work #results-tasks .cal.tk6-cal{border:0;border-radius:0;box-shadow:none}
+/* Structure restored (owner, message 5): version 59's checklist, a hairline between rows and each group a sub-head on
+   a tinted band (refine.css section 2495); the group name in body text so the project reads first. */
+:root:root:root[data-theme] .tk6-work :is(.ck-group h3,.ck-done>summary){margin:0;color:var(--text)}
+/* The add row sits 16 px under the box edge and 12 px above the first sub-head (was 15 and 10). */
+:root:root:root[data-theme] .tk6-work .ck>.ck-tools{padding:12px 16px}
+:root:root:root[data-theme] .tk6-work .ck-group h3>b{min-width:20px;height:20px;padding:0 7px;border-radius:10px;background:var(--hover);color:var(--text);font-size:12px;line-height:20px;font-weight:600;text-align:center}
+:root:root:root[data-theme] .tk6-work .ck-group.is-late h3>b{background:var(--red-light);color:var(--red)}
+:root:root:root[data-theme] .tk6-work .ck-add{border-bottom:0}
+/* The section head of a board section and its columns: 12 px apart. */
+:root:root:root[data-theme] .tk6-work h3.kb-pj{margin-bottom:12px}
+/* Narrow toolbar (under about 960 px of page): scope and views share the first row, the search takes the whole second
+   row, so every control on a row shares one centre line (before, the views floated between two rows). */
+@container tk6tools (max-width:960px){
+  :root:root:root:root:root[data-theme] .tk6-work .view-tools.vt-one>.vt-left:not(:has(>.bar)){display:contents}
+  :root:root:root:root:root[data-theme] .tk6-work .vt-one>.vt-left>.seg{order:1}
+  :root:root:root:root:root[data-theme] .tk6-work .vt-one>.vt-right{order:2;margin-left:auto}
+  :root:root:root:root:root[data-theme] .tk6-work .vt-one>.vt-left>.search{order:3;flex:1 1 100%;max-width:none;min-width:0}
+}
+/* Round six (message 8): the Tech look's monospace makes the toolbar about 40 px wider, so its two-row layout starts
+   earlier; before, the search dropped under the scope while the views floated between the two rows. */
+@container tk6tools (max-width:1040px){
+  :root:root:root:root:root[data-theme][data-skin=tech] .tk6-work .view-tools.vt-one>.vt-left:not(:has(>.bar)){display:contents}
+  :root:root:root:root:root[data-theme][data-skin=tech] .tk6-work .vt-one>.vt-left>.seg{order:1}
+  :root:root:root:root:root[data-theme][data-skin=tech] .tk6-work .vt-one>.vt-right{order:2;margin-left:auto}
+  :root:root:root:root:root[data-theme][data-skin=tech] .tk6-work .vt-one>.vt-left>.search{order:3;flex:1 1 100%;max-width:none;min-width:0}
+}
+/* Requests table: the header band's line was drawn twice (a border and the band's inset line), 2 px against the task
+   table's 1 px. One line, as every other table. */
+:root:root:root:root[data-theme] #main .tk6-work table.table.tt.tk6-dt>thead>tr>th{border-bottom:0}
+/* Bell (message 8, lines back): a hairline between notifications of one day, from the text's left edge, so each item
+   reads as a row of the list; the rounded hover stays. */
+:root:root[data-theme] .nt-group .nt-item{position:relative}
+:root:root[data-theme] .nt-group .nt-item+.nt-item::before{content:"";position:absolute;top:0;left:54px;right:8px;height:1px;background:var(--hair);pointer-events:none}
+:root:root[data-theme] .nt-group .nt-item:hover::before,:root:root[data-theme] .nt-group .nt-item:hover+.nt-item::before{opacity:0}
+
+/* ---------- Round six (message 9): Display and Filter menus, board section folds, notification type filter ---------- */
+/* Field chips in the shared display menu (version 59's .dp-chips) take the menu's row padding. */
+.tk-display .tk6-dpc{padding:4px 14px 8px}
+.tk-display .dp-rows .dp-note,.tk-display .dp-note{margin:0 0 6px}
+/* The assignee picks wrap inside the Filter panel instead of running past its edge. */
+.tk-filter .av-filter{display:flex;flex-wrap:wrap;row-gap:8px;max-width:100%}
+.tk-filter .tk6-who-more{order:2;flex:1 1 calc(100% + 6px);min-width:0;margin-left:-6px}
+.tk-filter .av-filter .av-clear{order:1;margin-left:8px}
+/* Board section fold: the chevron sits before the cover, the grip keeps its place. */
+.kb-pj .tk6-secfold{flex:none;width:28px;height:28px;margin:0 -4px 0 -6px;padding:0;justify-content:center}
+.kb-pj .tk6-secfold>span{display:none}
+.kb-sec.is-folded{padding-bottom:0}
+/* Notification type filter at the right of the tabs. */
+.nt-tabs{align-items:center}
+.nt-tablist{display:flex;flex:none;gap:4px}
+.nt-tablist button{white-space:nowrap}
+:root[data-theme] .nt-tabs .nt-type{flex:0 1 auto;width:auto;min-width:0;max-width:120px;height:28px;margin-left:auto;padding-left:8px;font-size:13px}
+
+/* Round six (message 10): a cross-team request in the confirmation box's preview area (v60.js v6ApproveBox) */
+.tk6-abx{display:grid;gap:12px;width:min(520px,100%);padding:24px;border:1px solid var(--hair);border-radius:12px;background:var(--panel)}
+.tk6-abx>.tag{justify-self:start}
+.tk6-abx h3{margin:0;font-size:16px;font-weight:600;line-height:24px;color:var(--text);overflow-wrap:anywhere}
+.tk6-abx dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;margin:0;padding:12px 0 0;border-top:1px solid var(--hair)}
+.tk6-abx dt{font-size:12px;line-height:18px;color:var(--muted)}
+.tk6-abx dd{margin:0;font-size:13px;line-height:20px;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tk6-abx section{padding:12px 0 0;border-top:1px solid var(--hair)}
+.tk6-abx h4{margin:0 0 4px;font-size:12px;font-weight:400;color:var(--muted)}
+.tk6-abx p{margin:0;font-size:13px;line-height:20px;color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere}
+
+
+/* ---- 11 December 2026 (night): the task card and the board columns are version 59's own ----
+   The owner: "Task box làm như ver 59 đi, ko dùng box này, đem hết component ver 59 sang đây." Measured on version 59
+   at 1280 px: board gap 8, column radius 8 and padding 0 8 8, count badge 20 by 20 radius 3 weight 500, card radius 6
+   padding 12 gap 8 with the two-layer hairline shadow, date chip 20 high radius 3 with a border, the tick in the corner
+   only on hover or when ticked. The rules of round six that made these rounder are undone here. */
+:root:root:root:root[data-theme] .tk6-work .kb[data-board=tasks]{gap:8px}
+:root:root:root:root[data-theme] .tk6-work .kb[data-board=tasks]>.kb-col{border-radius:8px}
+:root:root:root:root[data-theme] .tk6-work .kb[data-board=tasks]>.kb-col>header b{min-width:20px;height:20px;padding:0 6px;border-radius:3px;font-size:12px;line-height:20px;font-weight:500}
+:root:root:root:root[data-theme] .tk6-work .kb[data-board=tasks] .kb-card.jc{border-radius:6px}
+:root:root:root:root[data-theme] .tk6-work .tk-card.jc .jc-done{opacity:0}
+:root:root:root:root[data-theme] .tk6-work .tk-card.jc:hover .jc-done,:root:root:root:root[data-theme] .tk6-work .tk-card.jc:focus-within .jc-done,:root:root:root:root[data-theme] .tk6-work .tk-card.jc .jc-done[aria-pressed=true],:root:root:root:root[data-theme] .tk6-work .tk-card.jc .jc-done.is-on{opacity:1}
+@media (hover:none){:root:root:root:root[data-theme] .tk6-work .tk-card.jc .jc-done{opacity:1}}

@@ -1,0 +1,1579 @@
+/* Engineering Desk, version 60: v60-project.css. The project page and the step window.
+   Version 59's own styles (refine.css, plan.css, work.css, desk.css) draw the header, the phase panel, the panels,
+   the plan table, the file rows and the step window. This file only adds what version 59 has no component for
+   (the person filter, the designer list, the file table's fold rows, the WBS flow rows) and fits V2's content in. */
+
+.pp6{min-width:0}
+.pp6 .grow,#pp6-panel .grow{flex:1 1 auto;min-width:0}
+.pp6-section{min-width:0}
+.pp6 [hidden]{display:none !important}
+/* V2 puts its own breadcrumb above the page; the page draws version 59's. */
+.project-breadcrumb:has(+[data-workspace-project] .pp6){display:none}
+
+/* ---- Header ---- */
+.pp6-people>summary{display:inline-flex;align-items:center;margin:-2px -4px;padding:2px 4px;border-radius:6px;list-style:none;cursor:pointer}
+.pp6-people>summary::-webkit-details-marker{display:none}
+.pp6-people>summary:hover{background:var(--bg-F0F1F2)}
+.pp6-people>.menu-list{left:0;right:auto;min-width:220px;max-height:320px;overflow-y:auto}
+.pp6-people-row{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 8px;font-size:13px;color:var(--fg-292A2E)}
+.pp6-people-row .avatar{flex:none;width:22px;height:22px;font-size:10px}
+.pp6-people-row small{margin-left:auto;padding-left:12px;font-size:12px;color:var(--fg-505258)}
+.pp6-mine{display:inline-flex;align-items:baseline;gap:6px;flex:none;font-size:12px;color:var(--fg-505258);white-space:nowrap}
+.pp6-mine b{font-size:13px;font-weight:600;color:var(--fg-292A2E);font-variant-numeric:tabular-nums}
+.pp6 .pp-tabs button>b[hidden]{display:none}
+
+/* ---- Overview: 阶段进度 as one aligned matrix ---- */
+.pp6-ov{display:grid;gap:16px;container-type:inline-size}
+.pp6-flow{--who:184px;--end:184px;overflow:visible}
+.pp6-flow>.dc-body{padding:0 16px 8px}
+.pp6-flow>.dc-head{flex-wrap:nowrap}
+/* Legend: only the states present, with counts; a click filters the rows. */
+.pp6-lg2{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px;min-width:0}
+.pp6-lgb{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 8px;border:1px solid transparent;border-radius:13px;background:none;font:inherit;font-size:12px;color:var(--fg-505258);cursor:pointer;white-space:nowrap}
+.pp6-lgb:hover{background:var(--bg-F0F1F2);color:var(--fg-292A2E)}
+.pp6-lgb.is-on{border-color:var(--ln-1868DB);background:var(--bg-E9F2FE);color:var(--fg-1868DB)}
+.pp6-lgb b{font-weight:600;color:var(--fg-292A2E);font-variant-numeric:tabular-nums}
+.pp6-flow>.dc-head>.text-button{flex:none;margin-left:8px}
+/* Grid shared by the header, rows and sub-rows. */
+.pp6-mh,.pp6-row,.pp6-sr{display:grid;grid-template-columns:var(--who) minmax(0,1fr) var(--end);align-items:center;column-gap:16px}
+.pp6-cells{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) 8px repeat(4,minmax(0,1fr));column-gap:4px;align-items:center;min-width:0}
+.pp6-cells>*{grid-column:var(--c)}
+.pp6-mh{position:sticky;top:48px;z-index:3;padding:8px 0 6px;border-bottom:1px solid var(--ln-E4E5E7);background:var(--panel)}
+.pp6-mh-c{row-gap:2px}
+.pp6-mh-ph{grid-row:1;display:flex;align-items:baseline;gap:6px;min-width:0;padding-bottom:2px;border-bottom:1px solid var(--ln-E4E5E7);font-size:11.5px;font-weight:600;color:var(--fg-505258);white-space:nowrap;overflow:hidden}
+.pp6-mh-ph small{font-weight:400}
+.pp6-mh-s{grid-row:2;min-width:0;font-size:11.5px;line-height:16px;color:var(--fg-505258);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp6-rows{list-style:none;margin:0;padding:0}
+.pp6-r+.pp6-r{border-top:1px solid var(--ln-E4E5E7)}
+.pp6-row{min-height:48px;margin:0 -8px;padding:4px 8px;border-radius:6px;cursor:pointer;transition:background-color var(--t-fast) var(--ease)}
+.pp6-row:hover,.pp6-r.is-open>.pp6-row{background:var(--bg-F8F8F8)}
+.pp6-row:focus-visible{outline:2px solid var(--ln-1868DB);outline-offset:-2px}
+.pp6-who{display:flex;align-items:center;gap:8px;min-width:0}
+.pp6-d-x{display:grid;place-items:center;flex:none;width:18px;height:24px;margin-left:-4px;padding:0;border:0;border-radius:4px;background:none;color:var(--fg-6B6E76);cursor:pointer}
+.pp6-d-x:hover{background:var(--bg-F0F1F2);color:var(--fg-292A2E)}
+.pp6-d-x svg{width:12px;height:12px;transition:transform var(--t-fast) var(--ease)}
+.pp6-d-x[aria-expanded=true] svg{transform:rotate(90deg)}
+.pp6-who>.avatar{flex:none;width:28px;height:28px;font-size:11px}
+.pp6-d-none{background:var(--bg-F0F1F2);color:var(--fg-505258)}
+.pp6-who-t{display:flex;flex-direction:column;min-width:0;line-height:18px}
+.pp6-who-n{display:flex;align-items:center;gap:6px;min-width:0}
+.pp6-who-n strong{min-width:0;font-size:13.5px;font-weight:600;color:var(--fg-292A2E);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root[data-theme] .pp6-who-n .tag.pp6-me{flex:none;height:16px;padding:0 5px;font-size:10.5px;line-height:16px}
+.pp6-who-t small{font-size:11.5px;line-height:15px;color:var(--fg-6B6E76);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp6-end{display:flex;align-items:center;justify-content:flex-end;gap:12px;min-width:0}
+.pp6-st{min-width:0;font-size:12px;color:var(--fg-6B6E76);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp6-st.is-late{font-weight:500;color:var(--red)}
+.pp6-st.is-wait{font-weight:500;color:var(--amber)}
+.pp6-pc{display:flex;align-items:center;gap:8px;flex:none;width:96px}
+.pp6-pc .pg{flex:1;min-width:24px}
+.pp6-pc b{min-width:34px;text-align:right;font-size:13.5px;font-weight:600;color:var(--fg-292A2E);font-variant-numeric:tabular-nums}
+.pp6-end>.text-button{font-size:12px}
+/* A cell: a pill of equal width; fill and glyph carry the state, text only where it matters. */
+.pp6-c{display:flex;align-items:center;justify-content:center;gap:3px;min-width:0;height:28px;padding:0 4px;border-radius:6px;font:inherit;font-size:11.5px;font-weight:500;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;cursor:pointer;transition:box-shadow var(--t-fast) var(--ease),filter var(--t-fast) var(--ease)}
+.pp6-c svg{flex:none;width:11px;height:11px;stroke-width:2.4}
+.pp6-c>span{overflow:hidden;text-overflow:ellipsis}
+.pp6-c:focus-visible{outline:2px solid var(--ln-1868DB);outline-offset:2px}
+.pp6-more{margin:6px 0 4px}
+.pp6-r-none{padding:8px 0}
+/* Sub-rows: the designer's segments, indented, smaller cells joined by one thin line. */
+.pp6-srs{list-style:none;margin:0 0 6px;padding:0;overflow:hidden}
+.pp6-sr{min-height:30px;position:relative}
+.pp6-sr>.pp6-nd{grid-column:1 / -1}
+.pp6-sr-n{display:flex;align-items:baseline;gap:6px;min-width:0;padding-left:54px;font-size:12px;color:var(--fg-6B6E76)}
+.pp6-sr-n b{flex:none;max-width:90px;font-weight:500;color:var(--fg-505258);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp6-sr-n span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* The connector of a segment: one line per phase, from the centre of its first cell to the centre of its last, drawn
+   behind the cells (which have an opaque fill). The phase gap breaks the line, so no stub shows outside a phase and
+   every visible piece between two cells has the same length. Column width w = (100% - 44px) / 9: ten tracks (nine
+   cells and the 8 px phase gap) with nine 4 px gaps. Designer rows have no connector: their cells touch as one strip. */
+.pp6-cells.is-small{position:relative;isolation:isolate}
+.pp6-cells.is-small::before,.pp6-cells.is-small::after{content:"";position:absolute;z-index:-1;top:50%;height:1px;background:var(--ln-D3D5D9);pointer-events:none}
+.pp6-cells.is-small::before{left:calc((100% - 44px) / 18);width:calc((100% - 44px) * 4 / 9 + 16px)}
+.pp6-cells.is-small::after{left:calc((100% - 44px) * 5.5 / 9 + 32px);width:calc((100% - 44px) * 3 / 9 + 12px)}
+.pp6-cells.is-small>.pp6-c{position:relative;height:14px;margin:0 22%;border-radius:4px}
+.pp6-cells.is-small>.pp6-c.is-none{margin:0}
+.pp6-cells.is-small>.pp6-c.is-none::after{width:5px;height:5px;background:var(--panel);box-shadow:0 0 0 1px var(--ln-D3D5D9)}
+.pp6-sr .pp6-pc b{font-size:12px;font-weight:500;color:var(--fg-505258)}
+.pp6-sr .pp6-st{font-size:11.5px}
+.pp6-sr-more{padding:2px 0 4px 54px}
+.pp6-sr-more .text-button{font-size:12px}
+@container (max-width:900px){
+  .pp6-flow{--who:160px;--end:0px}
+  .pp6-row,.pp6-sr,.pp6-mh{grid-template-columns:var(--who) minmax(0,1fr)}
+  .pp6-mh>.pp6-end{display:none}
+  .pp6-row>.pp6-end,.pp6-sr>.pp6-end{grid-column:2;justify-content:space-between;padding:2px 0 4px}
+  .pp6-sr-n{padding-left:20px}
+  .pp6-sr>.pp6-end{justify-content:flex-end;padding:0 0 4px}
+  .pp6-flow>.dc-head{flex-wrap:wrap}
+  .pp6-lg2{order:5;flex-basis:100%;justify-content:flex-start;padding-bottom:4px}
+}
+@container (max-width:640px){
+  .pp6-flow{--who:120px}
+  .pp6-who>.avatar{display:none}
+  .pp6-c>span{font-size:10.5px}
+  .pp6-sr-n b{display:none}
+}
+
+/* ---- Overview: 需要关注, V2's simple list ---- */
+.pp6-at>.dc-body{padding:4px 8px 8px}
+.pp6-at-g h4{display:flex;align-items:center;gap:6px;margin:8px 8px 2px;font-size:12px;font-weight:600;color:var(--fg-505258)}
+.pp6-at-g h4 b{font-weight:500;font-variant-numeric:tabular-nums}
+.pp6-at-g ul{list-style:none;margin:0;padding:0}
+.pp6-at-r{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;min-height:36px;padding:0 8px;border:0;border-radius:6px;background:none;font:inherit;font-size:13px;color:var(--fg-292A2E);text-align:left;cursor:pointer}
+.pp6-at-r:hover{background:var(--bg-F8F8F8)}
+.pp6-at-r:focus-visible{outline:2px solid var(--ln-1868DB);outline-offset:-2px}
+.pp6-at-i{display:grid;place-items:center;color:var(--fg-505258)}
+.pp6-at-i svg{width:14px;height:14px}
+.pp6-at-t{display:flex;align-items:baseline;gap:8px;min-width:0}
+.pp6-at-t>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp6-at-t small{flex:none;font-size:12px;color:var(--fg-505258);white-space:nowrap}
+.pp6-at-w{display:flex;gap:6px;font-size:12.5px;color:var(--fg-505258);white-space:nowrap;font-variant-numeric:tabular-nums}
+.pp6-at-w>span+span::before{content:"·";margin-right:6px;color:var(--fg-505258);font-weight:400}
+.pp6-at-w .is-late{font-weight:500;color:var(--red)}
+.pp6-at .dc-more{margin:4px 8px 0}
+
+/* ---- Overview: closed disclosure lines (项目分析, 项目记录) ---- */
+.pp6-disc{border:1px solid var(--ln-E4E5E7);border-radius:8px;background:var(--panel)}
+.pp6-disc>summary{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px 0 16px;list-style:none;cursor:pointer;border-radius:8px}
+.pp6-disc>summary::-webkit-details-marker{display:none}
+.pp6-disc>summary:hover{background:var(--bg-F8F8F8)}
+.pp6-disc>summary:focus-visible{outline:2px solid var(--ln-1868DB);outline-offset:-2px}
+.pp6-disc[open]>summary{border-bottom:1px solid var(--ln-E4E5E7);border-radius:8px 8px 0 0}
+.pp6-disc-t{font-size:14px;font-weight:600;color:var(--fg-292A2E)}
+.pp6-disc-s{flex:1;min-width:0;font-size:12px;color:var(--fg-505258);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp6-disc>summary>svg{flex:none;margin-left:auto;width:14px;height:14px;color:var(--fg-505258);transition:transform var(--t-fast) var(--ease)}
+.pp6-disc[open]>summary>svg{transform:rotate(90deg)}
+.pp6-disc-b{padding:12px 16px 14px}
+.pp6-an-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:0 0 10px}
+.pp6-an-top .pp6-an-note{flex:1 1 240px}
+
+/* ---- Overview: project analytics, three tabs in one compact panel ---- */
+:root[data-theme] .pp6-an-seg button{height:26px;padding:0 10px;font-size:12.5px}
+.pp6-an-note{margin:0;font-size:12px;line-height:18px;color:var(--fg-505258)}
+.pp6-an-b{min-height:214px;max-height:236px;overflow-y:auto;overscroll-behavior:contain}
+.pp6-an-b>.hq{min-height:200px}
+.pp6-lg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin:0 0 6px;font-size:12px;line-height:18px;color:var(--fg-505258)}
+.pp6-lg>span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.pp6-sw{flex:none;width:10px;height:10px;border-radius:2px}
+.pp6-sw.is-green,.pp6-sb-bar>i.is-green{background:var(--ok)}
+.pp6-sw.is-blue,.pp6-sb-bar>i.is-blue{background:var(--blue)}
+.pp6-sw.is-amber,.pp6-sb-bar>i.is-amber{background:color-mix(in srgb,var(--amber) 62%,var(--amber-light))}
+.pp6-sw.is-red,.pp6-sb-bar>i.is-red{background:var(--danger)}
+.pp6-sw.is-grey,.pp6-sb-bar>i.is-grey{background:var(--bg-DDDEE1)}
+.pp6-sbs{list-style:none;margin:0;padding:0}
+.pp6-sb{display:grid;grid-template-columns:minmax(120px,200px) minmax(0,1fr) 96px;align-items:center;gap:12px;width:100%;height:24px;padding:0 6px;border:0;border-radius:4px;background:none;font:inherit;font-size:12.5px;color:var(--fg-292A2E);text-align:left;cursor:pointer}
+.pp6-sb:hover{background:var(--bg-F0F1F2)}
+.pp6-sb:focus-visible{outline:2px solid var(--ln-1868DB);outline-offset:-2px}
+.pp6-sb-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp6-sb-t{display:flex;align-items:center;min-width:0}
+.pp6-sb-bar{display:flex;gap:1px;height:8px;border-radius:2px;overflow:hidden}
+.pp6-sb-bar>i{min-width:3px}
+.pp6-sb-c{display:flex;justify-content:flex-end;gap:8px;font-variant-numeric:tabular-nums;color:var(--fg-505258);white-space:nowrap}
+.pp6-sb-c .is-late{font-weight:500;color:var(--red)}
+.pp6-wgs{list-style:none;margin:0;padding:0}
+.pp6-wg+.pp6-wg{margin-top:6px;padding-top:6px;border-top:1px solid var(--ln-E4E5E7)}
+.pp6-wg-h{display:flex;align-items:center;gap:8px;height:28px;padding:0 6px;font-size:13px}
+.pp6-wg-h>.avatar{flex:none;width:22px;height:22px;font-size:9.5px}
+.pp6-wg-h strong{font-weight:500;color:var(--fg-292A2E)}
+.pp6-wg-h>span:not(.grow){font-size:12.5px;color:var(--fg-505258);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pp6-wg-h>.pp6-wg-max.is-stall,.pp6-wf-d.is-stall{color:var(--amber);font-weight:500}
+.pp6-wg ul{list-style:none;margin:0;padding:0}
+.pp6-wf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,max-content) 56px;align-items:center;gap:12px;width:100%;height:28px;padding:0 6px 0 36px;border:0;border-radius:4px;background:none;font:inherit;font-size:12.5px;color:var(--fg-292A2E);text-align:left;cursor:pointer}
+.pp6-wf:hover{background:var(--bg-F0F1F2)}
+.pp6-wf:focus-visible{outline:2px solid var(--ln-1868DB);outline-offset:-2px}
+.pp6-wf-n,.pp6-wf-s{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp6-wf-s{color:var(--fg-505258)}
+.pp6-wf-d{text-align:right;color:var(--fg-505258);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pp6-tr{position:relative;height:168px;margin:0 0 0 0}
+.pp6-tr-svg{display:block;width:100%;height:100%;overflow:visible}
+.pp6-tr-grid{stroke:var(--ln-E4E5E7);stroke-width:1;vector-effect:non-scaling-stroke}
+.pp6-tr-plan{fill:none;stroke:var(--ln-8C8F97);stroke-width:1.5;stroke-dasharray:4 3;vector-effect:non-scaling-stroke}
+.pp6-tr-act{fill:none;stroke:var(--ok);stroke-width:2;vector-effect:non-scaling-stroke}
+.pp6-tr-now{stroke:var(--danger);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.pp6-tr-hover{display:none;stroke:var(--ln-505258);stroke-width:1;stroke-dasharray:2 2;vector-effect:non-scaling-stroke}
+.pp6-tr.is-hover .pp6-tr-hover{display:inline}
+.pp6-tr-y,.pp6-tr-x{position:absolute;inset:0;pointer-events:none;font-size:11px;line-height:14px;color:var(--fg-505258);font-variant-numeric:tabular-nums}
+.pp6-tr-y>span{position:absolute;left:0;width:26px;text-align:right;transform:translateY(-50%)}
+.pp6-tr-x>span{position:absolute;bottom:0;transform:translateX(-50%);white-space:nowrap}
+.pp6-ln{display:inline-block;flex:none;width:16px;height:0;border-top:2px solid var(--ok)}
+.pp6-ln.is-plan{border-top:2px dashed var(--ln-8C8F97)}
+.pp6-tr-tip{position:absolute;top:4px;z-index:3;display:grid;gap:2px;min-width:120px;padding:6px 10px;border:1px solid var(--ln-D3D5D9);border-radius:6px;background:var(--panel);box-shadow:0 4px 12px #292A2E1f;font-size:12px;line-height:18px;color:var(--fg-292A2E);pointer-events:none}
+.pp6-tr-tip>span{display:flex;align-items:center;gap:6px}
+.pp6-tr-tip>span>b{margin-left:auto;padding-left:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.pp6-tr-tip[hidden]{display:none}
+.pp6-tr-sum{margin:6px 0 0;font-size:12.5px;color:var(--fg-505258)}
+.pp6-tr-sum.is-behind{color:var(--fg-292A2E)}
+@container (max-width:620px){.pp6-sb{grid-template-columns:minmax(90px,130px) minmax(0,1fr) 72px;gap:8px}.pp6-sb-c .is-late{display:none}}
+.pp6-record{display:flex;flex-wrap:wrap;gap:4px 24px;margin:0;padding:0;font-size:12px;color:var(--fg-505258)}
+.pp6-record>div{display:inline-flex;gap:6px}
+.pp6-record dd{margin:0;color:var(--fg-292A2E)}
+.pp6-record .text-button{font-size:12px}
+
+/* ---- Plan tab ---- */
+.pp6 .design-plan.pp6-plan{padding:0;border:0;background:none}
+.pp6-plan-bar{margin:0 0 14px}
+.pp6-plan-status{margin:0 0 8px;font-size:12.5px;color:var(--fg-505258)}
+.pp6-plan-status:empty,.pp6 [data-plan-body]>.flow-date-status{display:none}
+
+/* ---- Project files: 我的项目文件, V2's upload board as equal cards ---- */
+.pp6-files{display:grid;gap:20px;container-type:inline-size}
+.pp6-board>.dc-body{display:grid;gap:16px;padding:12px 16px 16px}
+.pp6-bp>h4{display:flex;align-items:baseline;gap:8px;margin:0 0 8px;font-size:13px;font-weight:600;color:var(--fg-292A2E)}
+.pp6-bp>h4 small,.pp6-bp-n{font-size:12px;font-weight:400;color:var(--fg-505258);font-variant-numeric:tabular-nums}
+.pp6-bp-n::before{content:"·";margin-right:8px}
+.pp6-bg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.pp6-bc{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:168px;padding:10px 10px 10px 12px;border:1px solid var(--ln-D3D5D9);border-radius:8px;background:var(--panel);transition:border-color var(--t-fast) var(--ease),background-color var(--t-fast) var(--ease)}
+.pp6-bc>header{display:flex;align-items:flex-start;gap:6px;min-height:36px}
+.pp6-bc>header>:is(.st-ico,.fp-skip,.pp6-bc-i){margin-top:2px}
+.pp6-bc>header>.th-n{margin-top:1px}
+.pp6-bc>header>:is(.st-ico,.fp-skip){flex:none}
+.pp6-bc-i{display:grid;place-items:center;flex:none;width:14px;color:var(--fg-505258)}
+.pp6-bc-i svg{width:14px;height:14px}
+.pp6-bc h5{display:flex;flex-direction:column;flex:1;min-width:0;margin:0;font-size:13px;font-weight:600;line-height:18px;color:var(--fg-292A2E)}
+.pp6-bc h5>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.pp6-bc h5>small{font-size:11.5px;font-weight:400;line-height:14px;color:var(--fg-505258);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp6-bc>header>.th-n{flex:none}
+.pp6-bc-plus{flex:none}
+.pp6-bfs{list-style:none;display:grid;gap:4px;margin:0;padding:0}
+.pp6-bf{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"o menu" "a a";align-items:center;column-gap:2px;padding:4px 2px 4px 6px;border:1px solid var(--ln-E4E5E7);border-radius:6px;background:var(--bg-F8F8F8)}
+.pp6-bf.is-mine{border-color:var(--ln-1868DB)}
+.pp6-bf-o{grid-area:o;display:grid;gap:2px;min-width:0;padding:0;border:0;background:none;font:inherit;text-align:left;color:var(--fg-292A2E);cursor:pointer}
+.pp6-bf-o:hover .pp6-bf-n{color:var(--fg-1868DB);text-decoration:underline}
+.pp6-bf-n{font-size:12.5px;line-height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp6-bf-m{display:flex;align-items:center;gap:6px;min-width:0}
+:root[data-theme] .pp6-bf-m .tag{height:18px;padding:0 6px;font-size:11px;line-height:18px}
+.pp6-bf-v{font-size:11.5px;color:var(--fg-505258);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp6-bf-a{grid-area:a;padding-top:2px}
+.pp6-bf-a .text-button{font-size:12px}
+.pp6-bf-menu{grid-area:menu}
+:root[data-theme] .pp6-bf-menu>summary.button{width:24px;height:24px;border-color:transparent;background:none}
+:root[data-theme] .pp6-bf-menu>summary.button:hover{background:var(--bg-F0F1F2)}
+.pp6-bz{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;flex:1;min-height:64px;padding:8px;border:1px dashed var(--ln-B7B9BE);border-radius:6px;font-size:12px;line-height:16px;text-align:center;color:var(--fg-505258);cursor:pointer;transition:border-color var(--t-fast) var(--ease),background-color var(--t-fast) var(--ease),color var(--t-fast) var(--ease)}
+.pp6-bz>svg{width:16px;height:16px}
+.pp6-bz>input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.pp6-bz:hover,.pp6-bz:focus-within{border-color:var(--ln-1868DB);color:var(--fg-1868DB)}
+.pp6-bz:focus-within{outline:2px solid var(--ln-1868DB);outline-offset:1px}
+.pp6-bfs+[data-pp6-up]+.pp6-bz{flex:none;min-height:36px;flex-direction:row}
+.pp6-bc.is-over{border-color:var(--ln-1868DB);background:var(--bg-E9F2FE)}
+.pp6-bc.is-over .pp6-bz{border-color:var(--ln-1868DB);background:var(--bg-FFF);color:var(--fg-1868DB)}
+.pp6-bc [data-pp6-up]:empty{display:none}
+.pp6-bc .dk-busy{margin:0}
+.pp6-bc-none{margin:auto 0;font-size:12px;color:var(--fg-505258);text-align:center}
+.pp6-bc-tools{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.pp6-bc-tools .xs-tog{font-size:12px}
+.pp6-bc-add{font-size:12px}
+.pp6-bc-add svg{width:12px;height:12px}
+.pp6-bc.is-type{border-style:solid;background:var(--panel)}
+.pp6-lock{display:flex;align-items:center;gap:8px;margin:0;padding:10px 12px;border:1px solid var(--ln-E4E5E7);border-radius:8px;background:var(--bg-F8F8F8);font-size:12.5px;color:var(--fg-505258)}
+.pp6-lock>svg{flex:none;width:14px;height:14px}
+.pp6-bh{margin-top:0}
+.pp6-bh .pp6-bfs{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.pp6-fh{margin:0 0 10px;font-size:15px;font-weight:600;color:var(--fg-292A2E)}
+@container (max-width:880px){.pp6-bg{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container (max-width:640px){.pp6-bg{grid-template-columns:repeat(2,minmax(0,1fr))}.pp6-board .pp6-hint{display:none}}
+
+/* ---- Project files: one toolbar row, then the nine steps as table rows ---- */
+.pp6-ftools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 0 14px}
+.pp6-fsearch{flex:0 1 260px;min-width:180px}
+.pp6-fsum{font-size:12.5px;color:var(--fg-505258);white-space:nowrap}
+.pp6-fscroll{container-type:inline-size}
+.pp6 .xs-t.pp6-ft{min-width:0}
+.pp6 .xs-t.pp6-ft .xs-x{display:grid}
+.pp6-ft .pp6-c-n{width:270px}.pp6-ft .pp6-c-who{width:128px}.pp6-ft .pp6-c-act{width:48px}
+.pp6-ft thead th.xs-name{padding-left:42px}
+.pp6-ft td.pp6-fcell,.pp6-ft td.pp6-fdue{padding:0 10px}
+.pp6-ft .xs-own>.pc-faces{margin-left:6px}
+.pp6-ft .xs-own .avatar{width:22px;height:22px;font-size:9.5px}
+.pp6-ft .xs-title small{font-size:12px;color:var(--fg-505258)}
+.pp6-ft .xs-r.is-sub .xs-nm{padding-left:26px}
+.pp6-ft .xs-r.is-sub .who{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.pp6-ft .xs-r.is-sub .who .avatar{flex:none;width:22px;height:22px;font-size:9.5px}
+.pp6-ft .xs-r.is-sub .who strong{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp6-ft .xs-r:hover>td{background:var(--bg-F8F8F8)}
+.pp6-ft .xs-r.is-over>td,.pp6-ft .xs-r.is-over:hover>td{background:var(--bg-E9F2FE)}
+.pp6-ft td.xs-act{padding-right:6px}
+.pp6-fc{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;font-size:12.5px;line-height:18px;color:var(--fg-505258);font-variant-numeric:tabular-nums}
+.pp6-fc>*+*::before{content:"·";margin-right:6px;color:var(--fg-505258);font-weight:400}
+.pp6-fc .is-wait{color:var(--amber)}
+.pp6-fc .is-back{color:var(--fg-AE2E24)}
+.pp6-fc b{font-weight:600;color:var(--fg-1868DB)}
+.pp6-ft .pp6-fx>td{height:auto;padding:0;border-left:0;background:var(--bg-F8F8F8)}
+.pp6-fbox{padding:10px 14px 12px 42px}
+.pp6-fx.is-sub .pp6-fbox{padding-left:68px}
+.pp6-fbox.is-over,.pp6-type.is-over{outline:2px dashed var(--ln-1868DB);outline-offset:-4px;border-radius:6px}
+.pp6-fbox .dx-none{margin:2px 0}
+.pp6-fbox-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 8px}
+.pp6-why{font-size:12.5px;color:var(--fg-505258)}
+.pp6-type{margin-top:10px}
+.pp6-type>h4{display:flex;align-items:center;gap:6px;min-height:32px;margin:0 0 6px;font-size:13px;font-weight:600;color:var(--fg-292A2E)}
+.pp6-type>h4>svg{flex:none;width:14px;height:14px;color:var(--fg-505258)}
+.pp6-type>h4>span:not(.grow){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp6-fup.dk-up>span{display:none}
+.pp6-fup.dk-up svg{margin:0}
+@container (max-width:640px){.pp6-ft .pp6-c-who{width:0}.pp6-ft td.xs-own,.pp6-ft th:nth-child(3),.pp6-ft td.pp6-fdue{visibility:collapse}.pp6-ft .pp6-c-n{width:190px}.pp6-fbox{padding-left:14px}.pp6-fx.is-sub .pp6-fbox{padding-left:26px}}
+
+/* ---- File rows (docBlock) where V2 needs more than version 59 had ---- */
+.pp6 .dx-head,#pp6-panel .dx-head{gap:8px}
+.pp6 .dx-open .doc-key,#pp6-panel .dx-open .doc-key{max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:inherit}
+.pp6 .dx-head .doc-state,#pp6-panel .dx-head .doc-state{overflow:hidden}
+.pp6 .dx.is-mine,#pp6-panel .dx.is-mine{border-color:var(--ln-1868DB)}
+.pp6 .dx.is-back,#pp6-panel .dx.is-back{border-color:var(--ln-D3D5D9)}
+.pp6-dx-menu{flex:none}
+.pp6-dx-menu>.menu-list{right:0;left:auto;min-width:200px}
+.pp6 .dx-last.is-back,#pp6-panel .dx-last.is-back{color:var(--fg-AE2E24)}
+.pp6 .dx-last.is-back b,#pp6-panel .dx-last.is-back b{color:var(--fg-AE2E24)}
+.pp6 .dx-last .fd-note,#pp6-panel .dx-last .fd-note{color:var(--fg-292A2E)}
+.pp6-decide{display:grid;gap:8px;margin:0;padding:10px 12px;border-top:1px solid var(--ln-E4E5E7)}
+.pp6-decide textarea{display:block;width:100%;min-height:52px;padding:6px 10px;font-size:13px;line-height:20px;resize:vertical}
+.pp6-decide-b{display:flex;justify-content:flex-end;gap:8px}
+
+/* ---- Step window: its own <dialog>, version 59's dk-dialog and dk-peek ---- */
+#pp6-panel:not(:modal){z-index:70}
+#pp6-panel:not([open]){display:none}
+#pp6-panel.wide:not(.dk-peek){width:min(1080px,calc(100vw - 48px))}
+#pp6-panel .dk-key .pp6-of{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pp6-panel .pp6-loc{display:contents}
+#pp6-panel .dk-top-a>.tag{margin-right:4px}
+#pp6-panel .fp-returned{margin-top:12px}
+#pp6-panel .dk-files>h3{flex-wrap:wrap;row-gap:6px}
+#pp6-panel .dk-files>h3>.xs-tog{margin-left:auto;font-size:13px;font-weight:400}
+#pp6-panel .dk-files>h3>.xs-tog+[data-file-group],#pp6-panel .dk-files>h3>.xs-tog+.dk-up{margin-left:0}
+#pp6-panel .dk-files>h3>[data-file-group]{margin-left:auto}
+#pp6-panel .dk-files>h3>[data-file-group]+.dk-up{margin-left:0}
+#pp6-panel .dk-files>[data-pp6-up]:empty{display:none}
+#pp6-panel .dk-files.is-over .dk-drop{border-color:var(--action);background:var(--bg-E9F2FE)}
+#pp6-panel .dk-files.is-over{outline:2px dashed var(--ln-1868DB);outline-offset:4px;border-radius:6px}
+#pp6-panel .pp6-own{margin-top:12px}
+#pp6-panel .pp6-own>h4{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:13px;font-weight:600}
+#pp6-panel .pp6-own .who,#pp6-panel .pp6-dr .who,#pp6-panel .fr .who{display:inline-flex;align-items:center;gap:6px;min-width:0}
+#pp6-panel .who .avatar{flex:none;width:22px;height:22px;font-size:9.5px}
+#pp6-panel .pp6-type{margin-top:12px}
+#pp6-panel .pp6-fbox-tools{margin:0 0 8px}
+#pp6-panel .pp6-note{font-size:13px;color:var(--fg-505258)}
+#pp6-panel .pp6-share{display:flex;align-items:center;gap:10px;width:100%}
+#pp6-panel .pp6-share .pg{flex:1;max-width:120px}
+#pp6-panel .pp6-share>span:last-child{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#pp6-panel .pp6-faces{display:inline-flex;align-items:center;gap:8px}
+#pp6-panel .pp6-faces .avatar{width:22px;height:22px;font-size:9.5px}
+#pp6-panel .pp6-dates .flow-date-status{margin:0;font-size:12.5px;color:var(--fg-505258)}
+#pp6-panel .pp6-dates .flow-date-status:empty{display:none}
+#pp6-panel .dk-dwrap{position:relative;display:inline-flex;align-items:center}
+#pp6-panel .dk-dshow{position:absolute;inset:0 auto 0 0;display:flex;align-items:center;pointer-events:none;font-size:14px;font-variant-numeric:tabular-nums}
+#pp6-panel .dk-dshow.is-none{color:var(--fg-505258)}
+#pp6-panel .dk-dwrap [data-date-value]{display:contents}
+#pp6-panel .dk-dwrap.dk-dside{flex:none;width:144px;max-width:100%}
+#pp6-panel .dk-dside input.dk-date{width:100%;height:32px}
+/* The short date is drawn over the browser's date field; the field's own text and its dd/mm/yyyy stay hidden until
+   it is focused, so the two never show at once. The input sits inside V2's [data-date-value] holder, not directly
+   under .dk-dwrap, which is why version 59's child rule does not reach it. */
+:root:root[data-theme] #pp6-panel .dk-dwrap input.dk-date:not(:focus){color:transparent}
+:root:root[data-theme] #pp6-panel .dk-dwrap input.dk-date:not(:focus)::-webkit-datetime-edit{color:transparent}
+#pp6-panel .dk-dwrap:focus-within>.dk-dshow{visibility:hidden}
+#pp6-panel .dk-dside>.dk-dshow{z-index:1;padding:0 10px;font-size:13.5px}
+/* Facts beside the step: one label column, one line per label. */
+#pp6-panel .dl-side .fr dt{min-width:0}
+#pp6-panel .dl-side .fr dt>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Designers of a step: one row each, a click focuses the window on that designer. */
+.pp6-drs{list-style:none;margin:0;padding:0;border:1px solid var(--ln-D3D5D9);border-radius:6px;overflow:hidden}
+.pp6-drs li+li{border-top:1px solid var(--ln-E4E5E7)}
+.pp6-dr{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:4px 12px;border:0;background:var(--bg-FFF);font:inherit;font-size:13.5px;color:var(--fg-292A2E);text-align:left;cursor:pointer}
+.pp6-dr:hover{background:var(--bg-F8F8F8)}
+.pp6-dr[aria-pressed=true]{background:var(--bg-E9F2FE)}
+.pp6-dr.is-all>span:not(.grow):not(.xs-m):not(.pp6-dr-all){font-weight:500}
+.pp6-dr-all .avatar{width:20px;height:20px;font-size:9px}
+.pp6-dr .xs-m{flex:none}
+/* WBS flows of the focused designer, collapsed to one row. */
+#pp6-panel .pp6-flows>summary{display:flex;align-items:center;gap:10px}
+#pp6-panel .pp6-flows-sum{font-size:12.5px;font-weight:400;color:var(--fg-505258)}
+#pp6-panel .pp6-flows-sum .is-bad{color:var(--fg-AE2E24)}
+#pp6-panel .pp6-flows>summary>svg{margin-left:auto}
+.pp6-fls{list-style:none;margin:10px 0 0;padding:0;border:1px solid var(--ln-D3D5D9);border-radius:6px;overflow:hidden}
+.pp6-fl{display:grid;grid-template-columns:16px minmax(0,1fr) auto;grid-template-areas:"g n s" ". d b";align-items:center;gap:2px 10px;min-height:40px;padding:8px 12px;background:var(--bg-FFF)}
+.pp6-fl+.pp6-fl{border-top:1px solid var(--ln-E4E5E7)}
+.pp6-fl.is-picked{background:var(--bg-E9F2FE)}
+.pp6-fl>i{grid-area:g}
+.pp6-fl-n{grid-area:n;display:flex;flex-direction:column;min-width:0}
+.pp6-fl-n strong{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp6-fl-n small{font-size:12px;line-height:16px;color:var(--fg-505258);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp6-fl-n .pp6-fl-sub{white-space:normal}
+.pp6-fl-rel{display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:2px}
+.pp6-fl-rel .text-button{font-size:12px}
+.pp6-fl-d{grid-area:d;font-size:12.5px;color:var(--fg-505258);font-variant-numeric:tabular-nums}
+.pp6-fl-s{grid-area:s;display:flex;align-items:center;gap:8px;justify-self:end}
+.pp6-fl-s small{font-size:12px;color:var(--fg-505258);font-variant-numeric:tabular-nums}
+.pp6-fl>.button{grid-area:b;justify-self:end}
+/* The route of the step: each stage as wide as its name needs (Standardization is the longest). */
+:root:root[data-theme] #pp6-panel .tk-steps.is-side{grid-auto-columns:minmax(max-content,1fr)}
+/* File rows in the side panel take two lines: name and menu, then state and the one action. */
+#pp6-panel .pp6-dx-st{display:inline-flex;align-items:center;gap:8px;flex:none;min-width:0}
+#pp6-panel .pp6-dx-st .doc-state{max-width:none}
+:root:root[data-theme] #pp6-panel.dk-peek .dx-head{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"open menu" "st act";align-items:center;gap:2px 8px;padding:6px 8px 8px 12px}
+#pp6-panel.dk-peek .dx-head>.dx-open{grid-area:open}
+#pp6-panel.dk-peek .dx-head>.pp6-dx-st{grid-area:st;padding-left:26px}
+#pp6-panel.dk-peek .dx-head>:is(.button,.file-picker){grid-area:act;justify-self:end}
+#pp6-panel.dk-peek .dx-head>.pp6-dx-menu{grid-area:menu;justify-self:end}
+.pp6 .pp6-dx-st{display:inline-flex;align-items:center;gap:8px;flex:none;min-width:0}
+.pp6-dr-back{display:grid;place-items:center;width:20px;color:var(--fg-505258)}
+.pp6-dr-back svg{width:14px;height:14px}
+#pp6-panel .pp6-sec>.dc-more{margin-top:6px}
+
+.pp6-hint{font-size:12px;line-height:16px;color:var(--fg-505258);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+
+/* ---- Overview: the detail of one step, opened under a designer's nine steps ---- */
+.pp6 .pp6-loc{display:contents}
+.pp6-nd{position:relative;display:grid;gap:6px;margin:6px 0 10px;padding:10px 12px;border:1px solid var(--ln-D3D5D9);border-radius:8px;background:var(--panel);overflow:hidden}
+.pp6-nd::before{content:"";position:absolute;top:-6px;left:calc(var(--who) + 16px + var(--i) * ((100% - var(--who) - var(--end) - 32px - 44px) / 9 + 4px) + var(--g) * 12px + (100% - var(--who) - var(--end) - 32px - 44px) / 18 - 6px);width:10px;height:10px;border-top:1px solid var(--ln-D3D5D9);border-left:1px solid var(--ln-D3D5D9);background:var(--panel);transform:rotate(45deg)}
+.pp6-nd{overflow:visible}
+.pp6-nd.is-over{border-color:var(--ln-1868DB);background:var(--bg-E9F2FE);outline:2px dashed var(--ln-1868DB);outline-offset:-4px}
+.pp6-nd-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-height:28px}
+.pp6-nd-h>:is(.st-ico,.fp-skip){flex:none}
+.pp6-nd-h strong{font-size:13.5px;font-weight:600;color:var(--fg-292A2E)}
+.pp6-nd-k{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;color:var(--fg-505258);white-space:nowrap;font-variant-numeric:tabular-nums}
+.pp6-nd-k svg{width:13px;height:13px}
+.pp6-nd-fs{list-style:none;display:grid;margin:0;padding:0}
+.pp6-nd-fs>li{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(56px,auto);align-items:center;gap:10px;min-height:28px;border-top:1px solid var(--ln-E4E5E7)}
+.pp6-nd-f{display:flex;align-items:center;gap:6px;min-width:0;padding:0;border:0;background:none;font:inherit;font-size:12.5px;color:var(--fg-292A2E);text-align:left;cursor:pointer}
+.pp6-nd-f svg{flex:none;width:13px;height:13px;color:var(--fg-505258)}
+.pp6-nd-f span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp6-nd-f:hover span{color:var(--fg-1868DB);text-decoration:underline}
+:root[data-theme] .pp6-nd-fs .tag{height:18px;padding:0 6px;font-size:11px;line-height:18px}
+.pp6-nd-a{justify-self:end;white-space:nowrap}
+.pp6-nd-a .text-button{font-size:12.5px}
+.pp6-nd-a .text-button.is-quiet{color:var(--fg-505258)}
+.pp6-nd-more{justify-self:start;font-size:12.5px}
+.pp6-nd-none,.pp6-nd-why{margin:0;font-size:12.5px;color:var(--fg-505258)}
+.pp6-nd [data-pp6-up]:empty{display:none}
+@container (max-width:640px){.pp6-nd-fs>li{grid-template-columns:minmax(0,1fr) auto}.pp6-nd-a{grid-column:1 / -1;justify-self:start}}
+
+.pp6-an-help{display:inline-grid;place-items:center;width:24px;height:24px;color:var(--fg-6B6E76);cursor:help}
+.pp6-an-help svg{width:14px;height:14px}
+
+/* Review round. A step name wider than its column (a look with a wider face) takes a second line, never an ellipsis. */
+.pp6-mh-s{align-self:end;white-space:normal;text-overflow:clip;line-height:14px;overflow-wrap:normal}
+/* A long sign-off stage leaves no room for the version beside it: the version takes the next line. */
+.pp6-bf-m{flex-wrap:wrap;row-gap:2px}
+.pp6-bf-v{flex:none}
+.pp6 [data-category] .wf-t>strong{-webkit-line-clamp:3}
+
+/* ---- Step window, round four: the story of the step ---- */
+#pp6-panel .pp6-top{gap:10px}
+#pp6-panel .pp6-top-h{display:flex;align-items:flex-start;gap:12px;min-height:28px}
+#pp6-panel .pp6-top-h>.fp-menu{margin-left:auto;flex:none}
+#pp6-panel .pp6-top.is-late .pp6-story>span:first-child{color:var(--fg-AE2E24)}
+#pp6-panel .pp6-story{flex:1;min-width:0;padding-top:3px;font-size:14px;line-height:22px;font-weight:500;color:var(--fg-292A2E)}
+html:lang(en) #pp6-panel .pp6-story>span+span::before{content:" "}
+#pp6-panel .pp6-quote{display:flex;gap:8px;margin:0;padding:8px 12px;border:1px solid var(--ln-E4E5E7);border-radius:6px;background:var(--panel);font-size:13px;line-height:20px;color:var(--fg-292A2E)}
+#pp6-panel .pp6-quote::before{content:"“";flex:none;font-size:18px;line-height:18px;color:var(--fg-6B6E76)}
+#pp6-panel .pp6-acts{gap:8px}
+#pp6-panel .pp6-next{margin:0;font-size:12.5px;line-height:18px;color:var(--fg-505258)}
+#pp6-panel .pp6-route{margin-top:16px}
+#pp6-panel .pp6-route>.dk-track{margin:0}
+/* Files grouped by what they wait for. */
+#pp6-panel .pp6-fg+.pp6-fg{margin-top:12px}
+#pp6-panel .pp6-fg-h{display:flex;align-items:center;gap:6px;margin:0 0 6px;font-size:12px;font-weight:600;color:var(--fg-505258)}
+/* WBS flows: exceptions first, the closed ones folded. */
+#pp6-panel .pp6-flows-h{font-size:14px;font-weight:600;color:var(--fg-292A2E)}
+#pp6-panel .pp6-flows-sum{display:inline-flex;flex-wrap:wrap;gap:0 8px;min-width:0;font-size:12.5px;font-weight:400;color:var(--fg-505258);font-variant-numeric:tabular-nums}
+#pp6-panel .pp6-flows-sum>span+span::before{content:"·";margin-right:8px}
+#pp6-panel .pp6-flows-sum .is-bad{color:var(--fg-AE2E24)}
+#pp6-panel .pp6-flows.is-split>h3{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+#pp6-panel .pp6-fl{grid-template-columns:16px minmax(0,1fr) auto auto;grid-template-areas:none;align-items:start;gap:0 10px;padding:9px 12px}
+#pp6-panel .pp6-fl>i,#pp6-panel .pp6-fl>.st-ico,#pp6-panel .pp6-fl>.fp-skip{grid-area:auto;margin-top:2px}
+#pp6-panel .pp6-fl-n{grid-area:auto;gap:2px}
+#pp6-panel .pp6-fl-t{display:flex;align-items:baseline;gap:8px;min-width:0}
+#pp6-panel .pp6-fl-t strong{flex:none;max-width:45%}
+#pp6-panel .pp6-fl-t small{min-width:0;font-size:12px;color:var(--fg-505258);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root[data-theme] #pp6-panel .pp6-fl-here{flex:none;height:18px;padding:0 6px;font-size:11px;line-height:18px}
+#pp6-panel .pp6-fl-why{display:flex;flex-wrap:wrap;gap:0 8px;font-size:12.5px;line-height:18px;color:var(--fg-505258);font-variant-numeric:tabular-nums}
+#pp6-panel .pp6-fl-why>span+span::before{content:"·";margin-right:8px;color:var(--fg-505258)}
+#pp6-panel .pp6-fl-why.is-late>span:first-child{font-weight:500;color:var(--fg-AE2E24)}
+#pp6-panel .pp6-fl-c{display:inline-flex;align-items:center;gap:3px;margin-top:1px;font-size:12px;color:var(--fg-505258);font-variant-numeric:tabular-nums}
+#pp6-panel .pp6-fl-c svg{width:12px;height:12px}
+#pp6-panel .pp6-fl-c b{font-weight:500}
+#pp6-panel .pp6-fl>.button{grid-area:auto;margin-top:-3px}
+#pp6-panel .pp6-fl.is-picked{background:var(--bg-E9F2FE)}
+#pp6-panel .pp6-fl-rel .text-button{display:inline-flex;align-items:center;gap:4px}
+#pp6-panel .pp6-fl-rel svg{width:12px;height:12px}
+#pp6-panel .pp6-fl-done{margin-top:8px}
+#pp6-panel .pp6-fl-done>summary{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 6px;margin-left:-6px;border-radius:6px;list-style:none;font-size:12.5px;color:var(--fg-505258);cursor:pointer}
+#pp6-panel .pp6-fl-done>summary::-webkit-details-marker{display:none}
+#pp6-panel .pp6-fl-done>summary:hover{background:var(--bg-F0F1F2);color:var(--fg-292A2E)}
+#pp6-panel .pp6-fl-done>summary>svg{width:12px;height:12px;transition:transform var(--t-fast) var(--ease)}
+#pp6-panel .pp6-fl-done[open]>summary>svg{transform:rotate(90deg)}
+#pp6-panel .pp6-fl-done>.pp6-fls{margin-top:6px}
+/* Facts: weight as one statement; the project name on at most two lines. */
+#pp6-panel .pp6-share{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
+#pp6-panel .pp6-share>small{font-size:12px;color:var(--fg-505258)}
+#pp6-panel .pp6-proj{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:var(--fg-505258)}
+/* Side panel order: story, route, designers, files, WBS flows, then the facts, then version history. */
+:root:root[data-theme] #pp6-panel.dk-peek .dl-main>.pp6-route{order:1}
+:root:root[data-theme] #pp6-panel.dk-peek .dl-side{order:4;margin-top:18px;padding-top:12px;border-top:1px solid var(--ln-E4E5E7)}
+:root:root[data-theme] #pp6-panel.dk-peek .dl-main>.pp6-hist{order:5}
+/* Back link above the page head and in the full step window: a left chevron and the place it returns to. */
+.pp6-back{display:inline-flex;align-items:center;gap:4px;font-size:13px}
+.pp6-back>svg,#pp6-panel .pp6-wback>svg{width:14px;height:14px;transform:rotate(180deg)}
+.pp6 .pp6-code{font-size:12px;color:var(--fg-505258);vertical-align:middle}
+#pp6-panel .pp6-wback{display:inline-flex;align-items:center;gap:4px;margin:0 12px 0 -4px;font-size:13px;flex:none}
+/* The sign-off route under the status: one horizontal line of stages in the side panel and in the full window. */
+:root:root[data-theme] #pp6-panel .pp6-route>.tk-steps{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(max-content,1fr);margin:0;padding:12px 14px;overflow-x:auto}
+:root:root[data-theme] #pp6-panel .pp6-route>.tk-steps small{white-space:nowrap}
+/* An empty drawing type is one line: its name, the count 0 and its tools. */
+#pp6-panel .pp6-type>h4:last-of-type:only-child,#pp6-panel .pp6-type:not(:has(.dx-list))>h4{margin-bottom:0}
+#pp6-panel .pp6-type:not(:has(.dx-list)){margin-top:4px}
+#pp6-panel .pp6-type:not(:has(.dx-list))>h4{font-weight:500;color:var(--fg-505258)}
+
+/* ---- Overview, round four: the node detail as part of the matrix ---- */
+.pp6 .pp6-nd{display:grid;gap:10px;margin:4px 0 10px;padding:12px 14px 14px;border:1px solid var(--ln-1868DB);border-radius:8px;background:var(--panel);overflow:visible;container-type:inline-size}
+.pp6 .pp6-nd::before{top:-6px;left:calc(var(--x, 50%) - 5px);border-color:var(--ln-1868DB)}
+.pp6 .pp6-sr>.pp6-nd{margin-top:6px}
+.pp6-nd-h{flex-wrap:nowrap;gap:8px;min-height:28px}
+.pp6-nd-h strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp6-nd-open{flex:none;font-size:12.5px}
+.pp6-nd-x{flex:none}
+:root[data-theme] .pp6-nd-x.button{width:26px;height:26px;border-color:transparent;background:none}
+:root[data-theme] .pp6-nd-x.button:hover{background:var(--bg-F0F1F2)}
+.pp6-nd-g{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.1fr);gap:16px 20px;align-items:start}
+.pp6-nd-c{display:grid;gap:8px;align-content:start;min-width:0}
+.pp6-nd-c+.pp6-nd-c{padding-left:20px;border-left:1px solid var(--ln-E4E5E7)}
+@container (max-width:720px){.pp6-nd-g{grid-template-columns:minmax(0,1fr)}.pp6-nd-c+.pp6-nd-c{padding:12px 0 0;border-left:0;border-top:1px solid var(--ln-E4E5E7)}}
+.pp6-nd-who{display:inline-flex;align-items:center;gap:8px;min-width:0;font-size:13px;font-weight:500;color:var(--fg-292A2E)}
+.pp6-nd-who .avatar{flex:none;width:22px;height:22px;font-size:9.5px}
+:root[data-theme] .pp6-nd-who .tag.pp6-me{height:16px;padding:0 5px;font-size:10.5px;line-height:16px}
+.pp6-nd-who.is-none{color:var(--amber)}
+.pp6-nd-flow{display:flex;flex-wrap:wrap;gap:2px 8px;margin:0;font-size:12.5px;line-height:18px;color:var(--fg-505258)}
+.pp6-nd-flow b{font-weight:600;color:var(--fg-292A2E)}
+.pp6-nd-story{margin:0;font-size:13px;line-height:20px;color:var(--fg-292A2E)}
+html:lang(en) .pp6-nd-story>span+span::before{content:" "}
+.pp6 .pp6-nd .pp6-quote{display:flex;gap:6px;margin:0;padding:6px 10px;border:1px solid var(--ln-E4E5E7);border-radius:6px;font-size:12.5px;line-height:18px;color:var(--fg-292A2E)}
+.pp6-nd-kv{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;align-items:baseline;font-size:12.5px;line-height:18px;color:var(--fg-292A2E);font-variant-numeric:tabular-nums}
+.pp6-nd-l{font-size:12px;color:var(--fg-505258)}
+.pp6-nd-dep{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;align-items:baseline;font-size:12.5px;line-height:18px}
+.pp6-nd-deps{display:grid;gap:2px}
+.pp6-nd-deps>span{display:flex;align-items:center;gap:6px;min-width:0}
+.pp6-nd-deps>span>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp6-nd-deps small{font-size:12px;color:var(--fg-505258)}
+.pp6-chain{list-style:none;display:grid;gap:4px;margin:0;padding:0}
+.pp6-chain li{display:grid;grid-template-columns:14px auto minmax(0,1fr) auto;align-items:center;gap:6px;min-height:22px}
+.pp6-chain i{display:grid;place-items:center;width:14px;height:14px;border:1.5px solid var(--ln-B7B9BE);border-radius:50%;background:var(--panel);color:#fff}
+.pp6-chain i svg{width:9px;height:9px;stroke-width:3}
+.pp6-chain li.is-done i{border-color:var(--edge-green);background:var(--edge-green)}
+.pp6-chain li.is-now i{border-color:var(--ln-1868DB);box-shadow:0 0 0 2px var(--bg-E9F2FE)}
+.pp6-ch-r{font-size:12px;color:var(--fg-505258)}
+.pp6-ch-w{display:inline-flex;align-items:center;gap:5px;min-width:0}
+.pp6-ch-w .avatar{flex:none;width:20px;height:20px;font-size:8.5px;letter-spacing:-.3px}
+.pp6-ch-w>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp6-chain small{font-size:11.5px;color:var(--fg-505258);white-space:nowrap}
+.pp6-chain li.is-now small{color:var(--fg-1868DB)}
+.pp6-nd-kv.is-chain{align-items:start}
+.pp6-nd-note{margin:0;font-size:12.5px;line-height:18px;color:var(--fg-505258)}
+.pp6-nd-note.is-back{color:var(--amber)}
+.pp6-nd-acts{display:flex;flex-wrap:wrap;gap:8px}
+.pp6-nd-drop{position:relative;display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px dashed var(--ln-1868DB);border-radius:6px;background:var(--bg-E9F2FE);color:var(--fg-1868DB);cursor:pointer}
+.pp6-nd-drop>svg{flex:none;width:16px;height:16px}
+.pp6-nd-drop>input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.pp6-nd-drop:focus-within{outline:2px solid var(--ln-1868DB);outline-offset:1px}
+.pp6-nd-dt{display:grid;min-width:0}
+.pp6-nd-dt b{font-size:13px;font-weight:600}
+.pp6-nd-dt small{font-size:11.5px;line-height:16px;color:var(--fg-505258);overflow-wrap:anywhere}
+.pp6 .pp6-nd.is-over{background:var(--bg-E9F2FE)}
+.pp6 .pp6-nd .pp6-nd-fs>li{grid-template-columns:minmax(0,1fr) auto auto}
+/* Sub-row labels: code and trade on the first line, the product name under it; a flow with nothing started reads quieter. */
+.pp6-sr{min-height:40px}
+.pp6 .pp6-sr-n{display:grid;grid-template-columns:minmax(0,1fr);gap:0;align-items:center;padding-left:46px;line-height:16px}
+.pp6-sr-n>span:first-child{display:flex;gap:6px;min-width:0;align-items:baseline}
+.pp6 .pp6-sr-n b{max-width:none;flex:none}
+.pp6-sr-n small{min-width:0;font-size:11.5px;color:var(--fg-6B6E76);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp6-sr-n>.pp6-sr-p{font-size:12px;color:var(--fg-505258);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp6-sr.is-quiet .pp6-sr-n b,.pp6-sr.is-quiet .pp6-sr-p{color:var(--fg-6B6E76);font-weight:400}
+.pp6-sr.is-quiet .pp6-pc{opacity:.6}
+.pp6-chain-b{display:grid;gap:6px;min-width:0}
+.pp6-end>.text-button{white-space:nowrap}
+/* Rebalanced columns: the label column takes the room the end column did not use, so flow names show. */
+.pp6-flow{--who:212px;--end:164px}
+.pp6-pc{width:84px}
+.pp6 .pp6-sr-n{padding-left:40px}
+.pp6-sr-n>.pp6-sr-p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere}
+.pp6-sr{padding:3px 0}
+.pp6-ch-w>span{white-space:normal;overflow-wrap:anywhere}
+@container (max-width:900px){.pp6-flow{--who:170px;--end:0px}.pp6 .pp6-sr-n{padding-left:20px}}
+@container (max-width:640px){.pp6-flow{--who:120px}}
+.pp6-nd-kv,.pp6-nd-dep{grid-template-columns:84px minmax(0,1fr)}
+.pp6 .pp6-nd .pp6-nd-fs>li>.pp6-nd-a{grid-column:auto;justify-self:end}
+.pp6-chain li{grid-template-columns:14px auto minmax(0,1fr);grid-template-areas:"i r w" ". s s";row-gap:0}
+.pp6-chain li>i{grid-area:i}.pp6-chain li>.pp6-ch-r{grid-area:r}.pp6-chain li>.pp6-ch-w{grid-area:w}.pp6-chain li>small{grid-area:s;line-height:16px}
+.pp6-nd-g{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.25fr)}
+.pp6 .pp6-nd-kv.is-chain{grid-template-columns:minmax(0,1fr);gap:4px}
+/* Linked tasks in the node detail: one line each, glyph and title, opening the task window in place. */
+.pp6-nd-kv.is-tasks{align-items:start}
+.pp6-nd-tasks{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
+.pp6-nd-task{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:22px;padding:0;font-size:12.5px;color:var(--fg-292A2E);text-align:left}
+.pp6-nd-task>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp6-nd-task>.st-ico{width:12px;height:12px}
+.pp6-nd-task:hover>span{text-decoration:underline}
+.pp6-nd-task.is-done>span{color:var(--muted)}
+.pp6-nd-more{font-size:12px;padding:0;min-height:20px}
+
+/* Round five: the trade and merge note of a WBS sub-row wraps under its code instead of being cut. */
+.pp6-sr-n>span:first-child{flex-wrap:wrap;row-gap:0}
+.pp6-sr-n small{white-space:normal;overflow:visible;text-overflow:clip}
+/* Project files board: a step name may take three lines, a file name two, in the narrow columns. */
+.pp6-bc h5>span{-webkit-line-clamp:3}
+.pp6-bf-n{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+/* File rows in the step window: the version, count and uploader line wraps instead of being cut. */
+:root:root[data-theme] :is(.pp6,#pp6-panel) .dx-open{flex-wrap:wrap;row-gap:0}
+:root:root[data-theme] :is(.pp6,#pp6-panel) .dx-open .doc-key{max-width:100%;white-space:normal;overflow:visible;text-overflow:clip}
+.pp6-who-t small{white-space:normal;overflow:visible;text-overflow:clip}
+
+/* ---- Round five (design review) ---- */
+/* Matrix head: every step name on one line, set a touch smaller; a look with a wider face may take two lines for all
+   of them (.is-tight, set after measuring), never for one. */
+.pp6-mh-s{white-space:nowrap;overflow:visible;text-overflow:clip;font-size:11px;line-height:14px;align-self:end}
+.pp6-mh.is-tight .pp6-mh-s{white-space:normal;min-height:28px;display:flex;align-items:flex-end;justify-content:center}
+/* WBS sub-rows: code and product on the first line (cut with a tooltip), what tells the flow apart on a quiet second. */
+.pp6 .pp6-sr-n.is-r5{display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:1px;min-width:0;line-height:16px}
+.pp6 .pp6-sr-n.is-r5>.pp6-sr-1{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;min-width:0;overflow:hidden;white-space:normal;overflow-wrap:anywhere}
+.pp6-sr-n.is-r5 .pp6-sr-1>b{display:inline;margin-right:6px;font-size:12px;font-weight:500;color:var(--fg-505258);white-space:nowrap}
+.pp6 .pp6-sr-n.is-r5 .pp6-sr-1>.pp6-sr-p{display:inline;font-size:12px;color:var(--fg-292A2E);white-space:normal;overflow:visible;-webkit-line-clamp:none}
+.pp6-sr-n.is-r5 .pp6-sr-2{display:block;font-size:11.5px;color:var(--fg-6B6E76);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pp6-sr.is-quiet .pp6-sr-n.is-r5 .pp6-sr-p{color:var(--fg-6B6E76)}
+.pp6-sr{min-height:42px}
+/* Needs attention: the hidden lines of a group are counted under that group. */
+.pp6-at-more{margin:0 8px 2px 34px;min-height:24px;padding:0;font-size:12px}
+.pp6-at-g+.pp6-at-g{margin-top:4px}
+/* Sign-off faces in the header: two characters fit a 20 px face. */
+:root:root .pp6 .pp-signer .avatar{font-size:8.5px;letter-spacing:-.3px}
+/* Project files: the count line fits one line at 1280; a returned file waits for its designer, amber as everywhere. */
+.pp6-ft .pp6-c-n{width:310px}
+.pp6-fc>*{white-space:nowrap}
+.pp6-fc .is-back{color:var(--amber)}
+@container (max-width:880px){.pp6-ft .pp6-c-n{width:240px}}
+/* A file preview that cannot be drawn here. */
+.pp6-pv-host{display:grid;place-items:center;min-height:320px}
+.pp6-pv{display:grid;justify-items:center;gap:8px;max-width:440px;padding:32px 24px;text-align:center}
+.pp6-pv-i{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--bg-F0F1F2);color:var(--fg-505258)}
+.pp6-pv-i svg{width:20px;height:20px}
+.pp6-pv strong{font-size:15px;font-weight:600;color:var(--fg-292A2E)}
+.pp6-pv p{margin:0;font-size:13px;line-height:20px;color:var(--fg-505258)}
+.pp6-pv-a{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:8px}
+.pp6-pv-a:empty{display:none}
+.pp6-pv small{max-width:100%;font-size:12px;color:var(--fg-6B6E76);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp6-sub-file{margin:0 0 16px}
+
+/* ---- Round five, phase 3 ---- */
+/* Header: one status sentence under the title; the weighted percent says it is weighted and gives the count beside it. */
+.pp6-head-st{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-4px 0 10px}
+.pp6-wt{flex:none;margin-left:-8px;font-size:12px;color:var(--fg-505258);white-space:nowrap}
+.pp6-cnt{flex:none;font-size:12.5px;color:var(--fg-505258);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pp6-mini{display:none;gap:12px;font-size:12.5px;color:var(--fg-505258);font-variant-numeric:tabular-nums;white-space:nowrap}
+/* Plan and Project files: the header folds to its title row, so the work starts above the fold. */
+.pp6[data-sec=plan] .pp6-mini,.pp6[data-sec=files] .pp6-mini{display:inline-flex}
+:root[data-theme] .pp6[data-sec=plan] .pp-head h1,:root[data-theme] .pp6[data-sec=files] .pp-head h1{font-size:19px}
+.pp6 .pp-tabs .pp6-tab-n{font-weight:500;white-space:nowrap}
+/* Matrix: the current step is a small blue dot in its cell, not a ring that reads as selection; keys that are not filters. */
+.pp6-c{position:relative}
+.pp6-c.is-now:not(.is-late),.pp6-cells.is-small>.pp6-c.is-now{box-shadow:none}
+.pp6-c.is-now:not(.is-on)::after{content:"";position:absolute;top:3px;right:3px;width:5px;height:5px;border-radius:50%;background:var(--blue)}
+.pp6-lgk{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 8px;font-size:12px;color:var(--fg-505258);white-space:nowrap}
+.pp6-lgk>.pp6-c{width:14px;height:10px;min-height:0;padding:0;border-radius:3px}
+.pp6-lgk>.pp6-c.is-now::after{top:50%;right:50%;width:4px;height:4px;transform:translate(50%,-50%)}
+/* The status at the row end may take two lines rather than be cut (a wider face in a look). */
+.pp6-end>.pp6-st{white-space:normal;line-height:14px;text-align:right;overflow:visible;text-overflow:clip}
+/* Needs attention: waiting is amber, overdue is red. */
+.pp6-at-w .is-wait{font-weight:500;color:var(--amber)}
+/* Waiting time on file rows is amber text, never a red block. */
+:root:root[data-theme] :is(.pp6,#pp6-panel,dialog.pp6-fv) .wait.stall{display:inline;height:auto;padding:0;border-radius:0;background:none;color:var(--amber);font-weight:500}
+/* Finished files are quiet: grey text with a small check. */
+.pp6-done{display:inline-flex;align-items:center;gap:4px;flex:none;font-size:12px;color:var(--fg-505258);white-space:nowrap}
+.pp6-done>svg{width:12px;height:12px;stroke-width:2.2;color:var(--fg-6B6E76)}
+:is(.pp6,#pp6-panel) .doc-state.is-done{display:inline-flex;align-items:center;gap:4px}
+:is(.pp6,#pp6-panel) .doc-state.is-done>svg{flex:none;width:12px;height:12px;stroke-width:2.2;color:var(--fg-6B6E76)}
+.pp6-ver{font-variant-numeric:tabular-nums}
+/* Node detail: a file name takes two lines before it is cut. */
+.pp6-nd-fs>li{align-items:start;padding:5px 0}
+.pp6-nd-f{align-items:flex-start}
+.pp6-nd-f svg{margin-top:2px}
+.pp6-nd-f span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere;line-height:18px}
+.pp6-nd-fs>li>:is(.tag,.pp6-done),.pp6-nd-fs>li>.pp6-nd-a{margin-top:1px}
+.pp6-ch-f{margin:6px 0 2px;font-size:12px;font-weight:500;color:var(--fg-292A2E);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp6-chain-b>.pp6-ch-f:first-child{margin-top:0}
+.pp6-chain small.is-wait,.pp6-chain li.is-now small.is-wait{color:var(--amber)}
+/* Project files table: one meaning per column (files, due); the designers' faces sit with the step name. */
+.pp6-ft thead th.pp6-th-l{text-align:left}
+.pp6-ft .pp6-c-who{width:150px}
+.pp6-fr-faces{display:inline-flex;flex:none;margin-left:8px}
+.pp6-fr-faces .avatar{width:20px;height:20px;font-size:8.5px}
+.pp6-ft td.pp6-fdue .due{white-space:nowrap}
+.pp6-ph-pc{display:inline-flex;align-items:center;gap:8px;margin-left:12px}
+.pp6-ph-pc .pg{width:96px}
+.pp6-ph-pc b{font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.pp6-ft .xs-ph-in>small{margin-left:8px;font-size:12px;font-weight:400;color:var(--fg-505258);font-variant-numeric:tabular-nums}
+.pp6-fnote{margin:-6px 0 12px;font-size:12.5px;line-height:18px;color:var(--fg-505258)}
+.pp6-empty-types{display:flex;align-items:center;gap:6px;margin:10px 0 0;font-size:12.5px;color:var(--fg-505258)}
+.pp6-empty-types>svg{flex:none;width:14px;height:14px}
+@container (max-width:640px){.pp6-fr-faces{display:none}.pp6-ph-pc .pg{width:56px}}
+/* Upload board cards: the state on its own line under the name, the menu beside the name; a type name on one line. */
+.pp6-bc h5>span{-webkit-line-clamp:1;display:block;white-space:nowrap;text-overflow:ellipsis}
+.pp6-bf{align-items:start}
+.pp6-bf-menu{align-self:start}
+.pp6-bf-o{gap:4px;padding:2px 0}
+:root[data-theme] .pp6-bf-m .tag{white-space:nowrap}
+/* Step side panel: under the top bar, as in version 59, with a left edge that drags to resize. */
+:root:root[data-theme] #pp6-panel.dk-peek{top:var(--pp6-top,48px);bottom:0;height:auto;max-height:none}
+#pp6-panel .pp6-grip{position:absolute;top:0;bottom:0;left:-3px;z-index:2;width:7px;cursor:col-resize;touch-action:none}
+#pp6-panel .pp6-grip::after{content:"";position:absolute;top:0;bottom:0;left:3px;width:1px;background:transparent;transition:background-color var(--t-fast) var(--ease)}
+#pp6-panel .pp6-grip:hover::after,#pp6-panel.is-sizing .pp6-grip::after,#pp6-panel .pp6-grip:focus-visible::after{width:2px;background:var(--ln-1868DB)}
+#pp6-panel .pp6-grip:focus-visible{outline:none}
+#pp6-panel.is-sizing{user-select:none;transition:none}
+/* Submit for approval: the route people only (no separate name filter), then one sentence naming the route. */
+dialog.pp6-sub .route-member-search{display:none}
+dialog.pp6-sub .route-member-field{display:block}
+.pp6-sub-file{display:flex;align-items:flex-start;gap:10px;margin:0 0 16px;padding:10px 12px;border:1px solid var(--ln-E4E5E7);border-radius:6px}
+.pp6-sub-file>svg{flex:none;width:16px;height:16px;margin-top:2px;color:var(--fg-505258)}
+.pp6-sub-file>span{display:grid;min-width:0}
+.pp6-sub-file b{font-size:13.5px;font-weight:600;color:var(--fg-292A2E);overflow-wrap:anywhere}
+.pp6-sub-file small{font-size:12px;color:var(--fg-505258)}
+.pp6-sub-route{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:12px 0 0;font-size:12.5px;line-height:20px;color:var(--fg-505258)}
+.pp6-sub-step{color:var(--fg-292A2E)}
+html:lang(en) .pp6-sub-step+.pp6-sub-step::before{content:", then ";color:var(--fg-505258)}
+html:lang(zh-CN) .pp6-sub-step+.pp6-sub-step::before{content:"，然后";color:var(--fg-505258)}
+/* File window: one head (status, route, download), the preview, history, and the action bar held at the foot. */
+dialog.pp6-fv .pp6-fv-head{display:grid;gap:8px;margin:0 0 16px}
+dialog.pp6-fv .pp6-fv-top{display:flex;align-items:flex-start;gap:12px}
+dialog.pp6-fv .pp6-fv-st{flex:1;min-width:0;margin:0;font-size:14.5px;line-height:22px;font-weight:500;color:var(--fg-292A2E)}
+dialog.pp6-fv .pp6-fv-st.is-wait{color:var(--fg-292A2E)}
+dialog.pp6-fv .pp6-fv-dl{display:inline-flex;flex:none;gap:8px}
+dialog.pp6-fv:has(.pp6-pv) .pp6-fv-dl{display:none}
+dialog.pp6-fv .pp6-fv-meta{margin:0;font-size:12.5px;color:var(--fg-505258)}
+dialog.pp6-fv .pp6-fv-head>.ds-flow{margin:4px 0 0}
+dialog.pp6-fv .pp6-fv-note{margin:0;padding:8px 12px;border:1px solid var(--ln-E4E5E7);border-radius:6px;font-size:13px}
+dialog.pp6-fv .pp6-fv-hist{margin:16px 0 0}
+dialog.pp6-fv .pp6-fv-hist .pp6-disc-b>p{margin:0 0 8px;font-size:13px}
+dialog.pp6-fv .pp6-fv-hist .pp6-disc-b>p:last-child{margin-bottom:0}
+dialog.pp6-fv .pp6-fv-bar{position:sticky;bottom:0;z-index:2;display:grid;gap:10px;margin:16px -24px -24px;padding:12px 24px 16px;border-top:1px solid var(--ln-E4E5E7);background:var(--panel)}
+dialog.pp6-fv .pp6-fv-bar>.detail-actions{margin:0;justify-content:flex-end}
+dialog.pp6-fv .pp6-fv-bar textarea{min-height:56px}
+dialog.pp6-fv .pp6-fv-st>span+span::before{content:"，"}
+html:lang(en) dialog.pp6-fv .pp6-fv-st>span+span::before{content:", "}
+dialog.pp6-fv .pp6-fv-st::after{content:"。"}
+html:lang(en) dialog.pp6-fv .pp6-fv-st::after{content:"."}
+html:lang(en) dialog.pp6-fv .pp6-fv-st::first-letter{text-transform:uppercase}
+.pp6-mini>.is-late{color:var(--fg-AE2E24)}
+/* Header facts: the sign-off people stay on the facts row and wrap inside their own cell when the row is narrow. */
+.pp6 .pp-info{gap:12px 32px}
+.pp6 .pp-info>.pi:last-child:has(.pp-sign){flex:1 1 340px;min-width:0}
+.pp6 .pp-sign{gap:6px 16px}
+.pp6 .pp-signer .pc-faces .avatar{width:20px;height:20px}
+.pp6 .pp-info{align-items:flex-start;gap:12px 28px}
+.pp6 .pp-sign{gap:6px 14px}
+.pp6-sub-route{display:block}
+.pp6-sub-route>span:first-child{margin-right:6px}
+dialog.pp6-sub .route-approver{display:none}
+.pp6-sub-route::after{content:"。"}
+html:lang(en) .pp6-sub-route::after{content:"."}
+.pp6-nd-deps>span{align-items:flex-start;flex-wrap:wrap}
+.pp6-nd-deps>span>span{white-space:normal;overflow:visible}
+@container (max-width:900px){.pp6-fr-faces{display:none}.pp6-ft .pp6-c-who{width:124px}}
+@container (max-width:900px){.pp6-ft .xs-title small{display:none}}
+.pp6-mh.is-snug .pp6-mh-s{font-size:10.5px;letter-spacing:-.2px}
+/* A returned file waits for its designer: amber on its route, as everywhere. */
+:root:root[data-theme] :is(.pp6,#pp6-panel,dialog.pp6-fv) .ds-flow li.is-back>i{border-color:var(--amber);background:var(--amber)}
+
+/* ---- Round five, second fix round ---- */
+/* Amber means waiting: a tag of a stage that waits for someone (V2's yellow tone has no colour of its own). */
+/* Overdue as a quiet outlined word: the red is in the text and the hairline, not a filled block. */
+/* Header: title, state and code on the left, the actions on the same row in every language; a long name takes two lines. */
+:root:root[data-theme] .pp6 .pp-head{display:flex;flex-wrap:nowrap;align-items:flex-start;justify-content:space-between;gap:12px 16px}
+:root:root[data-theme] .pp6 .pp-head>div:first-child{flex:1 1 auto;min-width:0;row-gap:4px}
+:root:root[data-theme] .pp6 .pp-head h1{min-width:0;max-width:100%}
+:root:root[data-theme] .pp6 .pp-head h1>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+:root:root[data-theme] .pp6 .pp-head>.page-actions{flex:none;flex-wrap:nowrap;margin:0}
+/* Overview header, tighter: a lower cover, the description on one line, progress among the facts. */
+.pp6[data-sec=overview] .pp-cover{height:64px;margin-bottom:12px}
+.pp6 .pp-desc{margin:-4px 0 12px;max-width:none;font-size:13px;color:var(--fg-505258);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp6 .pp6-head-st{margin:-2px 0 6px}
+.pp6 .pp-sum{margin-bottom:16px}
+.pp6-prog{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.pp6-prog>.pg{flex:none;width:120px;height:6px}
+.pp6-prog .pp6-mine{margin-left:4px}
+/* Dark mode: the header state is a dark tag with light text, as every other tag in dark mode. */
+/* People on the project without WBS flows: one quiet line under the designers. */
+.pp6-idle{display:flex;align-items:center;gap:8px;margin:4px 0 2px;padding:8px 0 0;border-top:1px solid var(--ln-E4E5E7);font-size:12px;line-height:18px;color:var(--fg-6B6E76)}
+.pp6-idle>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp6-idle>.text-button{flex:none;font-size:12px}
+.pp6-mx+.pp6-idle{border-top:1px solid var(--ln-E4E5E7)}
+/* Narrow Overview (1000 and 820 px windows): the status and percent stay at the end of each row, stacked. */
+@container (max-width:900px){
+  .pp6-flow{--who:150px;--end:80px}
+  .pp6-row,.pp6-sr,.pp6-mh{grid-template-columns:var(--who) minmax(0,1fr) var(--end);column-gap:12px}
+  .pp6-mh>.pp6-end{display:block}
+  .pp6-row>.pp6-end,.pp6-sr>.pp6-end{grid-column:auto;flex-direction:column;align-items:flex-end;justify-content:center;gap:0;padding:0}
+  .pp6-end>.pp6-st{max-width:100%;text-align:right}
+  .pp6-end .pp6-pc{width:auto}
+  .pp6-end .pp6-pc .pg{display:none}
+  .pp6-sr-n{padding-left:20px}
+}
+@container (max-width:640px){.pp6-flow{--who:112px;--end:72px}}
+/* Node detail: a file name has the full width of its column; its state and action sit on the line under it. */
+.pp6 .pp6-nd .pp6-nd-fs>li{grid-template-columns:minmax(0,1fr) auto;row-gap:2px;padding:6px 0}
+.pp6 .pp6-nd .pp6-nd-fs>li>.pp6-nd-f{grid-column:1 / -1}
+.pp6 .pp6-nd .pp6-nd-fs>li>:is(.tag,.pp6-done){justify-self:start;margin-top:0}
+.pp6-nd-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+/* Step window head: the project code and designer in the text face, not the code face. */
+:root:root[data-theme] #pp6-panel .dk-key .jc-key{font-family:inherit;font-variant-numeric:tabular-nums}
+/* Files waiting for the viewer: an amber tag says so; the row keeps its normal border (blue is selection). */
+:root:root[data-theme] :is(.pp6,#pp6-panel) .dx.is-mine,:root:root[data-theme] .pp6-bf.is-mine{border-color:var(--ln-E4E5E7)}
+:is(.pp6,#pp6-panel) .dx-head .doc-state>span+span::before{content:"·";margin-right:6px;color:var(--fg-6B6E76)}
+:is(.pp6,#pp6-panel) .dx-head .doc-state .tag{text-transform:none}
+/* Upload board: a drawing type's name takes two lines; a stage tag wraps instead of running past the card. */
+.pp6-bc.is-type h5>span{display:-webkit-box;-webkit-line-clamp:2;white-space:normal;text-overflow:clip}
+:root:root[data-theme] .pp6-bf-m .tag{height:auto;min-height:18px;max-width:100%;white-space:normal;line-height:16px;padding-block:1px;text-align:left}
+/* Project files phase head: count first; the bar follows the count. */
+.pp6-ph-pc>small{font-size:12px;font-weight:400;color:var(--fg-505258);font-variant-numeric:tabular-nums;white-space:nowrap}
+/* Drawing window: one status sentence and the facts under it, the actions at the right. */
+dialog.pp6-dw .review-summary{align-items:flex-start}
+dialog.pp6-dw .pp6-dw-h{display:grid;gap:4px;flex:1 1 320px;min-width:0}
+dialog.pp6-dw .pp6-dw-st{margin:0;font-size:14.5px;line-height:22px;font-weight:500;color:var(--fg-292A2E)}
+dialog.pp6-dw .pp6-fv-meta{margin:0;font-size:12.5px;color:var(--fg-505258)}
+dialog.pp6-dw .pp6-dw-st>span+span::before{content:"，"}
+html:lang(en) dialog.pp6-dw .pp6-dw-st>span+span::before{content:", "}
+dialog.pp6-dw .pp6-dw-st::after{content:"。"}
+html:lang(en) dialog.pp6-dw .pp6-dw-st::after{content:"."}
+html:lang(en) dialog.pp6-dw .pp6-dw-st::first-letter{text-transform:uppercase}
+/* Signing where the PDF component is missing: the pages stay readable, the signature box cannot be drawn. */
+dialog.pp6-signoff .sign-scroll{cursor:default}
+dialog.pp6-signoff .v6-nopdf{margin:0 0 12px}
+/* Narrow Overview: the designer keeps two lines (name, flows; the team is in the tooltip); a due date that no longer
+   fits its cell leaves it (the date is in the tooltip), overdue days stay. */
+@container (max-width:900px){
+  .pp6-who-t small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pp6-who-t small:has(.pp6-who-sep) .pp6-who-team,.pp6-who-t small .pp6-who-sep{display:none}
+  .pp6-c .pp6-c-date{display:none}
+}
+/* ---------- Round five, third fix ---------- */
+/* Matrix cells: only what needs attention carries colour, as a quiet outline with coloured text (the same as the
+   Projects page grid): red for overdue, amber for sign-off and for a returned file. No saturated fills. */
+.pp6-c-back{display:inline-flex}
+.pp6-c-back>svg{width:11px;height:11px}
+.pp6-cells.is-small>.pp6-c svg{width:9px;height:9px}
+/* The key is a plain key, not a filter. */
+/* The row status is one line; its full figure is in the tooltip. */
+:root:root .pp6-end>.pp6-st{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Header: each reviewer has a face and a name, as the other sign-off roles; role names never wrap. */
+.pp6 .pp-role{white-space:nowrap;flex:none}
+.pp6-rv{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.pp6-rv+.pp6-rv{margin-left:4px}
+.pp6-rv-more{font-size:12px;color:var(--fg-505258)}
+/* Sign-off chain: a file that arrived lately is plain text; waiting three days or more is amber. */
+:root:root .pp6-chain li.is-now small:not(.is-wait){color:var(--fg-505258)}
+/* Node detail in two columns: the story and its facts on the left (who, flows, status, then the step before, the plan
+   and the sign-off route under a hairline), the files on the right. No column is left half empty. */
+:root:root .pp6-nd-g.is-two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.pp6-nd-facts{display:grid;gap:8px;margin-top:4px;padding-top:10px;border-top:1px solid var(--ln-E4E5E7)}
+.pp6-nd-facts .pp6-nd-deps>span>small::before{content:"· "}
+.pp6-nd-facts .pp6-nd-deps>span{flex-wrap:nowrap}
+.pp6 .pp6-nd-facts .pp6-chain{grid-template-columns:repeat(auto-fit,minmax(120px,max-content));column-gap:16px}
+@container (max-width:720px){:root:root .pp6-nd-g.is-two{grid-template-columns:minmax(0,1fr)}}
+/* Submit dialog: the file is a plain line (not a box inside the box), the switch has room around it, the buttons sit at
+   the right as in every other dialog. */
+:root:root .pp6-sub-file{padding:0 0 12px;border:0;border-bottom:1px solid var(--ln-E4E5E7);border-radius:0}
+dialog.pp6-sub [data-review-route]>label.row{display:flex;align-items:center;gap:8px;margin:12px 0}
+dialog.pp6-sub [data-review-route]>label.row>input{margin:0}
+dialog.pp6-sub [data-checker-field]:not([hidden]){margin-top:0}
+dialog.pp6-sub form.pp6-sub-form>.detail-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+/* Upload board cards: the version follows the file name; the stage tag has its own line and stays whole. */
+:root:root[data-theme] .pp6-bf-m .tag{height:18px;min-height:0;max-width:none;white-space:nowrap;line-height:18px;padding:0 6px}
+.pp6-bf-n>.pp6-bf-v{display:inline;font-size:11.5px;font-weight:400;color:var(--fg-505258);white-space:nowrap}
+/* Files in sign-off, above the table for people without an upload board. */
+.pp6-fwait{margin-bottom:24px}
+.pp6-fwait .dc-body{padding-top:4px;padding-bottom:8px}
+.pp6-fwait .dx-list{margin:0}
+/* Project files table: the upload control is a labelled button ("Upload"), the same in every row that has one. */
+:root:root .pp6-ft col.pp6-c-act{width:96px}
+.pp6-ft td.xs-act .pp6-fup{white-space:nowrap}
+/* File window and drawing window share one head: status sentence, facts, route. The route's steps sit at a fixed
+   spacing from the left (not spread to the edges) with no grey band. */
+:root:root :is(dialog.pp6-fv .pp6-fv-head,dialog.pp6-dw) .ds-flow{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:8px 28px;margin:4px 0 0;padding:0;border:0;background:none}
+:root:root :is(dialog.pp6-fv .pp6-fv-head,dialog.pp6-dw) .ds-flow>li{flex:none;min-width:96px}
+dialog.pp6-dw .pp6-dw-flow{margin:-4px 0 16px}
+/* Sign-off notes: who, what and when on one line; a note that says more is quoted under it. */
+.pp6-fn{list-style:none;display:grid;gap:6px;margin:4px 0 0;padding:10px 0 0;border-top:1px solid var(--ln-E4E5E7);font-size:12.5px;line-height:20px}
+.pp6-fn>li{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;color:var(--fg-292A2E)}
+.pp6-fn-w{display:inline-flex;align-items:center;gap:6px}
+.pp6-fn-w .avatar{width:20px;height:20px;font-size:8.5px;letter-spacing:-.3px}
+.pp6-fn-d{color:var(--fg-505258)}
+.pp6-fn>li.is-back .pp6-fn-d{color:var(--amber);font-weight:500}
+.pp6-fn time{color:var(--fg-6B6E76);font-variant-numeric:tabular-nums}
+.pp6-fn q{flex-basis:100%;margin-left:24px;color:var(--fg-292A2E)}
+/* Matrix head at narrow widths: one smaller size for every step name, fitted to the widest one, on one line. */
+:root .pp6-mh.is-snug .pp6-mh-s{font-size:var(--pp6-mh-fs,10.5px)}
+/* Too narrow even for the fitted size: step names alternate between two lines, whole words, centred on their columns. */
+:root:root .pp6-mh.is-tight .pp6-mh-s{grid-row:2;display:flex;justify-content:center;align-items:flex-end;min-height:0;white-space:nowrap;overflow:visible;text-overflow:clip;font-size:11px;line-height:14px}
+:root:root .pp6-mh.is-tight .pp6-mh-s.is-alt{grid-row:3}
+/* The sign-off people have their own line under the facts in every language (Chinese had them beside the facts). */
+:root:root .pp6 .pp-info>.pi:has(.pp-sign){flex:0 1 auto;min-width:0}
+:root:root .pp6-ft .pp6-fup.dk-up>span{display:inline}
+:root:root .pp6-ft .pp6-fup.dk-up svg{margin:0}
+/* Row end: the status word is never cut; the progress bar gives way first. */
+@container (min-width:901px){
+  :root:root .pp6-row>.pp6-end>.pp6-st{flex:none;max-width:none}
+  :root:root .pp6-row>.pp6-end>.pp6-pc{width:auto;flex:1 1 84px;min-width:58px}
+}
+:root:root .pp6-mh.is-tight .pp6-mh-s{display:block;position:relative;text-align:left}
+:root:root .pp6-mh.is-tight .pp6-mh-t{position:relative;left:50%;display:inline-block;width:max-content;transform:translateX(-50%);white-space:nowrap}
+.pp6 .hq>.button.primary,.pp6-flow .hq>.button.primary{margin-top:12px}
+
+/* Round five, integration: narrow widths. A due date in the files table keeps its words (8 px padding); the step
+   window's sign-off route wraps to a second row rather than cutting a stage's name; a matrix head is 11 px when the
+   columns are tight, so "Long-lead" and "Interface" stay inside their column. */
+:root:root .pp6-ft td.pp6-fdue{padding:0 6px}
+:root:root #pp6-panel .ds-flow{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:8px 14px}
+:root:root #pp6-panel .ds-flow>li{flex:none;min-width:0}
+:root:root #pp6-panel .ds-flow>li>b{overflow:visible;text-overflow:clip;white-space:nowrap}
+@media (max-width:1100px){:root:root .pp6-mh .pp6-mh-t{font-size:11px;letter-spacing:-.1px}}
+
+/* ---------- Round five, fourth fix ---------- */
+/* Header: the same title row and status sentence on every tab (one title size); Plan and Project files add one line of
+   key facts (due, V2's percent, the count of steps) where the Overview has its cover and facts. */
+:root:root[data-theme] .pp6 .pp-head h1,:root:root .pp6 .pp-head h1{font-size:19px}
+:root:root .pp6[data-sec] .pp6-head-st{display:flex}
+:root:root .pp6 .pp6-mini{display:none;align-items:center;gap:16px;margin:-2px 0 12px;font-size:12.5px;line-height:20px;color:var(--fg-505258);font-variant-numeric:tabular-nums;white-space:nowrap}
+:root:root .pp6:is([data-sec=plan],[data-sec=files]) .pp6-mini{display:flex}
+.pp6-mini-p{display:inline-flex;align-items:center;gap:8px}
+.pp6-mini-p>.pg{flex:none;width:96px;height:6px}
+.pp6-mini-p>b,.pp6-prog>.pp6-pct{font-size:13px;font-weight:600;color:var(--fg-292A2E);font-variant-numeric:tabular-nums}
+.pp6-mini>.pp6-mine{margin:0}
+/* Returned is not "to sign off": amber text with the return glyph in a dashed amber outline (to sign off keeps the
+   solid amber outline). The same in the matrix cells, the sub-rows and the key. */
+/* Matrix head at narrow widths: shorter names, then step numbers; always one line, never staggered. */
+.pp6-mh-k,.pp6-mh-n{display:none}
+:root:root .pp6-mh:is(.is-tiny,.is-num) .pp6-mh-s{display:block;grid-row:2;min-height:0;white-space:nowrap;overflow:visible;text-overflow:clip;font-size:11px;line-height:14px;text-align:center}
+:root:root .pp6-mh:is(.is-tiny,.is-num) .pp6-mh-t{display:none}
+:root:root .pp6-mh.is-tiny .pp6-mh-k,:root:root .pp6-mh.is-num .pp6-mh-n{display:inline}
+:root:root .pp6-mh.is-num .pp6-mh-n{font-variant-numeric:tabular-nums}
+/* Drawing types without files: the names separated as the language separates a list. */
+.pp6-et>.pp6-et-n{color:var(--fg-292A2E)}
+.pp6-et>span:first-child{margin-right:4px}
+html:lang(en) .pp6-et-n+.pp6-et-n::before{content:", ";color:var(--fg-505258)}
+html:lang(zh-CN) .pp6-et-n+.pp6-et-n::before{content:"、";color:var(--fg-505258)}
+/* Narrow rows: the overdue figure keeps its unit and takes two lines rather than being cut. */
+@container (max-width:900px){:root:root .pp6-end>.pp6-st{white-space:normal;overflow:visible;text-overflow:clip;line-height:14px;text-align:right}}
+/* Project files table: the upload button sits in the Files cell it fills, at its right end; the last column only holds
+   the open-step button of a designer's row. */
+.pp6-fcell-in{display:flex;align-items:center;gap:8px;min-width:0}
+.pp6-fcell-in>.pp6-fc,.pp6-fcell-in>.fp-none{flex:1 1 auto;min-width:0}
+.pp6-fcell-in>:is(label,.pp6-loc,.button){flex:none;margin-left:auto}
+:root:root .pp6-ft col.pp6-c-act{width:48px}
+/* A step whose file waits in sign-off: amber words with the clock; a returned one: amber words with the return glyph. */
+.pp6-dw-due{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;color:var(--amber);white-space:nowrap}
+.pp6-dw-due>svg,.pp6-dw-due .pp6-c-back>svg{width:12px;height:12px}
+/* Upload board: one upload control everywhere, the compact dashed row (no tall box in an empty card). */
+:root:root .pp6-bz{flex:none;min-height:36px;flex-direction:row;gap:6px}
+/* A drawing type inside its step's card: a hairline above, the folder name and count, its files and its upload row. */
+.pp6-bt{display:flex;flex-direction:column;gap:6px;margin-top:2px;padding-top:8px;border-top:1px solid var(--ln-E4E5E7);border-radius:0;transition:background-color var(--t-fast) var(--ease)}
+.pp6-bt>h6{display:flex;align-items:center;gap:6px;min-width:0;margin:0;font-size:12.5px;font-weight:600;line-height:18px;color:var(--fg-292A2E)}
+.pp6-bt-n{flex:1;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.pp6-bt>h6>.th-n,.pp6-bt>h6>.pp6-bc-del{flex:none}
+.pp6-bt [data-pp6-up]:empty{display:none}
+.pp6-bt.is-over{background:var(--bg-E9F2FE)}
+.pp6-bt.is-over .pp6-bz{border-color:var(--ln-1868DB);color:var(--fg-1868DB)}
+.pp6-bt-own{display:flex;flex-direction:column;margin-top:2px;padding-top:8px;border-top:1px solid var(--ln-E4E5E7)}
+.pp6-bt.is-first{margin-top:0;padding-top:0;border-top:0}
+.pp6-bt-own{gap:6px}
+.pp6-bt-own>h6{display:flex;align-items:center;gap:6px;margin:0;font-size:12.5px;font-weight:600;line-height:18px;color:var(--fg-292A2E)}
+/* Drawing window: the same layout as the file window. Status sentence and facts with the route at the top, one tool at
+   the top right, the decisions in a bar held at the foot. */
+dialog.pp6-dw .review-summary{display:flex;gap:12px}
+dialog.pp6-dw .review-summary>.pp6-fv-dl{display:inline-flex;flex:none;gap:8px;margin-left:auto}
+dialog.pp6-dw .pp6-dw-bar{position:sticky;bottom:0;z-index:2;display:grid;margin:16px -24px -24px;padding:12px 24px 16px;border-top:1px solid var(--ln-E4E5E7);background:var(--panel)}
+dialog.pp6-dw .pp6-dw-bar>.detail-actions{display:flex;justify-content:flex-end;gap:8px;margin:0}
+/* File rows in a narrow window: the name and version on the first line with the action and menu at its right, the
+   stage and wait on the second line under the name. Every row has the same two lines. */
+@container (max-width:900px){
+  :root:root .pp6 .dx-head{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"o a m" "s s s";align-items:center;column-gap:8px;row-gap:0}
+  :root:root .pp6 .dx-head>.dx-open{grid-area:o;display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden}
+  :root:root .pp6 .dx-head>.dx-open>.doc-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  :root:root .pp6 .dx-head>.dx-open>.doc-key{flex:none;white-space:nowrap}
+  :root:root .pp6 .dx-head>.pp6-dx-st{grid-area:s;justify-self:start;min-width:0;padding-left:28px;flex-wrap:wrap}
+  :root:root .pp6 .dx-head>:is(.button,label,.pp6-loc){grid-area:a}
+  :root:root .pp6 .dx-head>.pp6-dx-menu{grid-area:m}
+}
+/* Sub-rows too: the overdue figure is never cut; the bar gives way first. */
+@container (min-width:901px){
+  :root:root .pp6-sr>.pp6-end>.pp6-st{flex:none;max-width:none}
+  :root:root .pp6-sr>.pp6-end>.pp6-pc{width:auto;flex:1 1 84px;min-width:40px}
+}
+@container (max-width:900px){:root:root:root[data-skin] .pp6-end>.pp6-st{white-space:normal}}
+.pp6-bz>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Integration, round five: the matrix's percent column is each designer's own share; its head says so, so the
+   project's figure in the header ("Whole project") is not read against it. */
+.pp6-mh>.pp6-end{align-self:end;text-align:right}
+.pp6-mh-own{display:block;font-size:11px;line-height:14px;color:var(--fg-505258);white-space:nowrap}
+/* Integration: the bar gives way first, down to nothing, so the figure stays inside the row (it ran 8 px past it). */
+@container (min-width:901px){
+  :root:root :is(.pp6-row,.pp6-sr)>.pp6-end>.pp6-pc .pg{min-width:0}
+  :root:root .pp6-sr>.pp6-end>.pp6-pc{min-width:42px}
+}
+
+/* ============================================================================
+   Round six: version 59's visual language. Values measured on version 59's project page (localhost:8797) with
+   getComputedStyle; tokens only. Matrix cells take the shared .v6-cell tints (v60.css); this file keeps their layout.
+   ============================================================================ */
+/* Header as version 59's project page: a 96 px cover, a 20 px title, the description at 14 px, facts 36 px apart,
+   then the large percent with the full-width 8 px bar and the phases under it. */
+:root:root .pp6[data-sec=overview] .pp-cover{height:96px;margin:0 0 16px}
+:root:root[data-theme] .pp6 .pp-head h1,:root:root .pp6 .pp-head h1{font-size:20px}
+:root:root .pp6 .pp-desc{margin:0 0 14px;font-size:14px;line-height:20px}
+:root:root .pp6 .pp6-head-st{margin:2px 0 8px}
+:root:root .pp6 .pp-info{gap:12px 36px}
+:root:root .pp6 .pp-sum{gap:12px;margin:0 0 20px}
+.pp6 .pp6-bigp{margin-top:4px}
+.pp6 .pp6-bigp .fp-prog-k{padding-left:70px}
+.pp6 .pp6-bigp .pp6-cnt{margin-left:auto;font-size:12px}
+.pp6 .pp6-bigp .pp6-mine{margin-left:12px}
+/* Phase progress as version 59's .wo panel: radius 8, a 46 px head with a hairline under it, a 15 px title; the
+   step names sit on a grey header band, as the head of every version 59 table. */
+.pp6 .pp6-flow{border-radius:8px}
+:root:root .pp6 .pp6-flow>.dc-head{min-height:46px;padding:6px 16px;border-bottom:1px solid var(--ln-E4E5E7)}
+:root:root .pp6 .pp6-flow>.dc-head>h3{font-size:15px;line-height:22px;font-weight:600}
+:root:root .pp6 .pp6-mh{margin:0 -16px;padding:8px 16px 6px;border-bottom:1px solid var(--ln-E4E5E7);background:var(--bg-F8F8F8)}
+:root:root .pp6 .pp6-mh-ph{border-bottom-color:var(--ln-D3D5D9);color:var(--fg-292A2E)}
+:root:root .pp6 .pp6-mh-s,:root:root .pp6 .pp6-mh-own{color:var(--fg-505258)}
+/* Matrix cells: 28 px, radius 6 (the shared cell); the selected one has the blue ring; the current step keeps its dot. */
+:root:root .pp6 .pp6-c.v6-cell.is-on{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--ln-1868DB)}
+:root:root .pp6 .pp6-c.is-late{font-weight:600}
+:root:root .pp6 .pp6-c.is-done svg{stroke-width:2.6}
+.pp6-row{min-height:52px}
+/* Sub-rows: 16 px cells with radius 4 on the thin connector; the tints are the same as the rows above. */
+:root:root .pp6-cells.is-small>.pp6-c{height:16px;border-radius:4px}
+:root:root .pp6-cells.is-small>.pp6-c.is-none{background:none;border:0}
+/* Key: small tinted swatches, the same tints as the cells. */
+:root:root .pp6-lgk>.pp6-c{width:16px;height:12px;border-radius:3px}
+/* Row status: overdue and waiting are tinted chips (version 59's .due.late chip ground), the step name stays text. */
+:root:root .pp6-end>.pp6-st:is(.is-late,.is-wait){display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:4px;line-height:20px}
+:root:root .pp6-end>.pp6-st.is-late{background:var(--bg-FFECEB);color:var(--fg-AE2E24)}
+:root:root .pp6-end>.pp6-st.is-wait{background:var(--bg-FAF1D1);color:var(--amber)}
+:root:root .pp6-sr .pp6-end>.pp6-st.is-late{height:18px;font-size:11.5px}
+@container (max-width:900px){:root:root .pp6-end>.pp6-st:is(.is-late,.is-wait){height:auto;min-height:18px;line-height:16px;padding:1px 6px}}
+/* Needs attention: version 59's attention panel (.dc-attn): groups split by hairlines, 48 px rows, a chip for the
+   date or the wait, the face at the end; the overdue group head is red, counts are pills. */
+:root:root .pp6-at>.dc-body{padding:0 0 8px}
+.pp6-wk{width:100%;border:0;background:none;font:inherit;color:inherit;text-align:left}
+.pp6-wk-i{display:grid;place-items:center;width:20px;color:var(--fg-505258)}
+.pp6-wk-i svg{width:16px;height:16px}
+.pp6-wk .wk-when .due{display:inline-flex;align-items:center;gap:4px}
+.pp6-wk .wk-when .due svg{width:12px;height:12px}
+.pp6-wk .wk-when .due.late,.pp6-wk .wk-when .due.pp6-due-wait{height:20px;padding:0 6px;border-radius:4px;font-weight:500}
+.pp6-wk .wk-when .due.late{background:var(--bg-FFECEB);color:var(--fg-AE2E24)}
+.pp6-wk .wk-when .due.pp6-due-wait{background:var(--bg-FAF1D1);color:var(--amber)}
+.pp6-wk .wk-act .avatar{width:24px;height:24px}
+.pp6-wk-n{font-size:12px;color:var(--fg-505258)}
+:root:root .pp6-at-more{margin:0 16px 4px 48px}
+/* Project analytics and Project record: closed panels with version 59's panel edge (radius 6, D3D5D9) and 44 px head. */
+:root:root .pp6-disc{border-color:var(--ln-D3D5D9);border-radius:6px;background:var(--bg-FFF)}
+:root:root .pp6-disc>summary{min-height:44px;padding:0 12px 0 16px;border-radius:6px}
+:root:root .pp6-disc[open]>summary{border-radius:6px 6px 0 0}
+/* The attention panel borrows version 59's Home class (.dc-attn), which spans 7 of 12 Home columns: here it spans the page. */
+:root:root .pp6-ov>.dc-attn{grid-column:auto}
+/* The row end holds a status chip and the bar: 196 px, so the bar keeps a readable length beside "10 overdue steps". */
+@container (min-width:901px){:root:root .pp6-flow{--end:196px}}
+/* Step window: version 59's status block (.dk-top: raised ground, hairline, radius 8, 14 by 16): the state tag with the
+   menu on one row, the sentence under it, then the action and who is next. */
+:root:root #pp6-panel .pp6-top.dk-top{display:grid;gap:8px;padding:14px 16px;border:1px solid var(--hair);border-radius:8px;background:var(--raised)}
+#pp6-panel .pp6-top-h{align-items:center;min-height:24px}
+#pp6-panel .pp6-top-h>.pp6-top-tag{flex:none}
+:root:root #pp6-panel .pp6-story{padding-top:0;font-weight:400}
+:root:root #pp6-panel .pp6-top.is-late .pp6-story>span:first-child{font-weight:500}
+/* Project files board: each step card is a version 59 board column (radius 10, grey ground, no edge), tinted by the
+   step's state with version 59's own mixes; files are its raised cards (radius 8, hairline ring, lift on hover); the
+   count is the column's count pill; the upload zone is version 59's dashed drop row on the card's ground. */
+:root:root .pp6-bc{gap:8px;padding:8px 8px 10px;border:0;border-radius:10px;background:var(--bg-F8F8F8);transition:background-color var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease)}
+:root:root .pp6-bc[data-st=progress]{background:color-mix(in srgb,var(--bg-E9F2FE) 60%,var(--bg-F8F8F8))}
+:root:root .pp6-bc[data-st=done]{background:color-mix(in srgb,var(--bg-DCFFF1) 50%,var(--bg-F8F8F8))}
+:root:root .pp6-bc:is([data-st=review],[data-st=returned]){background:color-mix(in srgb,var(--bg-FAF1D1) 50%,var(--bg-F8F8F8))}
+:root:root .pp6-bc[data-st=late]{background:color-mix(in srgb,var(--bg-FFECEB) 55%,var(--bg-F8F8F8))}
+:root:root .pp6-bc>header{min-height:28px;padding:2px 4px 0;align-items:center}
+:root:root .pp6-bc>header>:is(.st-ico,.fp-skip,.pp6-bc-i,.th-n){margin-top:0}
+:root:root .pp6-bc[data-st=progress]>header .th-n{background:var(--bg-CFE1FD);color:var(--fg-144794)}
+:root:root .pp6-bc[data-st=done]>header .th-n{background:color-mix(in srgb,var(--bg-DCFFF1) 70%,#22A06B 30%);color:var(--fg-216E4E)}
+:root:root .pp6-bc[data-st=late]>header .th-n{background:var(--bg-FFECEB);color:var(--fg-AE2E24)}
+:root:root .pp6-bc:is([data-st=review],[data-st=returned])>header .th-n{background:var(--bg-FAF1D1);color:var(--amber)}
+:root:root .pp6-bf{padding:8px 4px 8px 10px;border:0;border-radius:8px;background:var(--panel);box-shadow:0 0 0 1px #292A2E0f,0 1px 2px #292A2E12;transition:box-shadow var(--t-fast) var(--ease)}
+:root:root .pp6-bf:hover{box-shadow:0 0 0 1px #292A2E1a,0 6px 16px #292A2E1f}
+:root:root[data-theme=dark] .pp6-bf{box-shadow:0 0 0 1px var(--ln-E4E5E7)}
+:root:root[data-theme=dark] .pp6-bf:hover{box-shadow:0 0 0 1px var(--ln-8C8F97)}
+:root:root .pp6-bfs{gap:8px}
+:root:root .pp6-bz{min-height:36px;border:1px dashed var(--field-line,var(--ln-B7B9BE));border-radius:8px;background:color-mix(in srgb,var(--panel) 60%,transparent)}
+:root:root .pp6-bz:hover,:root:root .pp6-bc.is-over .pp6-bz{border-color:var(--action,var(--ln-1868DB));background:var(--bg-E9F2FE);color:var(--fg-1868DB)}
+:root:root .pp6-bc.is-over{background:var(--bg-E9F2FE);box-shadow:0 0 0 2px var(--ln-1868DB)}
+:root:root .pp6-bt{border-top-color:color-mix(in srgb,var(--ln-D3D5D9) 70%,transparent)}
+.pp6-board .pp6-bg{gap:12px}
+/* Small faces keep both characters: the shared avatar sets 11 px with a theme weight, so the size here carries it. */
+:root:root :is(.pp6-ch-w,.pp6-fn-w) .avatar{width:20px;height:20px;font-size:8.5px;letter-spacing:-.3px}
+:root:root :is(.pp6-nd-who,#pp6-panel .who,#pp6-panel .pp6-faces,.pp6-ft .xs-own,.pp6-ft .xs-r.is-sub .who,.pp6-people-row) .avatar{width:22px;height:22px;font-size:9.5px;letter-spacing:-.2px}
+:root:root .pp6-wk .wk-act .avatar{width:24px;height:24px;font-size:10px}
+.pp6-ch-w>span{white-space:nowrap}
+:root:root .pp6 .pp6-nd-facts .pp6-chain{grid-template-columns:repeat(auto-fit,minmax(150px,max-content))}
+/* Analytics bars: version 59's 8 px bar with radius 4. */
+:root:root .pp6-sb-bar{border-radius:4px}
+/* A tab count of files waiting on the viewer is version 59's blue count pill (.home-n). */
+:root:root .pp6 .pp-tabs .pp6-tab-n{background:var(--bg-E9F2FE);color:var(--fg-1868DB);font-weight:600}
+
+/* ============================================================================
+   Round six (b): the owner's direction of 11 December. Home's language (v60-home.css section 12): few soft
+   containers (14 px corners, a faint edge, a breath of shadow in light mode), spacing instead of rules, rounded bars,
+   pills for counts, colour only where it carries a meaning: red overdue, amber fill for sign-off and returned, blue
+   in progress, done quiet with a green check. Amber is never a text colour.
+   ============================================================================ */
+.pp6{--pp6-r:var(--v6-r,14px);--pp6-edge:var(--v6-edge,var(--hair));--pp6-lift:var(--v6-lift,0 1px 2px rgb(9 30 66 / .06),0 2px 8px rgb(9 30 66 / .04));--pp6-amber:var(--v6-amber-soft,color-mix(in srgb,var(--amber) 24%,var(--amber-light)))}
+#pp6-panel,dialog.pp6-fv,dialog.pp6-dw{--pp6-r:var(--v6-r,14px);--pp6-edge:var(--v6-edge,var(--hair));--pp6-amber:var(--v6-amber-soft,color-mix(in srgb,var(--amber) 24%,var(--amber-light)))}
+:root[data-theme=dark] .pp6{--pp6-lift:none}
+
+/* Header: the cover on every tab (V2 keeps the whole head on Overview, Plan and Project files), with Home's corners;
+   V2's four facts on one row; one progress figure on one rounded bar, then V2's phase word as a quiet pill. */
+:root:root:root .pp6 .pp-cover{display:block;height:96px;margin:0 0 16px;border-radius:var(--pp6-r)}
+:root:root:root .pp6 .pp6-mini{display:none}
+:root:root:root .pp6 .pp-sum{display:grid;gap:16px;margin:0 0 24px}
+:root:root:root .pp6 .pp-info{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 40px}
+:root:root:root .pp6 .pp-info>.pi{display:grid;gap:4px;min-width:0}
+:root:root:root .pp6 .pp-info dd{display:flex;align-items:center;min-height:24px;margin:0}
+:root:root:root .pp6 .pp-sign{display:flex;flex-wrap:wrap;align-items:center;gap:4px 20px}
+:root:root:root .pp6 .pp-signer{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+:root:root:root .pp6 .pp-signer .pp-role{color:var(--muted);font-size:12px}
+:root:root:root .pp6 .pp-signer .avatar{width:22px;height:22px;font-size:9px;letter-spacing:-.2px}
+.pp6-meters{display:flex;flex-wrap:wrap;align-items:center;gap:8px 32px;min-height:24px}
+.pp6-meter{display:inline-flex;align-items:center;gap:12px;font-size:13px;line-height:20px;white-space:nowrap}
+.pp6-meter-k{color:var(--muted)}
+:root:root .pp6-meter>.pg{flex:none;width:280px;height:8px;border-radius:4px;background:var(--hover)}
+:root:root .pp6-meter>.pg>i{border-radius:4px;background:var(--blue)}
+:root:root .pp6-meter.is-mine>.pg{width:160px}
+.pp6-meter>b{min-width:36px;font-size:14px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}
+.pp6-phase{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:12px;background:var(--hover);color:var(--fg-505258);font-size:12px;font-weight:500;white-space:nowrap}
+
+/* Overview: Phase progress and Needs attention as Home's soft containers. */
+:root:root:root .pp6 :is(.pp6-flow,.pp6-at,.pp6-disc,.pp6-fwait,.pp6-board){border:1px solid var(--pp6-edge);border-radius:var(--pp6-r);background:var(--panel);box-shadow:var(--pp6-lift)}
+:root:root:root .pp6 .pp6-flow{overflow:visible}
+:root:root:root .pp6 :is(.pp6-flow,.pp6-at,.pp6-fwait,.pp6-board)>.dc-head{min-height:56px;padding:8px 20px;border-bottom:1px solid var(--hair)}
+:root:root:root .pp6 :is(.pp6-flow,.pp6-at,.pp6-fwait,.pp6-board)>.dc-head>h3{font-size:16px;line-height:24px;font-weight:600}
+:root:root:root .pp6 .pp6-flow>.dc-body{padding:12px 20px 12px}
+/* The step head: a soft band with rounded ends instead of a ruled header row. */
+:root:root:root .pp6 .pp6-mh{top:48px;margin:0 -8px;padding:8px 8px 6px;border:0;border-radius:10px;background:var(--raised)}
+:root:root:root .pp6 .pp6-mh-ph{border-bottom-color:var(--pp6-edge)}
+/* The head and the rows share .pp6-mx: the head is held only while rows remain under it (it leaves with the last row). */
+.pp6-mx{margin-bottom:52px}
+.pp6-mx>.pp6-rows{margin-bottom:-52px}
+/* Rows: a hairline between designers (message 5: a table has a hairline between rows); a soft hover. */
+:root:root:root .pp6 .pp6-rows>.pp6-r{border:0}
+:root:root:root .pp6 .pp6-rows>.pp6-r+.pp6-r{border-top:1px solid var(--hair);margin-top:0}
+:root:root:root .pp6 .pp6-row{border-radius:6px;transition:background-color var(--t-fast) var(--ease)}
+:root:root:root .pp6 .pp6-row:hover{background:var(--hover)}
+/* Matrix cells take the shared .v6-cell as it is (round six, second pass: done quiet with a green check, amber fill
+   for sign-off and returned, red-light overdue, blue-light in progress). A finished flow cell in a sub-row steps back
+   like the designer's own done cell above it: raised ground, a hairline and the green check. */
+:root:root:root .pp6-cells.is-small>.v6-cell.is-done{background:var(--raised);box-shadow:inset 0 0 0 1px var(--hair);color:var(--ok)}
+/* The key: no frame, rounded swatches. */
+:root:root:root .pp6-lgk>.pp6-c{width:14px;height:14px;border-radius:4px}
+/* Row status: amber is a fill with dark text, never a text colour. */
+:root:root:root .pp6-end>.pp6-st:is(.is-late,.is-wait){height:22px;padding:0 8px;border-radius:11px}
+:root:root:root .pp6-end>.pp6-st.is-wait{background:var(--pp6-amber);color:var(--text)}
+:root:root:root .pp6-end>.pp6-st.is-late{background:var(--red-light);color:var(--fg-AE2E24)}
+:root:root:root .pp6 :is(.pp6-pc,.pp6-sr) .pg{height:6px;border-radius:3px}
+:root:root:root .pp6 :is(.pp6-pc,.pp6-sr) .pg>i{border-radius:3px}
+
+/* Node detail: a soft panel under its row (a faint edge and the light shadow, not a blue frame). */
+:root:root:root .pp6 .pp6-nd{border:1px solid var(--pp6-edge);border-radius:12px;background:var(--panel);box-shadow:0 1px 2px rgb(9 30 66 / .06),0 4px 16px rgb(9 30 66 / .08)}
+:root:root:root[data-theme=dark] .pp6 .pp6-nd{box-shadow:none;border-color:var(--line)}
+
+/* Needs attention: group counts as pills, the wait as an amber fill chip. */
+:root:root:root .pp6-wk .wk-when .due:is(.late,.pp6-due-wait){height:22px;padding:0 8px;border-radius:11px}
+:root:root:root .pp6-wk .wk-when .due.pp6-due-wait{background:var(--pp6-amber);color:var(--text)}
+:root:root:root .pp6-wk:hover{background:var(--hover)}
+
+/* Amber was a text colour in several places: each is now an amber fill pill with dark text. */
+:root:root:root :is(.pp6,#pp6-panel,dialog.pp6-fv,dialog.pp6-dw) :is(.pp6-st.is-wait,.pp6-dw-due,.pp6-at-w .is-wait,.pp6-fc .is-wait,.pp6-fc .is-back,.pp6-nd-who.is-none,.pp6-nd-note.is-back,.pp6-chain small.is-wait,.pp6-fn>li.is-back .pp6-fn-d,.pp6-wg-h>.pp6-wg-max.is-stall,.pp6-wf-d.is-stall){display:inline-flex;align-items:center;gap:4px;width:auto;height:auto;min-height:20px;padding:0 8px;border-radius:10px;background:var(--pp6-amber);color:var(--text);font-weight:500;line-height:20px}
+
+/* No permission: a designed empty state with the way back as a button. */
+.pp6-noaccess-wrap{padding:24px 0}
+:root:root .pp6-noaccess{display:grid;justify-items:center;gap:8px;max-width:440px;margin:64px auto 0;padding:32px 32px 28px;border:1px solid var(--v6-edge,var(--hair));border-radius:var(--v6-r,14px);background:var(--panel);box-shadow:var(--v6-lift,none);text-align:center}
+.pp6-noaccess-i{display:grid;place-items:center;width:48px;height:48px;margin-bottom:4px;border-radius:50%;background:var(--hover);color:var(--fg-505258)}
+:root:root .pp6-noaccess-i>svg{width:22px;height:22px;margin:0}
+:root:root .pp6-noaccess>strong{font-size:16px;line-height:24px;font-weight:600;color:var(--text)}
+:root:root .pp6-noaccess>span:not(.pp6-noaccess-i){font-size:13px;line-height:20px;color:var(--fg-505258)}
+:root:root .pp6-noaccess>.button{margin-top:12px}
+
+/* Project files: one soft container per block; inside it plain rows with spacing (no card inside a card inside a
+   ruled table). The step table keeps its header band and its phase bands; rows lose their rules and column lines. */
+:root:root:root .pp6 .pp6-fscroll{border:1px solid var(--pp6-edge);border-radius:var(--pp6-r);box-shadow:var(--pp6-lift)}
+:root:root:root .pp6 .pp6-ft :is(td,th){border-left:0;border-right:0}
+:root:root:root .pp6 .pp6-ft tbody>tr>td{border-top:0}
+:root:root:root .pp6 .pp6-ft tbody>tr.xs-r:hover>td{background:var(--hover)}
+:root:root:root .pp6 .pp6-ft tbody>tr.xs-ph>th{border-top:0;background:var(--raised)}
+:root:root:root .pp6 .pp6-ft tbody>tr.xs-ph+tr>td{padding-top:6px}
+:root:root:root .pp6 .pp6-ft thead th{border-bottom:0;background:var(--raised)}
+:root:root:root .pp6 .dx-list{display:grid;gap:0}
+:root:root:root .pp6 .dx-list>.dx{border:0;border-radius:0;background:transparent;box-shadow:none;transition:background-color var(--t-fast) var(--ease)}
+:root:root:root .pp6 .dx-list>.dx+.dx{border-top:1px solid var(--hair)}
+:root:root:root .pp6 .dx-list>.dx:hover{background:var(--hover)}
+:root:root:root .pp6 .pp6-fwait>.dc-body{padding:0 12px 12px}
+/* A finished phase steps back: its bar is grey, not green. */
+:root:root:root .pp6 .fp-ph-bar.is-full>i,:root:root:root .pp6 .pg.is-full>i{background:var(--ln-B7B9BE)}
+/* The wait beside an amber stage tag is plain text: the tag already carries the amber. */
+:root:root:root :is(.pp6,#pp6-panel,dialog.pp6-fv,dialog.pp6-dw) .wait.stall{display:inline;padding:0;border-radius:0;background:none;color:var(--fg-505258);font-weight:400}
+/* Counts in a step row: pills need no separator dot. */
+:root:root:root .pp6-fc{align-items:center;gap:4px 8px}
+:root:root:root .pp6-fc>:is(.is-wait,.is-back)::before,:root:root:root .pp6-fc>:is(.is-wait,.is-back)+*::before{content:none}
+:root:root:root .pp6-chain small.is-wait{justify-self:start;width:max-content}
+/* Step window: the same soft corners as the page's containers. */
+:root:root:root #pp6-panel .pp6-top.dk-top{border-radius:12px}
+:root:root:root #pp6-panel .dx-list>.dx{border-radius:12px}
+/* Key swatches carry the cells' glyphs, so To sign off (clock) and Returned (arrow) read apart as they do in a cell. */
+:root:root:root .pp6-lgk>.pp6-c{width:18px;height:16px;padding:0}
+:root:root:root .pp6-lgk>.pp6-c>svg{width:10px;height:10px}
+/* Rhythm (measured): gaps between stacked blocks are 8, 12, 16 or 24 px; text in a panel starts 20 px in, as its head. */
+:root:root:root .pp6>.v6-crumb,:root:root:root .pp6>.crumb{margin-bottom:8px}
+:root:root:root .pp6 .pp-desc{margin-bottom:16px}
+:root:root:root .pp6 .pp-tabrow{margin-bottom:24px}
+:root:root:root .pp6 .pp6-files{gap:24px}
+:root:root:root .pp6 .pp6-fwait{margin-bottom:0}
+:root:root:root .pp6 .pp6-all>.pp6-fh{margin-bottom:12px}
+:root:root:root .pp6 .pp6-all>.pp6-ftools{margin-bottom:12px}
+:root:root:root .pp6 .pp6-meter{min-height:24px}
+:root:root:root .pp6 .pp6-lg2{min-height:24px;align-items:center}
+:root:root:root .pp6 .pp6-nd{margin-top:8px}
+:root:root:root .pp6-at>.dc-body>*>:first-child{padding-left:20px;padding-right:20px}
+:root:root:root .pp6-at .pp6-wk{padding-left:20px;padding-right:20px;border-radius:0}
+:root:root:root #pp6-panel .pp6-top~.detail-section{margin-top:16px}
+:root:root:root .pp6-at-more{margin-left:52px}
+:root:root:root .pp6-at .pp6-at-g+.pp6-at-g{margin-top:8px;padding-top:8px;border-top:1px solid var(--hair)}
+:root:root:root .pp6-at .pp6-at-g .wk-list>*+*{border-top:1px solid var(--hair)}
+:root:root:root .pp6 .pp6-more2>.pp6-disc+.pp6-disc{border-top:1px solid var(--hair)}
+:root:root:root .pp6 .pp6-disc>summary{min-height:48px;padding:0 16px 0 20px}
+@container (max-width:900px){:root:root:root .pp6-end>.pp6-st:is(.is-late,.is-wait){height:auto;min-height:20px;padding:2px 8px;border-radius:8px;line-height:16px}}
+/* Upload board: a finished or not-required step steps back (the plain column ground, a neutral count); only steps that
+   need attention keep a tint: in progress blue, sign-off and returned amber, overdue red. */
+:root:root:root .pp6-bc:is([data-st=done],[data-st=waived],[data-st=skip]){background:var(--bg-F8F8F8)}
+:root:root:root .pp6-bc:is([data-st=done],[data-st=waived],[data-st=skip])>header .th-n{background:var(--hover);color:var(--fg-505258)}
+:root:root:root .pp6-bc:is([data-st=review],[data-st=returned]){background:color-mix(in srgb,var(--v6-amber-soft,var(--bg-FAF1D1)) 45%,var(--bg-F8F8F8))}
+:root:root:root .pp6-bc:is([data-st=review],[data-st=returned])>header .th-n{background:var(--v6-amber-soft,var(--bg-FAF1D1));color:var(--text)}
+:root:root:root .pp6 .pp6-board>.dc-body{padding:0 20px 20px}
+
+/* Integration (round six): Project analytics and Project record are two closed lines in one soft container; each line
+   names what it holds in a quiet second column. Inside, spacing instead of a rule; an open line keeps a soft band. */
+:root:root:root .pp6 .pp6-more2{display:grid;gap:0;padding:4px 0;border:1px solid var(--pp6-edge);border-radius:var(--pp6-r);background:var(--panel);box-shadow:var(--pp6-lift)}
+:root:root:root .pp6 .pp6-more2>.pp6-disc{border:0;border-radius:0;background:none;box-shadow:none}
+:root:root:root .pp6 .pp6-more2>.pp6-disc>summary{border-radius:0}
+:root:root:root .pp6 .pp6-more2>.pp6-disc[open]>summary{border-bottom:0}
+:root:root:root .pp6 .pp6-more2>.pp6-disc>.pp6-disc-b{padding:4px 20px 16px}
+:root:root:root .pp6 .pp6-more2 .pp6-disc-s{flex:1;color:var(--muted)}
+/* Integration: the analytics bars are Home's proportion bars: rounded ends, a 2 px gap, finished work quiet (a pale
+   green that steps back), amber as Home's fill; the legend uses the shared dots, done in the same pale green. */
+:root:root:root .pp6 .pp6-sb-bar{gap:2px;height:8px;border-radius:4px;background:var(--hover)}
+:root:root:root .pp6 .pp6-sb-bar>i{min-width:4px}
+:root:root:root .pp6 .pp6-sb-bar>i.is-green,:root:root:root .pp6 .pp6-lg .v6-dot.is-done{background:color-mix(in srgb,var(--ok) 38%,var(--panel))}
+:root:root:root .pp6 .pp6-sb-bar>i.is-amber{background:var(--v6-amber-fill)}
+:root:root:root .pp6 .pp6-sb-bar>i.is-grey{background:var(--ln-B7B9BE)}
+:root:root:root .pp6 .pp6-sb{border-radius:8px}
+:root:root:root .pp6 .pp6-lg{margin:0 0 8px}
+
+/* Round six, message 7: the node detail is simple info and the action. Head over a hairline; one line of facts with the
+   viewer's one action at its end; the files that need the viewer as rows with a hairline between; one link for the rest. */
+:root:root:root .pp6 .pp6-nd.is-lean{gap:0;padding:0 16px}
+:root:root:root .pp6 .pp6-nd.is-lean>.pp6-nd-h{min-height:44px;border-bottom:1px solid var(--hair)}
+:root:root:root .pp6 .pp6-nd.is-lean>.pp6-nd-h strong{font-size:14px}
+.pp6-nd-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-height:52px;padding:10px 0;font-size:13px;line-height:20px}
+.pp6-nd-line>.grow{flex:1 1 0;min-width:0}
+.pp6-nd-line .v6-chip>span+span::before{content:"·";margin-right:4px}
+.pp6-nd-say{color:var(--fg-292A2E)}
+.pp6-nd-line>.pp6-nd-more{font-size:13px}
+:root:root:root .pp6 .pp6-nd.is-lean>.pp6-nd-fs{border-top:1px solid var(--hair)}
+:root:root:root .pp6 .pp6-nd.is-lean>.pp6-nd-fs>li{grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;min-height:44px;padding:6px 0;border-top:0}
+:root:root:root .pp6 .pp6-nd.is-lean>.pp6-nd-fs>li+li{border-top:1px solid var(--hair)}
+:root:root:root .pp6 .pp6-nd.is-lean>.pp6-nd-fs>li>.pp6-nd-f{grid-column:auto;font-size:13px}
+:root:root:root .pp6 .pp6-nd.is-lean>.pp6-nd-fs>li>:is(.tag,.pp6-done,.pp6-nd-a){margin:0;justify-self:end}
+.pp6-nd.is-lean>[data-pp6-up]:not(:empty){padding-bottom:10px}
+@container (max-width:560px){:root:root:root .pp6 .pp6-nd.is-lean>.pp6-nd-fs>li{grid-template-columns:minmax(0,1fr) auto}:root:root:root .pp6 .pp6-nd.is-lean>.pp6-nd-fs>li>.pp6-nd-f{grid-column:1 / -1}}
+
+/* Round six, message 8: no generated prose. The project head and the step window state their facts as pills and date
+   chips; the return note names who wrote it and when; "next" is a label and a person. */
+:root:root .pp6 .pp6-head-st{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px}
+:root:root #pp6-panel .pp6-facts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0;padding:0;font-size:12px;line-height:20px}
+:root:root #pp6-panel .pp6-facts>span::before{content:none}
+:root:root #pp6-panel .pp6-quote{flex-direction:column;gap:4px}
+:root:root #pp6-panel .pp6-quote::before{content:none}
+#pp6-panel .pp6-quote>cite{display:flex;align-items:center;gap:6px;font-style:normal;font-size:12px;line-height:18px;color:var(--muted)}
+#pp6-panel .pp6-quote>cite>.avatar{width:18px;height:18px;font-size:8px}
+#pp6-panel .pp6-quote>cite>span{color:var(--text);font-weight:500}
+:root:root #pp6-panel .pp6-next{display:flex;align-items:center;gap:8px;font-size:13px;line-height:20px;color:var(--text)}
+#pp6-panel .pp6-next-k{color:var(--muted);font-size:12px}
+#pp6-panel .pp6-next .who{display:inline-flex;align-items:center;gap:6px}
+#pp6-panel .pp6-next .who>.avatar{width:20px;height:20px;font-size:9px}
+#pp6-panel .pp6-facts .v6-pill>b{margin-left:6px;font-weight:600}
+:root:root .pp6 .pp6-tr-sum{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:8px 0 0;font-size:12px;color:var(--muted)}
+.pp6 .pp6-tr-sum>span>b{margin-left:6px;color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+/* File and drawing windows: the state as pills and date chips, no sentence punctuation. */
+:root:root :is(dialog.pp6-fv,dialog.pp6-dw) .pp6-facts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;line-height:20px;font-weight:400}
+:root:root :is(dialog.pp6-fv,dialog.pp6-dw) .pp6-facts>span::before,:root:root :is(dialog.pp6-fv,dialog.pp6-dw) .pp6-facts::after{content:none}
+:root:root :is(dialog.pp6-fv,dialog.pp6-dw) .pp6-facts::first-letter{text-transform:none}
+:root:root .pp6-sub-route{display:flex}
+:root:root .pp6-sub-route::after{content:none}
+.pp6-sub-route>span:first-child{color:var(--muted)}
+.pp6-lock{flex-wrap:wrap}
+.pp6-lock>span:first-of-type{margin-right:4px;color:var(--text);font-weight:500}
+.pp6-none>span+span{color:var(--muted)}
+.pp6-none>span+span::before{content:"·";margin:0 6px;color:var(--muted)}
+.pp6-idle>.pp6-idle-k{flex:none;color:var(--text);font-weight:500}
+.pp6-idle>.v6-pill{flex:none}
+:root:root #pp6-panel .pp6-top-h>.pp6-facts{flex:1;min-width:0;min-height:28px}
+:root:root #pp6-panel .pp6-top-h>.pp6-facts>.pp6-top-tag{margin:0}
+/* Message 5 and 8: an open disclosure's head keeps its hairline, as every panel head. */
+:root:root:root:root .pp6 .pp6-more2>.pp6-disc[open]>summary{border-bottom:1px solid var(--hair)}
+:root:root:root:root .pp6 .pp6-more2>.pp6-disc[open]>.pp6-disc-b{padding:12px 20px 16px}
+
+/* ---------- Round six (message 9): Display menus and folds (v60.js v6DisplayDefine, v6Fold) ----------
+   "Hide finished steps" gives the matrix fewer columns: the grid and the line that joins a sub-row's cells follow
+   the counts left in each phase (--pp6-a, --pp6-b; a phase with none left is one "All done" column). */
+.pp6-mx.is-cut .pp6-cells{grid-template-columns:repeat(var(--pp6-a),minmax(0,1fr)) 8px repeat(var(--pp6-b),minmax(0,1fr))}
+.pp6-mx.is-cut .pp6-cells.is-small{--pp6-w:calc((100% - 8px - 4px * var(--pp6-n)) / var(--pp6-n))}
+.pp6-mx.is-cut .pp6-cells.is-small::before{left:calc(var(--pp6-w) / 2);width:calc((var(--pp6-w) + 4px) * (var(--pp6-a) - 1))}
+.pp6-mx.is-cut .pp6-cells.is-small::after{left:calc((var(--pp6-w) + 4px) * var(--pp6-a) + 12px + var(--pp6-w) / 2);width:calc((var(--pp6-w) + 4px) * (var(--pp6-b) - 1))}
+.pp6-c.is-fold{cursor:default}
+.pp6-mh-s.is-fold{color:var(--fg-505258)}
+.pp6-mh-s.is-fold .pp6-mh-n svg{width:12px;height:12px;vertical-align:-2px}
+/* The fold button carries the head's own type; the Display menu sits with the head's other controls. */
+:root:root:root .pp6 .dc-head>h3>.v6-fold{height:32px;font-size:inherit;line-height:inherit;font-weight:inherit}
+:root:root:root .pp6 :is(.pp6-flow,.pp6-at,.pp6-fwait,.pp6-board).is-shut>.dc-head{border-bottom:0}
+.pp6 .pp6-dm{flex:none}
+.pp6 .pp6-flow>.dc-head .pp6-dm{margin-left:4px}
+.pp6-ftools>.pp6-dm{margin-left:4px}
+.pp6-bp>h4>.v6-fold{height:28px;font-size:inherit;font-weight:inherit}
+.pp6-bp>h4{align-items:center}
+.pp6-bp.is-shut>h4{margin-bottom:0}
+.pp6-bp-none{margin:0;padding:4px 0 8px 22px;text-align:left}
+.pp6-ft .xs-ph-in>.pp6-ph-fold{height:28px;margin-left:-4px;font-size:inherit}
+.pp6-ft .xs-ph-in>.pp6-ph-fold>span{display:inline-flex;align-items:center;gap:8px}
+.pp6-mx.is-cut .pp6-cells:not(.pp6-mh-c)>*{grid-row:1}
+:root:root:root .pp6 .pp6-ft tr.xs-ph.is-shut+tr.xs-ph>th{border-top:1px solid var(--hair)}
+/* Integration: a sub-row name wraps between words (it broke inside "Switchgear" in the Tech look); a single word
+   longer than the column still breaks. */
+:root[data-theme] .pp6 .pp6-sr-n.is-r5>.pp6-sr-1{overflow-wrap:break-word}
+:root[data-theme] .pp6-sr-n>.pp6-sr-p{overflow-wrap:break-word}
+
+/* Round six, approve box round: the upload button follows the file count in the Files cell (it sat at the cell's far
+   right, next to the Due column, and read as part of it). */
+:root:root .pp6-fcell-in>.pp6-fc,:root:root .pp6-fcell-in>.fp-none{flex:0 1 auto}
+:root:root .pp6-fcell-in>:is(label,.pp6-loc,.button){margin-left:4px}
+/* The step window's decision form keeps only its hidden note once the comment moved into the confirmation box. */
+:root:root form.pp6-decide:not(:has(button)){display:none}
+/* File window: the comment and the reason are asked in the confirmation box, so V2's note field under the preview
+   is not shown when the form decides (it stays in the form and receives the box's text). */
+:root:root dialog.pp6-fv form[data-card-form="file"]:has(button[value="approve"]) :is(.field,label):has(>textarea[name="note"]){display:none}
+
+/* The overdue days beside the due date (the header has no tag row). */
+.pp-due{display:inline-flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.pp6-due-late{font-size:12.5px;font-weight:500;color:var(--red);white-space:nowrap}
+/* The overdue days under the due date, so the four facts keep one row. */
+.pp-due{flex-direction:column;align-items:flex-start;gap:0}
+.pp-due>.due{padding:0;background:none}
+
+/* ==== The Overview matrix, one design (11 December 2026; the owner: "ugly and unrefined and buggy, and nhạt nhoà") ====
+   A table, not a stack of rounded boxes: a flat head band from edge to edge of the panel, a hairline between
+   designers, a flat hover. Every cell is a tile of one size whose fill says the state, so a finished cell can never
+   melt into the row behind it: green done, blue in progress, amber to sign off, red overdue with the days, white
+   with a hairline not started. A designer's flows repeat the same columns as slim strips of the same colours; no
+   line is drawn through them. */
+:root:root:root:root .pp6 .pp6-flow>.dc-head+*{padding-top:0}
+:root:root:root:root .pp6 .pp6-mh{margin:0 -20px;padding:10px 20px 8px;border:0;border-bottom:1px solid var(--ln-E4E5E7);border-radius:0;background:var(--raised)}
+:root:root:root:root .pp6 .pp6-row{margin:0 -20px;padding:4px 20px;border-radius:0;background:none}
+:root:root:root:root .pp6 .pp6-row:hover{background:var(--hover)}
+:root:root:root:root .pp6 .pp6-r.is-open>.pp6-row{background:var(--raised)}
+:root:root:root:root .pp6 .pp6-rows>.pp6-r+.pp6-r{border-top:1px solid var(--ln-E4E5E7)}
+:root:root:root:root .pp6 .pp6-srs{margin:0 -20px;padding:6px 20px 10px;border-top:1px solid var(--ln-E4E5E7);background:color-mix(in srgb,var(--raised) 45%,var(--panel))}
+/* Tiles. */
+:root:root:root:root .pp6 .pp6-cells>.v6-cell{height:28px;border-radius:6px;border:1px solid transparent;box-shadow:none}
+:root:root:root:root .pp6 .pp6-cells>.v6-cell.is-done{background:var(--bg-DCFFF1);color:var(--fg-216E4E)}
+:root:root:root:root .pp6 .pp6-cells>.v6-cell.is-done svg{color:var(--fg-216E4E)}
+:root:root:root:root .pp6 .pp6-cells>.v6-cell:is(.is-run,.is-progress){background:var(--bg-E9F2FE);color:var(--fg-1868DB)}
+:root:root:root:root .pp6 .pp6-cells>.v6-cell:is(.is-wait,.is-review){background:var(--v6-amber-soft);color:var(--text)}
+:root:root:root:root .pp6 .pp6-cells>.v6-cell:is(.is-back,.is-returned){background:var(--panel);border:1px dashed var(--amber);color:var(--amber)}
+:root:root:root:root .pp6 .pp6-cells>.v6-cell.is-late{background:var(--bg-FFECEB);color:var(--fg-AE2E24);font-weight:600}
+:root:root:root:root .pp6 .pp6-cells>.v6-cell:is(.is-todo,.is-idle){background:var(--panel);border-color:var(--ln-E4E5E7);color:var(--fg-6B6E76);font-weight:400}
+:root:root:root:root .pp6 .pp6-cells>button.v6-cell:hover{filter:brightness(.96)}
+:root:root:root:root .pp6 .pp6-cells>.v6-cell:is(.is-on,[aria-pressed=true],[aria-expanded=true]){box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--ln-1868DB)}
+/* Flows: strips in the same columns, the state by colour alone. */
+:root:root:root:root .pp6 .pp6-cells.is-small::before,:root:root:root:root .pp6 .pp6-cells.is-small::after{content:none}
+:root:root:root:root .pp6 .pp6-cells.is-small>.v6-cell{width:auto;justify-self:stretch;height:8px;min-height:0;padding:0;border:0;border-radius:4px}
+:root:root:root:root .pp6 .pp6-cells.is-small>.v6-cell>*{display:none}
+:root:root:root:root .pp6 .pp6-cells.is-small>.v6-cell.is-done{background:color-mix(in srgb,var(--ok) 45%,var(--panel));box-shadow:none}
+:root:root:root:root .pp6 .pp6-cells.is-small>.v6-cell:is(.is-run,.is-progress){background:var(--bg-1868DB)}
+:root:root:root:root .pp6 .pp6-cells.is-small>.v6-cell:is(.is-wait,.is-review){background:var(--v6-amber-fill)}
+:root:root:root:root .pp6 .pp6-cells.is-small>.v6-cell:is(.is-back,.is-returned){background:var(--panel);box-shadow:inset 0 0 0 1.5px var(--amber)}
+:root:root:root:root .pp6 .pp6-cells.is-small>.v6-cell.is-late{background:var(--danger)}
+:root:root:root:root .pp6 .pp6-cells.is-small>.v6-cell:is(.is-todo,.is-idle){background:var(--ln-E4E5E7)}
+:root:root:root:root .pp6 .pp6-cells.is-small>.v6-cell.is-none{background:none}
+:root:root:root:root .pp6 .pp6-cells.is-small>.v6-cell.is-none::after{content:none}
+:root:root:root:root .pp6 .pp6-sr{align-items:center;min-height:32px}
+/* The end of a row: what is late on one line, then the designer's own figure. */
+:root:root:root:root .pp6 .pp6-end>.pp6-st{flex:none;white-space:nowrap;height:20px;min-height:0;padding:0 8px;border-radius:10px;line-height:20px;font-size:12px}
+:root:root:root:root .pp6 .pp6-sr .pp6-end>.pp6-st{background:none;padding:0;color:var(--fg-AE2E24);font-weight:500}
+@container (max-width:900px){:root:root:root:root .pp6 .pp6-end>.pp6-pc .pg{display:none}}
+/* The legend shows the same tiles. */
+:root:root:root:root .pp6 .pp6-lgk>.v6-cell.is-done{background:var(--bg-DCFFF1);color:var(--fg-216E4E)}
+:root:root:root:root .pp6 .pp6-lgk>.v6-cell.is-done svg{color:var(--fg-216E4E)}
+:root:root:root:root .pp6 .pp6-lgk>.v6-cell:is(.is-back,.is-returned){background:var(--panel);border:1px dashed var(--amber);color:var(--amber)}
+:root:root:root:root .pp6 .pp6-lgk>.v6-cell:is(.is-todo,.is-idle){background:var(--panel);border-color:var(--ln-E4E5E7)}
+:root:root:root:root .pp6 .pp6-flow{overflow:clip}
+/* Narrow matrix (the 80 px end column): the overdue pill is a bare red count so it is not cut; names break at spaces only. */
+:root:root:root:root .pp6 :is(.pp6-row,.pp6-mh,.pp6-sr).is-tiny .pp6-end>.pp6-st,:root:root:root:root .pp6 .is-tiny .pp6-end>.pp6-st{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+:root:root:root:root .pp6 [class*=pp6-sr-n]{overflow-wrap:break-word;word-break:normal}
+@container (max-width:760px){:root:root .pp6 .pp6-flow{--who:128px;--end:112px}}
+@media (max-width:1060px){:root:root .pp6 .pp6-flow{--who:128px;--end:112px}}
+
+/* ---- 11 December 2026: node detail as a band of its row, not a floating card ----
+   It was a rounded, shadowed box inside the row with a blue caret that did not meet its grey edge (the owner's
+   "what even are these errors"). Now it is part of the table: full width, hairlines above and below, no caret
+   (the chosen tile keeps its blue ring), content on the names' left edge, and it arrives with version 59's rise-in. */
+:root:root:root:root .pp6 .pp6-nd,:root:root:root:root .pp6 .pp6-nd.is-lean{margin:0 -20px;padding:0 20px 0 62px;border:0;border-top:1px solid var(--ln-E4E5E7,var(--line));border-radius:0;background:var(--panel);box-shadow:none;animation:rise-in .16s var(--ease,ease) both}
+:root:root:root:root .pp6 .pp6-nd::before,:root:root:root:root .pp6 .pp6-nd::after{content:none}
+:root:root:root:root .pp6 .pp6-r.is-open>.pp6-nd+.pp6-srs{border-top:1px solid var(--ln-E4E5E7,var(--line))}
+@media (prefers-reduced-motion:reduce){:root:root:root:root .pp6 .pp6-nd{animation:none}}
+
+/* ==== 11 December 2026 (evening): Phase progress tiles, refined ====
+   The owner: "design cũ còn đẹp hơn design hiện giờ, chỉ cần tinh chỉnh chi tiết thật kỹ ... làm nó không bị nhạt nhoà quá".
+   The tiles stay. Each state gets a fuller fill and an edge of its own colour, a heavier mark and darker ink, so the
+   matrix reads at a glance: green done, red overdue, amber sign-off, blue in progress, white with a firm edge for
+   not started. WBS flows keep their small bars, taller and in the same colours. */
+:root:root:root:root:root .pp6{--tl-ok:#22A06B;--tl-wait:#E2B203}
+:root:root:root:root:root .pp6 .pp6-cells:not(.is-small):not(.pp6-mh-c)>.v6-cell{height:30px;border:1px solid transparent;border-radius:7px;font-size:12px;line-height:16px;font-weight:600;font-variant-numeric:tabular-nums;transition:box-shadow var(--t-fast,.12s) var(--ease,ease),border-color var(--t-fast,.12s) var(--ease,ease)}
+:root:root:root:root:root .pp6 .pp6-cells:not(.is-small):not(.pp6-mh-c)>.v6-cell>svg{width:13px;height:13px;stroke-width:2.6}
+:root:root:root:root:root .pp6 :is(.pp6-cells:not(.is-small):not(.pp6-mh-c),.pp6-lgk)>.v6-cell.is-done{background:color-mix(in srgb,var(--tl-ok) 20%,var(--panel));border-color:color-mix(in srgb,var(--tl-ok) 38%,var(--panel));color:#176A47}
+:root:root:root:root:root .pp6 :is(.pp6-cells:not(.is-small):not(.pp6-mh-c),.pp6-lgk)>.v6-cell.is-late{background:color-mix(in srgb,var(--danger) 13%,var(--panel));border-color:color-mix(in srgb,var(--danger) 38%,var(--panel));color:var(--fg-AE2E24,#AE2E24)}
+:root:root:root:root:root .pp6 :is(.pp6-cells:not(.is-small):not(.pp6-mh-c),.pp6-lgk)>.v6-cell.is-wait{background:color-mix(in srgb,var(--tl-wait) 30%,var(--panel));border-color:color-mix(in srgb,var(--tl-wait) 62%,var(--panel));color:#533F04}
+:root:root:root:root:root .pp6 :is(.pp6-cells:not(.is-small):not(.pp6-mh-c),.pp6-lgk)>.v6-cell.is-back{background:var(--panel);border:1px dashed var(--amber);color:var(--amber)}
+:root:root:root:root:root .pp6 :is(.pp6-cells:not(.is-small):not(.pp6-mh-c),.pp6-lgk)>.v6-cell.is-run{background:color-mix(in srgb,var(--blue) 12%,var(--panel));border-color:color-mix(in srgb,var(--blue) 42%,var(--panel));color:var(--blue)}
+:root:root:root:root:root .pp6 :is(.pp6-cells:not(.is-small):not(.pp6-mh-c),.pp6-lgk)>.v6-cell.is-todo{background:var(--panel);border-color:var(--ln-D3D5D9,#D3D5D9);color:var(--fg-505258)}
+:root:root:root:root:root .pp6 :is(.pp6-cells:not(.is-small):not(.pp6-mh-c),.pp6-lgk)>.v6-cell.is-skip{background:none;border:1px dashed var(--ln-D3D5D9,#D3D5D9);color:var(--fg-6B6E76)}
+:root:root:root:root:root[data-theme=dark] .pp6 :is(.pp6-cells:not(.is-small):not(.pp6-mh-c),.pp6-lgk)>.v6-cell.is-done{color:#7EE2B8}
+:root:root:root:root:root[data-theme=dark] .pp6 :is(.pp6-cells:not(.is-small):not(.pp6-mh-c),.pp6-lgk)>.v6-cell.is-late{color:#FD9891}
+:root:root:root:root:root[data-theme=dark] .pp6 :is(.pp6-cells:not(.is-small):not(.pp6-mh-c),.pp6-lgk)>.v6-cell.is-wait{color:#F5CD47}
+:root:root:root:root:root .pp6 .pp6-cells:not(.is-small):not(.pp6-mh-c)>button.v6-cell:hover{box-shadow:0 1px 3px rgb(9 30 66 / .16)}
+:root:root:root:root:root .pp6 .pp6-cells:not(.is-small):not(.pp6-mh-c)>.v6-cell:is(.is-on,[aria-expanded=true]){outline:2px solid var(--blue);outline-offset:1px;box-shadow:none}
+/* the current step: a firm dot on the corner, ringed so it reads on any fill */
+:root:root:root:root:root .pp6 .pp6-cells:not(.is-small):not(.pp6-mh-c)>.v6-cell.is-now::after{content:"";position:absolute;top:-4px;right:-4px;left:auto;bottom:auto;width:8px;height:8px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 2px var(--panel)}
+:root:root:root:root:root .pp6 .pp6-cells:not(.is-small):not(.pp6-mh-c)>.v6-cell{position:relative;overflow:visible}
+/* WBS flows */
+:root:root:root:root:root .pp6 .pp6-cells.is-small>.v6-cell{height:8px;border-radius:4px;background:var(--ln-D3D5D9,#D3D5D9)}
+:root:root:root:root:root .pp6 .pp6-cells.is-small>.v6-cell.is-done{background:color-mix(in srgb,var(--tl-ok) 64%,var(--panel))}
+:root:root:root:root:root .pp6 .pp6-cells.is-small>.v6-cell.is-late{background:var(--danger)}
+:root:root:root:root:root .pp6 .pp6-cells.is-small>.v6-cell.is-wait{background:var(--tl-wait)}
+:root:root:root:root:root .pp6 .pp6-cells.is-small>.v6-cell.is-run{background:var(--blue)}
+:root:root:root:root:root .pp6 .pp6-cells.is-small>.v6-cell.is-back{background:none;border:1px dashed var(--amber)}
+:root:root:root:root:root .pp6 .pp6-cells.is-small>.v6-cell:is(.is-on,[aria-expanded=true]){outline:2px solid var(--blue);outline-offset:2px;box-shadow:none}
+/* header and names: firmer ink */
+:root:root:root:root:root .pp6 .pp6-mh-ph{font-size:12.5px;font-weight:650;color:var(--text)}
+:root:root:root:root:root .pp6 .pp6-mh-s{font-size:11.5px;font-weight:500;color:var(--fg-505258)}
+:root:root:root:root:root .pp6 .pp6-sr-1{color:var(--fg-292A2E,var(--text))}
+/* the key: its own line when the head runs out of room */
+:root:root:root:root:root .pp6 .dc-head:has(.pp6-lg2){flex-wrap:wrap;row-gap:8px}
+:root:root:root:root:root .pp6 .pp6-lg2{flex-wrap:nowrap;white-space:nowrap}
+:root:root:root:root:root .pp6 .pp6-lgk>.v6-cell.is-now::after{box-shadow:0 0 0 1.5px var(--panel)}
+
+/* ---- The step dropdown (node detail): one framed card that points at its tile ----
+   "khi bấm vào step thì spacing, frame của dropdown phải chuẩn và đẹp". A card with a border, a soft shadow and a
+   pointer under the chosen tile; a head (state mark, step, state tag, Open step, close) over a hairline; one line
+   (person, due date, action); 16 px inside on every side. Under a designer row it starts at the name's left edge;
+   inside a WBS flow it starts at the flow's label, with 8 px above and 12 px below, and is never clipped. */
+:root:root:root:root:root .pp6 .pp6-nd,:root:root:root:root:root .pp6 .pp6-nd.is-lean{--nd-x:120px;position:relative;z-index:2;display:block;margin:6px 0 14px 42px;padding:0;border:1px solid var(--ln-D3D5D9,#D3D5D9);border-radius:10px;background:var(--panel);box-shadow:0 6px 18px rgb(9 30 66 / .10),0 1px 2px rgb(9 30 66 / .06);animation:rise-in .16s var(--ease,ease) both}
+:root:root:root:root:root .pp6 .pp6-nd::before{content:"";position:absolute;top:-6px;left:calc(var(--nd-x) - 6px);width:11px;height:11px;box-sizing:border-box;border:1px solid var(--ln-D3D5D9,#D3D5D9);border-right:0;border-bottom:0;border-radius:2px 0 0 0;background:var(--panel);transform:rotate(45deg)}
+:root:root:root:root:root .pp6 .pp6-nd::after{content:none}
+:root:root:root:root:root .pp6 .pp6-sr>.pp6-nd,:root:root:root:root:root .pp6 .pp6-sr>.pp6-nd.is-lean{grid-column:1/-1;margin:10px 0 12px 40px}
+:root:root:root:root:root .pp6 .pp6-nd>.pp6-nd-h{display:flex;align-items:center;gap:8px;min-height:44px;margin:0;padding:0 8px 0 16px;border:0;border-bottom:1px solid var(--ln-E4E5E7,var(--line));background:none}
+:root:root:root:root:root .pp6 .pp6-nd>.pp6-nd-h>strong{font-size:14px;line-height:20px;font-weight:650;color:var(--text)}
+:root:root:root:root:root .pp6 .pp6-nd>.pp6-nd-h>.pp6-nd-open{margin-right:4px;font-size:13px;font-weight:500}
+:root:root:root:root:root .pp6 .pp6-nd>.pp6-nd-line{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;min-height:52px;margin:0;padding:10px 16px;border:0;background:none}
+:root:root:root:root:root .pp6 .pp6-nd>.pp6-nd-fs{margin:0;padding:0 16px 8px;list-style:none;border:0}
+:root:root:root:root:root .pp6 .pp6-nd>.pp6-nd-fs>li{min-height:40px;padding:4px 0;border-top:1px solid var(--ln-E4E5E7,var(--line))}
+:root:root:root:root:root .pp6 .pp6-nd.is-lean>.pp6-nd-fs{border-top:0}
+:root:root:root:root:root .pp6 .pp6-nd>[data-pp6-up]:empty{display:none}
+:root:root:root:root:root .pp6 .pp6-nd>[data-pp6-up]{padding:0 16px}
+/* the row that owns the open card keeps a calm ground, and the flows list lets the card's shadow show */
+:root:root:root:root:root .pp6 .pp6-srs:has(.pp6-nd){overflow:visible}
+@media (max-width:860px){:root:root:root:root:root .pp6 .pp6-nd,:root:root:root:root:root .pp6 .pp6-nd.is-lean{margin-left:0}:root:root:root:root:root .pp6 .pp6-sr>.pp6-nd{margin-left:0}}
+
+/* Step side panel: a finished file shows its name and "Done" only. The stage chain of a finished file repeats what
+   "Done" already says (the owner: "these stuff also not need on the side window since its just repeating info");
+   a file still in sign-off keeps its chain, because that shows where it waits. The full window keeps every chain. */
+:root:root:root #pp6-panel.dk-peek li.dx:has(.doc-state.is-done)>.ds-flow{display:none}
+
+
+/* A person's name is a link to that person's profile wherever it stands on its own (the owner, 11 December 2026). */
+.pp6-who-link{cursor:pointer;border-radius:4px}
+.pp6-who-link:hover,.pp6-who-link:hover>span:last-child{color:var(--blue);text-decoration:underline;text-underline-offset:2px}
+.pp6-who-link:focus-visible{outline:2px solid var(--ln-1868DB);outline-offset:2px}
+div.pp6-dr{box-sizing:border-box}
+/* The step seen for all its designers: the files waiting for the viewer as plain rows, without the sign-off chain. */
+:root:root:root #pp6-panel .pp6-lean li.dx>.ds-flow{display:none}
+
+/* ---- All files as a file list, 11 December 2026 (night) ----
+   One frame; every step that holds files is a folder band (as a table's header band) with its rows under it,
+   hairlines between rows. The rows are the shared file rows (pp6Doc), so state tags and actions read as elsewhere. */
+.pp6 .pp6-lib{border:1px solid var(--ln-D3D5D9,#D3D5D9);border-radius:10px;background:var(--panel);overflow:clip}
+.pp6 .pp6-lf+.pp6-lf{border-top:1px solid var(--ln-E4E5E7,var(--line))}
+.pp6 .pp6-lf-h{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 12px 0 8px;background:color-mix(in srgb,var(--blue) 5%,var(--raised,var(--panel)))}
+.pp6 .pp6-lf:not(.is-shut)>.pp6-lf-h{border-bottom:1px solid var(--ln-E4E5E7,var(--line))}
+.pp6 .pp6-lf-h>.xs-x{flex:none}
+.pp6 .pp6-lf-i{display:grid;place-items:center;flex:none;width:20px;height:20px;color:var(--fg-505258)}
+.pp6 .pp6-lf-i svg{width:16px;height:16px}
+.pp6 .pp6-lf-n{min-width:0;padding:0;border:0;background:none;font:inherit;font-size:13.5px;font-weight:650;color:var(--text);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left}
+.pp6 button.pp6-lf-n{cursor:pointer}
+.pp6 button.pp6-lf-n:hover{color:var(--blue);text-decoration:underline;text-underline-offset:2px}
+.pp6 button.pp6-lf-n:focus-visible{outline:2px solid var(--ln-1868DB);outline-offset:2px;border-radius:4px}
+.pp6 .pp6-lf-h>.th-n{flex:none}
+.pp6 .pp6-lf-need{flex:none}
+.pp6 .pp6-lf-h>.grow{flex:1}
+:root:root:root .pp6 .pp6-lib .dx-list{margin:0;padding:0 12px 0 36px;list-style:none;border:0;border-radius:0;background:none}
+:root:root:root .pp6 .pp6-lib .dx-list>li.dx{margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
+:root:root:root .pp6 .pp6-lib .dx-list>li.dx+li.dx{border-top:1px solid var(--ln-E4E5E7,var(--line))}
+:root:root:root .pp6 .pp6-lib .dx-list>li.dx>.dx-head{min-height:40px;padding:4px 0}
+.pp6 .pp6-lf-none{margin:0;padding:10px 12px 10px 36px;font-size:13px;color:var(--muted)}
+.pp6 .pp6-lf[data-pp6-drop].is-over>.pp6-lf-h{background:var(--bg-E9F2FE)}
+@media (max-width:900px){:root:root:root .pp6 .pp6-lib .dx-list{padding-left:12px}.pp6 .pp6-lf-none{padding-left:12px}}
+
+/* ---- Phase progress, 11 December 2026 (night): "too bland and boring" ----
+   The tile matrix stays. What changes is contrast and hierarchy:
+   - each phase heads its columns as a band with its count, a bar and its figure; a finished phase is green, the one
+     being worked on blue, a later one neutral;
+   - tiles carry firmer colour: done a clear green, sign-off a full amber, overdue a solid red with white days,
+     in progress blue; not started stays an empty frame, so the eye lands on what is late or waiting;
+   - the person's own figure is a thicker bar with a bold number. */
+:root:root:root:root:root:root .pp6 .pp6-mh-ph{display:flex;align-items:center;gap:8px;height:30px;margin-bottom:6px;padding:0 10px;border:0;border-radius:8px;background:var(--hover);font-size:12.5px;font-weight:650;color:var(--text);overflow:hidden}
+:root:root:root:root:root:root .pp6 .pp6-mh-ph.is-done{background:color-mix(in srgb,var(--tl-ok,#22A06B) 16%,var(--panel));color:#176A47}
+:root:root:root:root:root:root .pp6 .pp6-mh-ph.is-now{background:color-mix(in srgb,var(--blue) 13%,var(--panel));color:var(--fg-144794,#144794)}
+:root:root:root:root:root:root[data-theme=dark] .pp6 .pp6-mh-ph.is-done{color:#7EE2B8}
+:root:root:root:root:root:root[data-theme=dark] .pp6 .pp6-mh-ph.is-now{color:#8FB8F6}
+.pp6 .pp6-ph-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp6 .pp6-ph-n{flex:none;font-style:normal;font-size:12px;font-weight:500;font-variant-numeric:tabular-nums;opacity:.8}
+.pp6 .pp6-ph-bar{flex:1;min-width:16px;max-width:120px;height:4px;margin-left:auto;border-radius:2px;background:color-mix(in srgb,currentColor 18%,transparent);overflow:hidden}
+.pp6 .pp6-ph-bar>i{display:block;width:calc(var(--p,0) * 1%);height:100%;border-radius:2px;background:currentColor}
+.pp6 .pp6-ph-v{flex:none;font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums}
+@container (max-width:760px){.pp6 .pp6-ph-bar{display:none}.pp6 .pp6-ph-v{margin-left:auto}}
+/* Tiles */
+:root:root:root:root:root:root .pp6 :is(.pp6-cells:not(.is-small):not(.pp6-mh-c),.pp6-lgk)>.v6-cell.is-done{background:color-mix(in srgb,var(--tl-ok,#22A06B) 30%,var(--panel));border-color:transparent;color:#11593B}
+:root:root:root:root:root:root .pp6 :is(.pp6-cells:not(.is-small):not(.pp6-mh-c),.pp6-lgk)>.v6-cell.is-done svg{color:#11593B;stroke-width:2.4}
+:root:root:root:root:root:root .pp6 :is(.pp6-cells:not(.is-small):not(.pp6-mh-c),.pp6-lgk)>.v6-cell.is-late{background:var(--danger);border-color:var(--danger);color:#fff;font-weight:650}
+:root:root:root:root:root:root .pp6 :is(.pp6-cells:not(.is-small):not(.pp6-mh-c),.pp6-lgk)>.v6-cell.is-late svg{color:#fff}
+:root:root:root:root:root:root .pp6 :is(.pp6-cells:not(.is-small):not(.pp6-mh-c),.pp6-lgk)>.v6-cell.is-wait{background:var(--tl-wait,#E2B203);border-color:var(--tl-wait,#E2B203);color:#3D2E00}
+:root:root:root:root:root:root .pp6 :is(.pp6-cells:not(.is-small):not(.pp6-mh-c),.pp6-lgk)>.v6-cell.is-wait svg{color:#3D2E00}
+:root:root:root:root:root:root[data-theme=dark] .pp6 :is(.pp6-cells:not(.is-small):not(.pp6-mh-c),.pp6-lgk)>.v6-cell.is-done{background:color-mix(in srgb,var(--tl-ok,#22A06B) 38%,var(--panel));color:#B3F5D8}
+:root:root:root:root:root:root[data-theme=dark] .pp6 :is(.pp6-cells:not(.is-small):not(.pp6-mh-c),.pp6-lgk)>.v6-cell.is-done svg{color:#B3F5D8}
+:root:root:root:root:root:root[data-theme=dark] .pp6 :is(.pp6-cells:not(.is-small):not(.pp6-mh-c),.pp6-lgk)>.v6-cell.is-late{color:#fff}
+:root:root:root:root:root:root[data-theme=dark] .pp6 :is(.pp6-cells:not(.is-small):not(.pp6-mh-c),.pp6-lgk)>.v6-cell.is-wait{color:#3D2E00}
+/* The person's own figure */
+:root:root:root:root:root:root .pp6 :is(.pp6-row,.pp6-sr)>.pp6-end>.pp6-pc .pg{height:6px;border-radius:3px}
+:root:root:root:root:root:root .pp6 .pp6-row>.pp6-end>.pp6-pc>b{font-size:13.5px;font-weight:700}
+:root:root:root:root:root:root .pp6 .pp6-rows>li.pp6-r>.pp6-row:hover{background:color-mix(in srgb,var(--blue) 4%,var(--panel))}
+:root:root:root:root:root:root .pp6 .pp6-mh-ph{gap:6px;padding:0 8px}
+.pp6 .pp6-ph-t{flex:0 1 auto}
+/* The count is never cut: in a narrow band the title shortens (the band's tooltip has the whole name). */
+.pp6 .pp6-ph-n{flex:none;white-space:nowrap}
+.pp6 .pp6-ph-t{min-width:3ch}
+.pp6 .pp6-ph-bar{flex:1 1 0;min-width:0;margin-left:0}

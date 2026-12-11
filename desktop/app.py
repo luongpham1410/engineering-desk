@@ -864,12 +864,28 @@ def ensure_server(cfg: dict) -> tuple[str, subprocess.Popen | None]:
 
 
 # ---------------------------------------------------------------- 与页面通信
-class Bridge:
+class ReviewBridge:
     def __init__(self, shell: 'Shell'):
         # 用下划线开头：pywebview 生成 JS API 时会递归遍历公开属性，
         # 顺着 shell 会爬进整个窗口对象图，直接把进程拖死。
         self._shell = shell
 
+    def open_review(self, drawing, version, page=1):
+        if not all(type(n) is int and 1 <= n <= limit for n,limit in
+                   ((drawing,10**15-1),(version,10**15-1),(page,99999))):
+            return False
+        url = f'{self._shell.base}/review?id={drawing}&v={version}&page={page}'
+        window = webview.create_window('图纸审阅',url,width=1320,height=840,min_size=(640,440),
+                                       maximized=True,background_color=FRAME_COLORS['dark'],js_api=ReviewBridge(self._shell))
+        def themed():
+            self._shell.apply_frame(self._shell.frame_theme,window)
+        window.events.shown += themed
+        if window.native is not None:
+            themed()
+        return True
+
+
+class Bridge(ReviewBridge):
     def client_info(self):
         """返回外壳版本和原生能力，供页面区分浏览器、旧客户端和当前客户端。
 
@@ -891,20 +907,6 @@ class Bridge:
 
     def window_theme(self, theme):
         return self._shell.apply_frame(theme)
-
-    def open_review(self, drawing, version, page=1):
-        if not all(type(n) is int and 1 <= n <= limit for n,limit in
-                   ((drawing,10**15-1),(version,10**15-1),(page,99999))):
-            return False
-        url = f'{self._shell.base}/review?id={drawing}&v={version}&page={page}'
-        window = webview.create_window('图纸审阅',url,width=1320,height=840,min_size=(640,440),
-                                       maximized=True,background_color=FRAME_COLORS['dark'])
-        def themed():
-            self._shell.apply_frame(self._shell.frame_theme,window)
-        window.events.shown += themed
-        if window.native is not None:
-            themed()
-        return True
 
     def alert(self, payload=None):
         payload = payload or {}

@@ -1,0 +1,282 @@
+/* ============================================================================
+   Engineering Desk, version 60: WBS allocation, the plan sheet import and the
+   small WBS forms, in the version 59 look. V2's wbs.css stays loaded; this file
+   only changes what differs from our rules.
+   ============================================================================ */
+
+/* The trade switch is a segmented switch, not two primary buttons. */
+:root[data-theme] .wb-switch{display:inline-flex;gap:2px;padding:2px;border-radius:6px;background:var(--hover)}
+:root[data-theme] .wb-switch .button{min-height:28px;padding:0 12px;border:0;border-radius:4px;background:transparent;color:var(--muted);font-weight:400;box-shadow:none}
+:root[data-theme] .wb-switch .button:hover{color:var(--text)}
+:root[data-theme] .wb-switch .button.primary,:root[data-theme] .wb-switch .button.primary:hover{background:var(--bg-FFF);color:var(--text);font-weight:500;box-shadow:0 1px 2px #292A2E1f}
+
+/* Tool rows: the count line is quiet text at the end of the row. */
+:root[data-theme] .wb-tools{padding:6px 0 12px;border-bottom:1px solid var(--hair)}
+:root[data-theme] .wb-tools>span{margin-left:auto;font-size:12px;color:var(--muted)}
+:root[data-theme] .wb-actions{margin:12px 0 10px}
+:root[data-theme] .wb-actions #wb-selection{min-width:64px;font-size:13px;color:var(--text);font-weight:500}
+
+/* Matrix: quiet grid, the two phases told apart by a full divider between column groups. */
+:root[data-theme] .wb-scroll{border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+:root[data-theme] .wb-matrix thead th{background:var(--bg-F8F8F8);color:var(--muted);font-weight:500}
+:root[data-theme] .wb-matrix thead tr:first-child .wb-phase-head{background:var(--bg-F8F8F8);color:var(--text);border-left:1px solid var(--line);box-shadow:inset 0 -1px var(--line)}
+:root[data-theme] .wb-matrix .wb-phase-start{border-left:1px solid var(--line)}
+:root[data-theme] .wb-matrix .wb-phase-title{font-weight:600}
+:root[data-theme] .wb-matrix tbody th b{font-weight:600;color:var(--text)}
+:root[data-theme] .wb-matrix tbody tr:hover>*{background:var(--bg-F8F8F8)}
+:root[data-theme] .wb-matrix tbody tr:has(:checked)>*{background:var(--blue-light)}
+:root[data-theme] .wb-matrix td button{color:var(--faint)}
+:root[data-theme] .wb-matrix td button:has(strong){color:var(--text)}
+:root[data-theme] .wb-matrix td button small{color:var(--muted);font-size:11px}
+:root[data-theme] .wb-matrix td button strong{font-weight:500}
+:root[data-theme] .wb-matrix td button:hover:enabled{background:var(--blue-light);color:var(--blue)}
+
+/* Forms opened from the matrix. A list box is not a drop-down: no chevron, rows with room. */
+:root[data-theme] dialog select:is([size],[multiple]):not([size="1"]){background-image:none;padding:4px;height:auto;min-height:120px}
+:root[data-theme] dialog select:is([size],[multiple]):not([size="1"]) option{padding:5px 8px;border-radius:4px}
+:root[data-theme] dialog select:is([size],[multiple]):not([size="1"]) optgroup{font-weight:600;color:var(--muted);font-size:12px}
+:root[data-theme] dialog select:is([size],[multiple]):not([size="1"]) optgroup option{font-weight:400;color:var(--text);font-size:13px}
+
+/* Designer named in the row head (added by v60.js). */
+:root[data-theme] .wb-matrix .wb6-owner{display:block;margin:2px 0 0 24px;font-size:12px;color:var(--text);overflow-wrap:anywhere}
+:root[data-theme] .wb-matrix .wb6-owner i{font-style:normal;color:var(--muted)}
+:root[data-theme] .wb-matrix tbody th .wb-product,:root[data-theme] .wb-matrix tbody th>small{margin-left:24px}
+
+/* Notes from the server under the import counts (added by v60.js). */
+:root[data-theme] .wb6-note{margin:8px 0 0;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg-F8F8F8);font-size:13px;color:var(--text)}
+:root[data-theme] .wb6-note p{margin:0}
+:root[data-theme] .wb6-note p+p{margin-top:4px}
+:root[data-theme] .wb6-note b{font-weight:600}
+
+/* Round four. Row head: code, name, then one muted line for who holds it; names in body text, not link blue
+   (the name opens the WBS item, so it keeps its hover). Date cells: the start date small and muted, the finish
+   date in body text, tabular figures, so every row has the same rhythm. */
+:root[data-theme] .wb-matrix tbody th{vertical-align:top;padding-top:10px;padding-bottom:10px}
+:root[data-theme] .wb-matrix tbody th :is(a,button).wb-product,:root[data-theme] .wb-matrix tbody th .wb-product{color:var(--text);font-weight:400;font-size:13px;line-height:18px}
+:root[data-theme] .wb-matrix tbody th :is(a,button).wb-product:hover{color:var(--fg-1868DB);text-decoration:underline}
+:root[data-theme] .wb-matrix .wb6-owner{font-weight:400;color:var(--text)}
+:root[data-theme] .wb-matrix .wb6-owner i{color:var(--fg-6B6E76)}
+:root[data-theme] .wb-matrix td button{font-variant-numeric:tabular-nums}
+:root[data-theme] .wb-matrix td button small{display:block;color:var(--fg-6B6E76);font-size:11px;line-height:16px}
+:root[data-theme] .wb-matrix td button strong{display:block;font-size:13px;line-height:18px;font-weight:500;color:var(--text)}
+.crumb.v6-crumb+.page-head,.wb-page>.crumb.v6-crumb{margin-bottom:4px}
+
+/* Round five. The row head is wide enough for a product name on one or two lines, so rows keep one rhythm. */
+:root[data-theme] .wb-matrix tbody th,:root[data-theme] .wb-matrix .wb-row-head{min-width:240px}
+:root[data-theme] .wb-tools>span{font-variant-numeric:tabular-nums}
+
+/* ============================================================================
+   Round five, phase 3 (v60.js sections 5 and "phase heads and date cells")
+   ============================================================================ */
+/* Designer column: one line per phase when the phases differ, muted when unassigned; a lock where delivered files
+   hold the designer. */
+:root[data-theme] .wb-matrix .wb6-who-h,:root[data-theme] .wb-matrix td.wb6-who{min-width:148px;max-width:200px;text-align:left}
+:root[data-theme] .wb-matrix td.wb6-who{vertical-align:top;padding:10px 10px;font-size:13px;line-height:18px}
+.wb-matrix .wb6-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;min-width:0}
+.wb-matrix .wb6-line+.wb6-line{margin-top:2px}
+.wb-matrix .wb6-name{color:var(--text);font-weight:500}
+.wb-matrix .wb6-ph{color:var(--muted);font-size:12px}
+.wb-matrix .wb6-none,.wb-matrix .wb6-sug{color:var(--muted);font-size:12px}
+.wb-matrix .wb6-ask{color:var(--amber);font-size:12px}
+.wb-matrix .wb6-lock{display:inline-flex;align-items:center;gap:3px;color:var(--fg-505258);font-size:12px;cursor:help}
+.wb-matrix .wb6-lock svg{width:12px;height:12px}
+/* Last column: merged workflow or shared plan in words. */
+:root[data-theme] .wb-matrix td.wb6-scope{min-width:132px;max-width:180px;text-align:left;vertical-align:top;padding:10px;font-size:12px;line-height:18px;color:var(--fg-505258)}
+.wb-matrix .wb6-merged{display:inline-flex;align-items:flex-start;gap:4px;color:var(--text)}
+.wb-matrix .wb6-merged svg{flex:none;width:13px;height:13px;margin-top:2px;color:var(--fg-505258)}
+/* Head of the first column: the key of the date cells and who sets them. */
+:root[data-theme] .wb-matrix .wb-row-head{vertical-align:bottom}
+.wb-matrix .wb6-key{display:grid;gap:0;margin:6px 0 0 24px;font-size:11px;line-height:15px;font-weight:400;color:var(--muted);white-space:normal}
+/* Empty date cells are quiet; the calendar shows on hover for the person who can set the date. */
+:root[data-theme] .wb-matrix td button.wb6-nodate svg{opacity:0;transition:opacity var(--t-fast,.12s)}
+:root[data-theme] .wb-matrix td button.wb6-nodate:is(:hover,:focus-visible):enabled svg{opacity:1}
+:root[data-theme] .wb-matrix td button.wb6-nodate:disabled{cursor:default}
+/* Phase heads: name, dates of the ticked rows (only then), and the labelled "只派此阶段" box at the end; the head
+   wraps rather than cuts, and the second head row follows its height (v6WbSticky). */
+:root[data-theme] .wb-matrix thead tr:first-child .wb-phase-head{height:auto;padding:6px 8px}
+:root[data-theme] .wb-matrix .wb-phase-bar{flex-wrap:wrap;gap:6px 8px;white-space:normal}
+:root[data-theme] .wb-matrix .wb-phase-date{min-height:28px;max-width:100%;white-space:nowrap}
+:root[data-theme] .wb-matrix .wb-phase-date[hidden]{display:none}
+:root[data-theme] .wb-matrix .wb-phase-check{width:auto;height:28px;gap:6px;padding:0 8px;display:inline-flex;align-items:center;font-size:12px;font-weight:400;color:var(--fg-505258);white-space:nowrap}
+:root[data-theme] .wb-matrix .wb-phase-check:has(:checked){color:var(--fg-1868DB)}
+/* Assign designer: version 59's people picker. */
+dialog.v6-assign .wb-form>div{display:grid;gap:12px}
+dialog.v6-assign .wb-form>div>*{margin:0}
+dialog.v6-assign .wb-context{font-size:13px;color:var(--muted)}
+dialog.v6-assign .wb-dispatch-scope{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font-weight:500;font-size:14px}
+dialog.v6-assign .wb-dispatch-scope .v6-k{color:var(--muted);font-weight:400;font-size:13px}
+dialog.v6-assign .wb-dispatch-scope small{flex-basis:100%;font-weight:400;font-size:12px;color:var(--muted)}
+dialog.v6-assign .wb-assignee-picker{display:grid;gap:8px}
+dialog.v6-assign .v6-pick-find{width:100%}
+dialog.v6-assign .v6-pick{display:grid;gap:8px;max-height:min(34dvh,300px);overflow:auto;overscroll-behavior:contain;padding:4px;border:1px solid var(--line);border-radius:8px}
+.v6-pick-group{display:grid;gap:2px}
+.v6-pick-team{padding:4px 8px 2px;font-size:12px;font-weight:600;line-height:16px;color:var(--muted)}
+:root[data-theme] .v6-pick-row{display:flex;align-items:center;gap:10px;min-height:40px;padding:4px 8px;border:0;border-radius:6px;background:none;color:var(--text);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+:root[data-theme] .v6-pick-row:hover{background:var(--hover)}
+:root[data-theme] .v6-pick-row:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+:root[data-theme] .v6-pick-row[aria-checked=true]{background:var(--blue-light)}
+.v6-pick-row .avatar{width:24px;height:24px;font-size:10px;flex:none}
+.v6-pick-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v6-pick-row small{flex:none;font-size:12px;color:var(--muted)}
+.v6-pick-tick{display:grid;place-items:center;margin-left:auto;width:18px;height:18px;color:var(--fg-1868DB);visibility:hidden}
+.v6-pick-tick svg{width:16px;height:16px}
+.v6-pick-row[aria-checked=true] .v6-pick-tick{visibility:visible}
+.v6-pick-warn{margin:0;font-size:13px;color:var(--red)}
+dialog.v6-assign .v6-cc{display:grid;gap:6px;font-size:13px;font-weight:500}
+dialog.v6-assign .v6-cc small{font-weight:400;font-size:12px;line-height:16px;color:var(--muted)}
+.v6-lock-note{display:flex;gap:8px;align-items:flex-start;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg-F8F8F8);font-size:13px;line-height:20px}
+.v6-lock-note svg{flex:none;width:14px;height:14px;margin-top:3px;color:var(--fg-505258)}
+.v6-lock-note p{margin:0}
+.v6-lock-note b{font-weight:600}
+
+/* ============================================================================
+   Round five, second critic pass
+   ============================================================================ */
+/* Phase heads: two fixed lines (name and "只派此阶段", then the phase dates with their year), so ticking a row
+   never changes the head's height. The super administrator's date button sits at the end of the dates line,
+   reserved in place and shown once rows are ticked. */
+:root[data-theme] .wb-matrix .wb-phase-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 8px;white-space:nowrap}
+:root[data-theme] .wb-matrix .wb-phase-bar>.wb-phase-title{grid-column:1;grid-row:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+:root[data-theme] .wb-matrix .wb-phase-bar>.wb-phase-assignee{grid-column:2;grid-row:1;margin:0}
+:root[data-theme] .wb-matrix .wb-phase-bar>.wb6-range{grid-column:1/-1;grid-row:2;display:flex;align-items:center;gap:8px;min-height:28px;min-width:0;font-size:12px;font-weight:400;line-height:16px;color:var(--fg-505258);font-variant-numeric:tabular-nums}
+.wb-matrix .wb6-range-t{min-width:0;overflow:hidden;text-overflow:ellipsis}
+:root[data-theme] .wb-matrix .wb6-range .wb-phase-date{min-height:24px;padding:0 8px;font-size:12px}
+:root[data-theme] .wb-matrix .wb6-range .wb-phase-date.wb6-date-off{visibility:hidden}
+:root[data-theme] .wb-matrix thead tr:first-child .wb-phase-head{height:64px;padding:4px 10px}
+/* Rows: one height. The code on one line, the product on at most two (whole name in the tooltip). */
+:root[data-theme] .wb-matrix tbody tr{height:64px}
+:root[data-theme] .wb-matrix tbody th,:root[data-theme] .wb-matrix tbody td{padding-top:6px;padding-bottom:6px}
+:root[data-theme] .wb-matrix tbody th{vertical-align:middle}
+:root[data-theme] .wb-matrix tbody th :is(.wb-product,small){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-width:100%;text-align:left;line-height:16px;white-space:normal;overflow-wrap:anywhere}
+:root[data-theme] .wb-matrix td.wb6-who,:root[data-theme] .wb-matrix td.wb6-scope{vertical-align:middle;padding-top:6px;padding-bottom:6px;line-height:16px}
+.wb-matrix .wb6-line+.wb6-line{margin-top:0}
+/* A row held by linked files: the box is off and the row says why in its Designer cell. */
+.wb-matrix tr.wb6-held [data-wb-id]{cursor:not-allowed}
+.wb-matrix .wb6-lock{white-space:nowrap}
+
+/* ============================================================================
+   Round five, third critic pass
+   ============================================================================ */
+/* Row head: the code is the primary line (semibold), the product the secondary (regular). */
+:root[data-theme] .wb-matrix tbody th>small{font-weight:400;font-size:13px;color:var(--fg-505258)}
+:root[data-theme] .wb-matrix tbody th>label{font-weight:400}
+/* Header cells break between words only: a Chinese step name is never split inside a word. */
+:root[data-theme] .wb-matrix thead th{word-break:keep-all;overflow-wrap:normal;hyphens:manual}
+:root[data-theme] .wb-matrix thead tr+tr th{min-width:84px}
+/* The key of the date cells: one quiet line above the grid, at the end of the selection row. */
+:root[data-theme] .wb-actions .wb6-key,.wb6-keyrow .wb6-key{display:block;margin:0 0 0 auto;font-size:12px;line-height:16px;font-weight:400;color:var(--muted);white-space:normal;text-align:right}
+:root[data-theme] .wb-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.wb6-keyrow{display:flex;margin:12px 0 8px}
+/* More columns to the right: a soft edge and a round button at the frame's right edge (v6WbCue). */
+.wb6-frame{position:relative;min-width:0}
+.wb6-frame.is-more::after{content:"";position:absolute;top:1px;right:1px;bottom:1px;width:20px;border-radius:0 8px 8px 0;box-shadow:inset -14px 0 12px -12px #091E423d;pointer-events:none;z-index:4}
+:root[data-theme] .wb6-more{position:absolute;right:10px;z-index:5;display:grid;place-items:center;width:28px;height:28px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--panel);color:var(--text);box-shadow:0 1px 4px #091E4229;transform:translateY(-50%);cursor:pointer;transition:background-color var(--t-fast,.12s)}
+:root[data-theme] .wb6-more:hover{background:var(--hover)}
+:root[data-theme] .wb6-more:active{transform:translateY(-50%) scale(.94)}
+:root[data-theme] .wb6-more:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.wb6-more[hidden]{display:none}
+.wb6-more svg{width:16px;height:16px}
+/* Assign designer: each person's open and overdue steps at the end of the row; team leads in their own group. */
+.v6-pick-row .v6-pick-load{flex:none;margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.v6-pick-row .v6-pick-load .late{color:var(--fg-AE2E24);font-weight:500}
+.v6-pick-row .v6-pick-load{display:inline-flex;align-items:center;gap:8px}
+.v6-lock-note i{font-style:normal;color:var(--faint)}
+.v6-lock-note .v6-k{color:var(--muted)}
+.v6-pick-row .v6-pick-load+.v6-pick-tick{margin-left:8px}
+:root[data-theme] .wb-matrix .wb-row-head{vertical-align:middle}
+
+/* ============================================================================
+   Round five, final pass
+   ============================================================================ */
+/* More columns: a quiet button at the end of the row above the grid (it covered the step heads when it floated
+   over the grid's right edge); the soft edge on the grid stays. */
+:root[data-theme] .wb6-more{position:static;width:auto;height:auto;min-height:28px;padding:0 6px 0 10px;border-radius:6px;box-shadow:none;transform:none;display:inline-flex;align-items:center;gap:4px;flex:none;font-size:12px;font-weight:400;color:var(--fg-505258)}
+:root[data-theme] .wb6-more:active{transform:scale(.97)}
+:root[data-theme] .wb6-more svg{width:14px;height:14px}
+:root[data-theme] .wb-actions .wb6-key+.wb6-more,.wb6-keyrow .wb6-key+.wb6-more{margin-left:4px}
+/* Step heads: one line each (short name, full name in the tooltip). */
+:root[data-theme] .wb-matrix thead th.wb6-step-h{white-space:nowrap;min-width:72px}
+/* A toolbar action with nothing ticked is off. */
+:root[data-theme] .wb-actions .button:disabled{opacity:.5;cursor:not-allowed;box-shadow:none}
+
+/* Round six: the holder of a row as version 59 shows a person (avatar in the team colour, then the name); an open row
+   is an amber tag, a change waiting for approval a blue one; the "has files" lock is a grey chip. */
+.wb-matrix .wb6-name{display:inline-flex;align-items:center;gap:6px;min-width:0;font-weight:500}
+.wb-matrix .wb6-name>.avatar{flex:none;width:22px;height:22px;min-width:22px;font-size:9.5px}
+.wb-matrix .wb6-name>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wb-matrix .wb6-line{align-items:center;gap:4px 6px}
+.wb-matrix .wb6-line+.wb6-line.wb6-sug{margin-top:4px}
+.wb-matrix .wb6-ph{font-size:12px;color:var(--muted)}
+.wb-matrix .tag.wb6-ask{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.wb-matrix .v6-chip.wb6-lock{height:20px;cursor:help}
+/* Date cells: rounded, the finish date in body text; hover is version 59's blue-light. */
+:root[data-theme] .wb-matrix td button{border-radius:6px}
+/* Table frame and header band as version 59's tables: radius 8, header band, hairline under it. */
+:root[data-theme] .wb-scroll{border-color:var(--ln-D3D5D9);border-radius:8px;overflow:auto}
+
+/* ============================================================================
+   Round six, second pass: the owner's direction (Home's language). One soft frame, a header band, no vertical rules
+   and no rules between rows (the two phases are told apart by one faint divider), every column inside the frame at
+   1280 px, and each date cell in the colour of its state: done quiet (a green check, the finish date muted),
+   overdue red, due within 7 days the soft amber fill, under way blue-light, not started plain.
+   ============================================================================ */
+:root:root[data-theme] .wb-scroll{border:1px solid var(--v6-edge);border-radius:12px;background:var(--panel);box-shadow:var(--v6-lift)}
+:root:root[data-theme] .wb-matrix :is(th,td){border-right:0;border-bottom:0}
+:root:root[data-theme] .wb-matrix thead th{background:var(--raised)}
+:root:root[data-theme] .wb-matrix thead tr:last-child th,:root:root[data-theme] .wb-matrix thead th[rowspan]{box-shadow:inset 0 -1px var(--hair)}
+:root:root[data-theme] .wb-matrix thead tr:first-child .wb-phase-head{border-left:1px solid var(--hair);box-shadow:none}
+:root:root[data-theme] .wb-matrix .wb-phase-start{border-left:1px solid var(--hair)}
+:root:root[data-theme] .wb-matrix tbody tr+tr>*{box-shadow:none}
+:root:root[data-theme] .wb-matrix tbody tr:hover>*{background:var(--raised)}
+:root:root[data-theme] .wb-matrix tbody tr:has(:checked)>*{background:var(--blue-light)}
+/* Widths that fit the frame at 1280 px: code and product 188, designer 124, each step 64, sharing the rest. */
+:root:root[data-theme] .wb-matrix :is(thead .wb-row-head,tbody th:first-child){min-width:188px;max-width:188px;width:188px}
+:root:root[data-theme] .wb-matrix :is(.wb6-who-h,td.wb6-who){min-width:124px;max-width:124px;width:124px;padding-left:8px;padding-right:8px}
+:root:root[data-theme] .wb-matrix :is(thead tr+tr th,thead th.wb6-step-h,tbody td:not(.wb6-who,.wb6-scope)){min-width:62px;width:62px;padding-left:2px;padding-right:2px}
+:root:root[data-theme] .wb-matrix thead th.wb6-step-h{font-size:12px}
+:root:root[data-theme] .wb-matrix :is(td.wb6-scope,thead tr:first-child th:last-child:not(.wb-phase-head)){min-width:104px;max-width:none;width:auto;padding-left:8px;padding-right:12px}
+/* Date cells by state. */
+:root:root[data-theme] .wb-matrix td button.wb6-st{min-height:40px;border-radius:8px;color:var(--text)}
+:root:root[data-theme] .wb-matrix td button.wb6-st small{color:var(--muted)}
+:root:root[data-theme] .wb-matrix td button.wb6-st strong{display:flex;align-items:center;justify-content:center;gap:3px}
+:root:root[data-theme] .wb-matrix td button.wb6-st strong svg{flex:none;width:12px;height:12px;stroke-width:2.6;color:var(--ok)}
+:root:root[data-theme] .wb-matrix td button.wb6-st.is-done small{visibility:hidden}
+:root:root[data-theme] .wb-matrix td button.wb6-st.is-done strong{color:var(--muted);font-weight:400}
+:root:root[data-theme] .wb-matrix td button.wb6-st.is-late{background:var(--red-light)}
+:root:root[data-theme] .wb-matrix td button.wb6-st.is-late strong{color:var(--fg-AE2E24);font-weight:600}
+:root:root[data-theme] .wb-matrix td button.wb6-st.is-soon{background:var(--v6-amber-soft)}
+:root:root[data-theme] .wb-matrix td button.wb6-st.is-soon small{color:var(--text)}
+:root:root[data-theme] .wb-matrix td button.wb6-st.is-run{background:var(--blue-light)}
+:root:root[data-theme] .wb-matrix td button.wb6-st.is-run strong{color:var(--fg-1868DB)}
+:root:root[data-theme] .wb-matrix td button.wb6-st:hover:enabled{box-shadow:inset 0 0 0 1px var(--ln-1868DB,var(--blue))}
+:root:root[data-theme] .wb-matrix td button.wb6-st.is-done:hover:enabled{background:var(--hover);color:var(--text)}
+/* The lock on a held row: an icon beside the name (its tooltip says why), not a chip on every row. */
+:root:root[data-theme] .wb-matrix .wb6-name{max-width:100%}
+:root:root[data-theme] .wb-matrix .v6-chip.wb6-lock{height:20px;width:20px;padding:0;justify-content:center;background:none;color:var(--muted)}
+/* The legend of the date cells, in the key line above the grid. */
+.wb6-key .v6-legend{display:inline-flex;margin-left:12px;vertical-align:middle}
+/* Phase head: the name has the whole first line; "This phase only" sits at the end of the dates line. */
+:root:root[data-theme] .wb-matrix .wb-phase-bar>.wb-phase-title{grid-column:1/-1}
+:root:root[data-theme] .wb-matrix .wb-phase-bar>.wb-phase-assignee{grid-column:2;grid-row:2}
+:root:root[data-theme] .wb-matrix .wb-phase-bar>.wb6-range{grid-column:1;grid-row:2}
+:root:root[data-theme] .wb-matrix .wb-phase-check{padding:0 4px}
+.wb6-key .v6-legend{gap:0 12px}
+:root:root[data-theme] .wb-matrix .wb-phase-bar>.wb6-range{grid-column:1/-1;grid-row:2}
+:root:root[data-theme] .wb-matrix .wb-phase-bar>.wb-phase-assignee{grid-column:1/-1;grid-row:3;justify-self:start;margin:0 0 0 -4px}
+:root:root[data-theme] .wb-matrix thead tr:first-child .wb-phase-head{height:auto;padding:8px 10px 4px}
+:root:root[data-theme] .wb-matrix .wb-phase-bar{row-gap:0}
+:root:root[data-theme] .wb-matrix .wb-phase-bar>.wb6-range{min-height:20px}
+:root:root[data-theme] .wb-matrix :is(.wb6-who-h,thead tr:first-child th:last-child:not(.wb-phase-head)){text-align:left}
+/* Rhythm: back link 8, heading 16, trade switch 12, selection row 12, then the grid. */
+:root:root .wb-page>.crumb.v6-crumb{margin-bottom:8px}
+:root:root[data-theme] .wb-page>.page-head{margin-bottom:16px}
+:root:root[data-theme] .wb-page>.wb-tools{margin:0;padding:0 0 12px}
+:root:root[data-theme] .wb-page>.wb-actions{margin:12px 0}
+:root:root[data-theme] .wb-page>.wb6-keyrow{margin:12px 0}
+:root:root[data-theme] .wb-page>.wb-tools{padding:0;border-bottom:0}
+/* The selection row's actions are the toolbar's 32 px controls, on one centre line with the count. */
+:root:root[data-theme] .wb-page .wb-actions>.button{min-height:32px;height:32px}
+:root:root[data-theme] .wb-page .wb-actions>#wb-selection{line-height:32px}
+
+/* Round six, third pass (message 5): a hairline between WBS rows, as every table of version 59 and V2. */
+:root:root[data-theme] .wb-matrix tbody tr+tr>:is(th,td){border-top:1px solid var(--ln-E4E5E7)}

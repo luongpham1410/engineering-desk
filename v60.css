@@ -1,0 +1,879 @@
+/* ============================================================================
+   Engineering Desk, version 60. Styles that put the V2 pages into the version 59
+   look. Loaded after V2's own styles and after refine.css, covers.css, fun.css
+   and theme.css. Page modules have their own files (v60-projects.css and so on).
+
+   Rules kept from earlier versions: no accent line on one edge of a box, one
+   meaning per colour, opaque surfaces, tokens instead of fixed colours so dark
+   mode, colour schemes, looks and themes all follow.
+   Sections
+     1. Shell  2. Settings  3. Members  4. Standard drawings  5. Looks
+     6. Status glyphs  7. Sidebar project list  8. Date overlays  9. Help icon
+   ============================================================================ */
+
+/* ---------- 1. Shell ---------- */
+/* Search in the top bar is a button that opens the search dialog; it looks like the version 59 search field. */
+:root[data-theme] .jr .lk-mid button.lk-find-box{position:relative;display:flex;align-items:center;flex:1 1 auto;min-width:0;height:32px;margin:0;padding:0 34px;border:1px solid var(--ln-8C8F97);border-radius:6px;background:var(--bg-FFF);color:var(--muted);font:inherit;font-size:14px;text-align:left;cursor:text}
+:root[data-theme] .jr .lk-mid button.lk-find-box:hover{border-color:var(--ln-505258);background:var(--bg-F8F8F8)}
+:root[data-theme] .jr .lk-mid button.lk-find-box svg{position:absolute;top:7px;left:11px;width:16px;height:16px;color:var(--muted)}
+:root[data-theme] .jr .lk-mid button.lk-find-box .lk-find-hint{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lk-side .lk-proj .desk-thumb{flex:none;width:20px;height:20px;border-radius:4px;background-size:cover;background-position:center}
+/* Sign-in page: the language switch sits in the corner of the card. */
+.auth-card .lang-row{display:flex;justify-content:flex-end;margin-bottom:-6px}
+
+/* ---------- 2. Settings ---------- */
+.v60-settings .v60-modes .fx-skins{grid-template-columns:repeat(3,minmax(0,1fr))}
+.v60-settings .v60-mode .theme-swatch{display:block;width:100%;height:34px;border-radius:4px;border:1px solid var(--line)}
+
+/* ============================================================================
+   3. Members, organisation tab
+   V2 lists a lead as a row and the lead's people as tiles under it. Our fixed
+   four-column figures (made for the discipline list) do not fit a tile.
+   ============================================================================ */
+:root[data-theme] .directory-branches .org-stats{display:flex;flex-wrap:wrap;gap:2px 14px;grid-column:2;white-space:nowrap;font-size:12px}
+:root[data-theme] .directory-branches .org-stats b{font-size:13px}
+:root[data-theme] .directory-branches .org-row{padding:8px 10px;border:0;border-radius:8px;background:none}
+:root[data-theme] .directory-branches .report-tree>li>.org-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;background:var(--bg-F8F8F8)}
+:root[data-theme] .directory-branches .report-tree>li>.org-row .org-id{flex:0 1 auto}
+:root[data-theme] .directory-branches .report-tree>li>.org-row .org-stats{margin-inline-start:auto}
+:root[data-theme] .directory-branches .report-tree>li+li{margin-top:8px}
+:root[data-theme] .directory-branches .report-tree ul{margin:8px 0 14px 25px;padding-inline-start:14px;border-inline-start:1px solid var(--line)}
+:root[data-theme] .directory-branches .report-tree ul>li>.org-row{border:1px solid var(--hair);background:var(--panel)}
+:root[data-theme] .directory-branches .report-tree ul>li>.org-row:hover{background:var(--bg-F8F8F8)}
+@media (max-width:700px){:root[data-theme] .directory-branches .report-tree>li>.org-row .org-stats{flex-basis:100%;margin-inline-start:42px}}
+
+/* ============================================================================
+   4. Standard drawings: the service cannot be reached
+   ============================================================================ */
+:root[data-theme] .general-panel[data-state=down]{height:auto;min-height:0;padding:28px 16px}
+:root[data-theme] .general-panel .v60-detail{margin:6px 0 0;text-align:center;font-size:12px;color:var(--faint);overflow-wrap:anywhere}
+
+/* ---------- 5. Looks: the top search box keeps a frame in the Sketch look ---------- */
+:root[data-theme][data-skin=hand] .jr .lk-mid button.lk-find-box{border:1.5px solid var(--fx-ink);border-radius:var(--fx-rk)}
+
+/* ---------- 6. Status glyphs for V2's two extra states (v6Glyph), everywhere ---------- */
+.st-ico.v6-wait{border-color:var(--amber);background:conic-gradient(var(--amber) 0 75%,transparent 0)}
+.st-ico.v6-back{border-color:var(--amber);background:radial-gradient(circle,var(--amber) 0 32%,transparent 36%)}
+
+/* ---------- 7. Sidebar: the project list under 项目 ----------
+   Round four. The arrow at the end of the 项目 row folds and unfolds the list (V2's disclosure, in place of
+   version 59's add button), always visible. Every block of the sidebar keeps its own height (flex:none): the
+   sidebar scrolls as a whole when the window is short, so no line can shrink under or be drawn over the next
+   entry (the fault where 收起 sat on 成员). The remainder opened by "全部 N 个项目" scrolls inside a box of
+   at most about eleven rows, sized to the window, and "收起" follows it in the flow. */
+.lk-side>*{flex:none}
+.lk-side>.lk-custom{margin-top:auto}
+.lk-side .lk-projects{display:flex;flex-direction:column;gap:2px;min-height:0}
+.lk-side .lk-pjlist{display:flex;flex-direction:column;gap:2px;min-width:0}
+.lk-side .lk-pjmore{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;align-content:start;min-height:0;max-height:clamp(136px,calc(100dvh - 560px),384px);overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-gutter:stable}
+.lk-side .lk-pjmore:focus-visible{outline:2px solid var(--blue);outline-offset:-2px;border-radius:4px}
+:root[data-theme] .jr button.lk-link.lk-all{display:flex;align-items:center;flex:none;width:100%;min-height:30px;margin:0;border:0;background:none;font:inherit;font-size:13px;font-weight:400;color:var(--fg-505258);text-align:left;cursor:pointer}
+:root[data-theme] .jr button.lk-link.lk-all:hover{background:var(--hover);color:var(--fg-1868DB)}
+:root[data-theme] .jr button.lk-link.lk-all:active{background:var(--bg-DDDEE1)}
+.lk.is-rail .lk-projects .lk-pjmore{display:none}
+/* The arrow: same 28 px button as version 59's, shown at all times, turned when the list is folded. */
+:root[data-theme] .jr .lk-sec .lk-secbtn.lk-fold{opacity:1;color:var(--fg-505258)}
+:root[data-theme] .jr .lk-sec .lk-secbtn.lk-fold:hover{background:var(--bg-F0F1F2);color:var(--text)}
+.lk-projects .lk-secbtn.lk-fold svg{transition:transform .15s ease}
+.lk-projects.is-folded .lk-secbtn.lk-fold svg{transform:rotate(-90deg)}
+/* Focus rings stay inside their own row in the sidebar, so a ring never covers the row above or below. */
+:root[data-theme] .jr .lk-side :is(.lk-link,.lk-secbtn,.lk-custom):focus-visible{outline:2px solid var(--blue);outline-offset:-2px;box-shadow:none}
+/* A closed project sits last in the list, quieter, with its state. */
+:root[data-theme] .jr .lk-proj.is-closed{color:var(--fg-6B6E76)}
+:root[data-theme] .jr .lk-proj.is-closed .desk-thumb{opacity:.6}
+.lk-proj .lk-closed{flex:none;margin-left:auto;padding-left:6px;font-size:11px;color:var(--fg-6B6E76)}
+.lk-proj>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Version 59 kept room on the right of a hovered row for its add button; these rows have none. */
+:root[data-theme] .jr .lk-projects .lk-row:is(:hover,:focus-within) .lk-proj{padding-right:8px}
+
+/* ---------- 8. Date fields with a short-date overlay (version 59's .dk-dwrap and .dk-dshow) ----------
+   The overlay shows the short date or "未排期"; the browser's own text (dd/mm/yyyy when empty) stays invisible
+   until the field is focused, and then the overlay hides, so the two never show at once. Everywhere: the plan
+   table, its pop-overs and row panel, the step window and the task window. */
+:root:root .dk-dwrap{position:relative}
+:root:root[data-theme] .dk-dwrap:has(.dk-dshow) input[type=date]:not(:focus){color:transparent;-webkit-text-fill-color:transparent}
+:root:root .dk-dwrap:focus-within>.dk-dshow,:root:root .dk-dwrap:focus-within .dk-dshow{visibility:hidden}
+
+/* ---------- 9. Help icon ----------
+   Review round: a help icon carries guidance as a tooltip instead of a sentence on the screen. */
+.v6-help{display:inline-grid;place-items:center;flex:none;width:24px;height:24px;border-radius:6px;color:var(--fg-6B6E76);cursor:help}
+.v6-help:hover,.v6-help:focus-visible{background:var(--hover);color:var(--text);outline:none}
+.v6-help svg{width:14px;height:14px}
+.dk-legend>.v6-help{margin-left:auto}
+
+/* ---------- 10. Submit for approval: the check before sending ----------
+   V2 adds the check under the form; it replaces the form's own buttons and reads as one framed summary. */
+:root[data-theme] form:has(>[data-route-confirmation]:not([hidden]))>.detail-actions{display:none}
+:root[data-theme] [data-route-confirmation]{margin-top:16px;padding:14px 16px;border:1px solid var(--hair);border-radius:8px;background:var(--bg-F8F8F8)}
+:root[data-theme] [data-route-confirmation]>h3{margin:0 0 8px;font-size:14px;font-weight:600}
+:root[data-theme] [data-route-confirmation]>p{margin:0 0 4px;font-size:13px;line-height:20px;color:var(--muted)}
+:root[data-theme] [data-route-confirmation]>.detail-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+
+/* ---------- 11. The back link on pages below the top level (v6BackLink) ----------
+   Version 59's crumb: small, muted, at the top left of the page head, naming the place it returns to. */
+.crumb.v6-crumb{margin:0 0 6px}
+:root[data-theme] .crumb .v6-back{display:inline-flex;align-items:center;gap:4px;max-width:min(420px,100%);min-height:24px;margin-left:-6px;padding:0 8px 0 4px;border-radius:4px;color:var(--fg-505258);font-size:13px;font-weight:400;text-decoration:none}
+:root[data-theme] .crumb .v6-back:hover{background:var(--hover);color:var(--text);text-decoration:none}
+:root[data-theme] .crumb .v6-back:focus-visible{outline:2px solid var(--blue);outline-offset:0}
+.crumb .v6-back svg{flex:none;width:16px;height:16px}
+.crumb .v6-back span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---------- 12. Empty date fields in V2's plain forms (v6DateFields in v60.js) ---------- */
+.v6-dwrap{position:relative;display:block;width:100%;min-width:0}
+.v6-dwrap:focus-within>.dk-dshow{visibility:hidden}
+.v6-dwrap:not(.is-empty)>.dk-dshow{display:none}
+:root:root[data-theme] .v6-dwrap.is-empty>input[type=date]:not(:focus){color:transparent;-webkit-text-fill-color:transparent}
+:root:root .v6-dwrap>.dk-dshow{font-size:inherit;color:var(--muted)}
+
+/* ---------- 13. Sign-in page ----------
+   A role is not a status: the role tags on the sample-people list are neutral (V2 coloured them blue and green,
+   the colours of in progress and done). */
+:root[data-theme] .auth .account-list .tag{border:0;background:var(--bg-F0F1F2);color:var(--fg-505258);font-weight:500}
+:root[data-theme] .auth .account-list .button{min-height:48px}
+:root[data-theme] .auth .account-list .button:hover:enabled{background:var(--bg-F8F8F8);border-color:var(--ln-8C8F97)}
+/* The in-progress glyph of the shared model (v6Glyph): visible in dark mode everywhere, not only on pages with their own rule. */
+:root:root[data-theme=dark] .st-ico.v6-run{border-color:var(--ln-1868DB);background:conic-gradient(var(--bg-1868DB) 0 50%,transparent 0)}
+
+/* ============================================================================
+   14. Round five: sign-in, account, search, member window, Toolbox, BOM,
+   Agreements, Standard drawings, plan sheet import, sidebar details
+   ============================================================================ */
+/* Sidebar: "全部 N 个项目" starts where the project names start (thumbnail 20 px + gap 8 px after the 22 px inset). */
+:root[data-theme] .jr .lk-link.lk-all{padding-left:50px}
+
+/* Sign-in: the brand is a word mark in text, the card is wide enough for the identities in two columns. */
+:root[data-theme] .auth-card.v6-auth{width:min(100%,640px);padding:28px 32px 32px}
+.v6-auth .lang-row{margin-bottom:-28px}
+.v6-auth .v6-brand{display:grid;gap:2px;font-size:15px}
+.v6-auth .v6-brand strong{font-weight:600;color:var(--text)}
+.v6-auth .v6-brand small{margin:0;font-size:12px;font-weight:400;color:var(--muted)}
+:root[data-theme] .v6-auth h1{margin-top:20px;font-size:20px;font-weight:600}
+.v6-auth form .field{margin-bottom:12px}
+.v6-hint{font-size:12px;line-height:16px;color:var(--muted)}
+:root[data-theme] .auth-card .v6-demo{margin-top:20px;padding-top:16px;border-top:1px solid var(--hair)}
+:root[data-theme] .auth-card .v6-demo>summary{list-style:none;color:var(--muted);font-size:13px;font-weight:500;cursor:default;pointer-events:none}
+.auth-card .v6-demo>summary::-webkit-details-marker{display:none}
+
+/* The demo identities (sign-in and account window): two columns of 48 px rows, one look for both places. */
+.v6-ids{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+@media (max-width:560px){.v6-ids{grid-template-columns:minmax(0,1fr)}}
+:root[data-theme] .v6-ids .v6-id{display:flex;align-items:center;gap:10px;min-width:0;min-height:48px;padding:6px 10px;border:1px solid var(--hair);border-radius:6px;background:var(--panel);color:var(--text);font:inherit;text-align:left;cursor:pointer;transition:background-color var(--t-fast,.12s),border-color var(--t-fast,.12s)}
+:root[data-theme] .v6-ids .v6-id:hover:enabled{background:var(--bg-F8F8F8);border-color:var(--ln-8C8F97)}
+:root[data-theme] .v6-ids .v6-id:active:enabled{background:var(--bg-F0F1F2)}
+:root[data-theme] .v6-ids .v6-id:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+:root[data-theme] .v6-ids .v6-id:disabled{opacity:1;cursor:default;background:var(--blue-light);border-color:transparent}
+.v6-ids .avatar{width:28px;height:28px;font-size:11px}
+.v6-id-text{display:grid;min-width:0;flex:1}
+.v6-id-text strong{font-size:14px;font-weight:500;line-height:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v6-id-text small{font-size:12px;line-height:16px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v6-id-now{margin-left:8px;font-style:normal;font-size:12px;font-weight:500;color:var(--fg-1868DB)}
+
+/* Account window and the head of a member's window: one identity line. */
+.v6-me{display:flex;align-items:center;gap:12px;min-width:0}
+.v6-me>.avatar{width:40px;height:40px;font-size:13px}
+.v6-me>.tag{margin-left:auto}
+.v6-me-text{display:grid;gap:2px;min-width:0}
+.v6-me-text strong{font-size:16px;font-weight:600;line-height:22px}
+.v6-me-text small{font-size:13px;line-height:20px;color:var(--muted)}
+.v6-me-text small>span>span:first-child{color:var(--faint)}
+.v6-me-line i{font-style:normal;color:var(--faint)}
+.v6-me-line .text-button{font-weight:500}
+.v6-quiet{margin:12px 0 0;font-size:13px;line-height:20px;color:var(--muted)}
+.v6-switch{margin-top:20px;padding-top:16px;border-top:1px solid var(--hair)}
+.v6-switch h3{margin:0;font-size:14px;font-weight:600}
+
+/* Search window: the field at the top, hits as rows of 48 px in groups with a count. */
+dialog.v6-search{width:min(640px,calc(100% - 24px))}
+dialog.v6-search .dialog-body{padding:16px 20px 20px}
+:root[data-theme] .v6-find{width:100%}
+:root[data-theme] .v6-find input{min-height:40px;font-size:15px;padding-left:36px}
+:root[data-theme] .v6-find svg{top:12px;left:12px}
+.v6-finds{display:grid;gap:12px;margin-top:12px;max-height:min(60dvh,520px);overflow:auto;overscroll-behavior:contain}
+.v6-finds section{display:grid;gap:2px;margin:0;padding:0;border:0}
+.v6-finds h3,.v6-sec h3{display:flex;align-items:baseline;gap:6px;margin:0 0 4px;font-size:12px;font-weight:600;line-height:16px;color:var(--muted)}
+.v6-finds h3 b,.v6-sec h3 b{font-weight:500;color:var(--faint);font-variant-numeric:tabular-nums}
+.v6-finds h3{padding:0 8px}
+:root[data-theme] .v6-hit{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 8px;border:0;border-radius:6px;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+:root[data-theme] .v6-hit:hover,:root[data-theme] .v6-hit:focus-visible{background:var(--hover);outline:none}
+:root[data-theme] .v6-hit:focus-visible{box-shadow:inset 0 0 0 2px var(--blue)}
+:root[data-theme] .v6-hit:active{background:var(--bg-F0F1F2)}
+.v6-hit .desk-thumb{flex:none;width:28px;height:28px;border-radius:6px}
+.v6-hit-ico{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:6px;background:var(--bg-F0F1F2);color:var(--fg-505258)}
+.v6-hit-ico svg{width:15px;height:15px}
+.v6-hit-text{display:grid;min-width:0;flex:1}
+.v6-hit-text strong{font-size:14px;font-weight:500;line-height:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v6-hit-text small{display:flex;align-items:center;gap:4px;min-width:0;font-size:12px;line-height:18px;color:var(--muted);white-space:nowrap;overflow:hidden}
+.v6-hit-text small>span:not(.tag){overflow:hidden;text-overflow:ellipsis}
+.v6-hit-text .tag{padding:0 6px;font-size:11px;line-height:16px}
+.v6-find-more{justify-self:start;margin:2px 8px 0;font-size:13px;font-weight:500}
+.v6-find-tip{margin:4px 8px 8px}
+
+/* A member's window: figures in the member card's look, then quiet lists of one row height. */
+.v6-figs dd.v6-zero{color:var(--faint);font-weight:500}
+.v6-sec{margin-top:20px}
+.v6-sec h3 em{font-style:normal;font-weight:600}
+.v6-rows{display:grid;margin:0;padding:0;list-style:none;border:1px solid var(--hair);border-radius:8px;overflow:hidden}
+.v6-row{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 12px;min-width:0}
+.v6-row+.v6-row{border-top:1px solid var(--hair)}
+.v6-row>.desk-thumb{flex:none;width:28px;height:28px;border-radius:6px}
+.v6-row-main{display:grid;flex:1;min-width:0}
+:root[data-theme] .v6-row-main>:is(.text-button,.v6-plain){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:500;line-height:20px;color:var(--text)}
+:root[data-theme] .v6-row-main>.text-button:hover{color:var(--fg-1868DB);text-decoration:underline}
+.v6-row-main>small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:16px;color:var(--muted)}
+.v6-due,.v6-count{flex:none;font-size:13px;color:var(--fg-505258);font-variant-numeric:tabular-nums;white-space:nowrap}
+.v6-due.late{color:var(--red);font-weight:500}
+.v6-none{color:var(--faint)}
+.v6-row>.tag{flex:none;min-width:72px;justify-content:center}
+.v6-sec .table-scroll{border:1px solid var(--hair);border-radius:8px}
+
+/* Members cards: a zero is quiet, not a headline; the edit button is a plain icon. */
+.dkm-stats dd.v6-zero,.dkm-stats dd:is(.zero){color:var(--muted)}
+.mb6-figs>span.v6-zero{color:var(--faint)}
+
+/* Toolbox: quiet icons, a short line under each tool, a tool that is off reads as off. */
+:root[data-theme] .toolbox-link.v6-tool{gap:12px;min-height:72px;padding:12px 16px;color:var(--text);transition:border-color var(--t-fast,.12s),background-color var(--t-fast,.12s)}
+:root[data-theme] .toolbox-link.v6-tool:hover{border-color:var(--ln-8C8F97);background:var(--bg-F8F8F8);text-decoration:none}
+:root[data-theme] .toolbox-link.v6-tool:active{background:var(--bg-F0F1F2)}
+:root[data-theme] .toolbox-link.v6-tool .tool-symbol{flex:none;width:36px;height:36px;background:var(--bg-F0F1F2);color:var(--fg-505258)}
+.v6-tool-text{display:grid;gap:2px;min-width:0}
+.v6-tool-text strong{font-size:14px;font-weight:600;line-height:20px}
+.v6-tool-text small{font-size:12px;line-height:16px;color:var(--muted)}
+:root[data-theme] .toolbox-link.v6-tool.is-off :is(strong,.tool-symbol){color:var(--fg-6B6E76)}
+:root[data-theme] .panel.v6-off .empty{padding:48px 16px}
+
+/* Agreements: a message or a loading line spans the whole card grid. */
+.ag-cards>:is(.empty,.loading){grid-column:1/-1}
+
+/* Standard drawings out of reach: the panel is as tall as its message; the technical reply folds away. */
+:root:root[data-theme] .gl6 .general-panel:not([data-state=ready]){height:auto;min-height:0}
+:root:root[data-theme] .gl6 .general-panel[data-state=checking]{min-height:160px}
+.gl6:has(.general-panel[data-state=down]) .page-actions{display:none}
+.gl6-down .v6-why{margin:0;font-size:12px;color:var(--muted)}
+.gl6-down .v6-why summary{cursor:pointer;color:var(--fg-505258)}
+.gl6-down .v6-why[open] .gl6-why{margin:8px 0 0;text-align:left}
+
+/* Agreements that cannot load: the search and the save line have nothing to act on, so only the message shows. */
+.panel:has(>#agCards>.empty)>.bar{display:none}
+:root[data-theme] a.v6-hit,:root[data-theme] a.v6-hit:hover{text-decoration:none}
+:root[data-theme] .v6-row-main>a.text-button{display:block;text-decoration:none}
+:root[data-theme] .v6-row-main>a.text-button:hover{text-decoration:underline}
+
+/* Help: each flow stays on one row (V2's five sign-off stages wrapped, leaving an arrow at the start of a line). */
+dialog:has(.hp-flow){width:min(880px,calc(100% - 24px))}
+@media (min-width:720px){
+  .hp-flow{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+  .hp-flow li{padding:8px 10px 8px 12px}
+  .hp-flow b{font-size:13px;line-height:18px;overflow-wrap:normal}
+  .hp-flow small{line-height:16px}
+}
+
+/* ============================================================================
+   15. Round five, phase 3 (critic issues A and B of the shell)
+   ============================================================================ */
+/* No all caps in any look: the Tech look set headers, table heads and a few labels in capitals with wide tracking.
+   They keep its size and weight, in sentence case and normal tracking. */
+:root[data-theme] body *{text-transform:none !important}
+:root:root[data-skin=tech] :is(.home-bar h2,.home-head h2,.dc-head h3,.wb-head h3,.kb-col>header .kb-name,.pp-fact dt,.detail-section>h3,.fr dt,.accent-options legend,.cs-head h3,.fx-set>legend,.appearance-options legend,.dp h4,th,.pi dt,.pl-set h4,.mb-name,.kb-pj .mono){letter-spacing:0}
+/* Tech look, top bar: the monospaced face is about a third wider, so the two small lines (department, role) use the
+   plain face at the same size and are never cut; the search box gives up the room first. */
+:root:root[data-skin=tech] body .lk-top :is(.lk-brand small,.lk-brand small *,.identity small,.identity small *){font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei UI",sans-serif !important;letter-spacing:0}
+:root[data-skin=tech] .jr .lk-top .identity{flex:none}
+:root[data-skin=tech] .jr .lk-top .identity small{max-width:none}
+
+/* Round six: Members cards are version 59's (desk.css section 18): figures in grey tiles, project names on one line. */
+
+/* Drawing signature window (v6SignShape in v60.js): one context line, one toolbar row with the count at its end,
+   one short hint, the sheets sized so the note and the footer stay in view, version 59's field label. */
+dialog.v6-sign .dialog-body{display:grid;gap:12px;align-content:start}
+dialog.v6-sign .dialog-body>*{margin:0}
+dialog.v6-sign .v6-sign-ctx{font-size:13px;line-height:20px;color:var(--muted)}
+dialog.v6-sign .sign-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:0}
+dialog.v6-sign .v6-sign-field{display:inline-flex;align-items:center;gap:8px;margin:0;font-size:13px;font-weight:400;line-height:20px;color:var(--fg-505258);white-space:nowrap}
+dialog.v6-sign .v6-sign-field select{width:auto;min-height:32px;margin:0}
+dialog.v6-sign .sign-controls select[data-pages]{max-width:min(30vw,240px)}
+dialog.v6-sign .sign-controls .button{min-height:32px}
+dialog.v6-sign .v6-sign-count{margin:0 0 0 auto;font-size:13px;line-height:20px;color:var(--fg-505258);font-variant-numeric:tabular-nums;white-space:nowrap}
+dialog.v6-sign .v6-sign-hint{font-size:12px;line-height:16px;color:var(--muted)}
+dialog.v6-sign .sign-scroll{max-height:max(200px,calc(100dvh - 500px));border-radius:6px;background:var(--bg-DDDEE1)}
+dialog.v6-sign .sign-folio figcaption{color:var(--fg-505258)}
+dialog.v6-sign .v6-sign-note{margin:0}
+dialog.v6-sign .v6-sign-note label{display:block;margin:0 0 6px;font-size:13px;font-weight:500;line-height:20px;color:var(--text)}
+dialog.v6-sign .v6-sign-note textarea{min-height:64px}
+/* A PDF action this computer cannot do: a quiet framed state, not a red error with a server sentence. */
+.v6-nopdf{display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border:1px solid var(--line);border-radius:8px;background:var(--bg-F8F8F8)}
+.v6-nopdf-i{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:6px;background:var(--bg-F0F1F2);color:var(--fg-505258)}
+.v6-nopdf-i svg{width:16px;height:16px}
+.v6-nopdf strong{display:block;font-size:14px;font-weight:600;line-height:20px;color:var(--text)}
+.v6-nopdf p{margin:2px 0 0;font-size:13px;line-height:20px;color:var(--muted)}
+/* Tech look, wider monospaced face: a status tag never breaks over two lines, and a tool row whose tabs and search
+   no longer fit side by side wraps the search under the tabs instead of drawing them over each other. */
+:root[data-skin=tech] .tag{white-space:nowrap}
+:root:root[data-skin=tech] .vt-left{flex-wrap:wrap}
+:root:root[data-skin=tech] .vt-left>.seg{flex:none}
+:root:root:root[data-skin=tech] .view-tools.vt-one:has(.vt-left>.seg){display:flex;flex-wrap:wrap}
+:root:root:root[data-skin=tech] .view-tools.vt-one>.vt-left:has(>.seg){flex:1 1 100%}
+:root:root[data-skin=tech] .pp6-end{gap:8px}
+:root:root[data-skin=tech] .pp6-end>.pp6-st{white-space:nowrap;font-size:11.5px}
+
+/* ============================================================================
+   16. Round five, second critic pass
+   ============================================================================ */
+/* One grip for every side panel that resizes (v6Grip in v60.js). The page modules' own grips (pj6, pp6, tk6, sh6)
+   take the same hit area, line and states here; pl6's column grip is the same, on the right edge of its column.
+   Only position, size and paint are set, so each module's rules for when a grip shows (display) still apply.
+   :is(#v6-grip-scope,html) gives these rules the weight of an id, above the modules' "#pp6-panel .pp6-grip". */
+:is(#v6-grip-scope,html):root :is(.v6-grip,.pj6-grip,.pp6-grip,.tk6-grip,.sh6-grip,.pl6-pane-grip){position:absolute;top:0;bottom:0;left:0;right:auto;z-index:3;width:8px;padding:0;border:0;background:none;cursor:col-resize;touch-action:none}
+:is(#v6-grip-scope,html):root .pl6-pane-grip{left:auto;right:0}
+:is(#v6-grip-scope,html):root :is(.v6-grip,.pj6-grip,.pp6-grip,.tk6-grip,.sh6-grip,.pl6-pane-grip)::after{content:"";position:absolute;top:0;bottom:0;left:0;width:2px;background:transparent;transition:background-color var(--t-fast,.12s) var(--ease,ease)}
+:is(#v6-grip-scope,html):root .pl6-pane-grip::after{left:auto;right:0}
+:is(#v6-grip-scope,html):root :is(.v6-grip,.pj6-grip,.pp6-grip,.tk6-grip,.sh6-grip,.pl6-pane-grip):is(:hover,:focus-visible,.is-on)::after,
+:is(#v6-grip-scope,html):root :is(.is-sizing,.is-resizing)>:is(.v6-grip,.pp6-grip,.tk6-grip,.sh6-grip)::after{background:var(--ln-1868DB)}
+:is(#v6-grip-scope,html):root :is(.v6-grip,.pj6-grip,.pp6-grip,.tk6-grip,.sh6-grip,.pl6-pane-grip):focus-visible{outline:none}
+
+/* Search hits: the state as quiet text (finished grey with a check, waiting amber, in progress blue). */
+.v6-st{display:inline-flex;align-items:center;gap:3px;flex:none;font-size:12px;font-weight:500;white-space:nowrap}
+.v6-st svg{width:12px;height:12px}
+.v6-st.is-done,.v6-st.is-idle{color:var(--fg-6B6E76);font-weight:400}
+.v6-st.is-wait{color:var(--amber)}
+.v6-st.is-run{color:var(--fg-1868DB)}
+
+/* Sidebar: "全部 N 个项目" lists every project in the sidebar's own scroll; no box that scrolls inside it. */
+.lk-side .lk-pjmore{max-height:none;overflow:visible;scrollbar-gutter:auto}
+
+/* Signing window on a computer without the PDF component: the notice, the original file, the sheets to look at. */
+.v6-nopdf-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.v6-nopdf-acts .button span{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+dialog.v6-sign .sign-controls[hidden]{display:none}
+dialog.v6-sign .sign-scroll.v6-sign-view{cursor:default}
+dialog.v6-sign-off .sign-scroll{max-height:max(240px,calc(100dvh - 420px))}
+dialog.v6-sign .sign-controls select[data-pages]{max-width:min(40vw,360px)}
+
+/* Standard drawings: "技术细节" opens with version 59's chevron, not the browser's triangle. */
+.v6-why>summary{display:inline-flex;align-items:center;gap:4px;list-style:none}
+.v6-why>summary::-webkit-details-marker{display:none}
+.v6-why>summary svg{width:14px;height:14px;transition:transform var(--t-fast,.12s)}
+.v6-why[open]>summary svg{transform:rotate(90deg)}
+
+/* Tech look: what a person types and reads in a field is in the plain face, so placeholders are not cut. */
+:root:root[data-skin=tech] :is(input,select,textarea),:root:root[data-skin=tech] :is(input,textarea)::placeholder{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei UI",sans-serif !important;letter-spacing:0}
+
+/* Notices: version 59's position and width (refine.css: bottom left, up to 440 px, one line for a short notice). */
+
+/* Round six, second pass: the Sketch look keeps the board columns' tinted grounds (empty or not), as every look does. */
+/* ============================================================================
+   Round five, third critic pass (shell)
+   ============================================================================ */
+/* Sidebar, "全部 N 个项目" unfolded: Home, Tasks and the entries below the list stay in place; only the project
+   list scrolls, inside its own box, and "收起" stays at its foot. */
+@media (min-width:900px){
+  .lk-side>.lk-projects.is-all{flex:0 1 auto;min-height:160px}
+  .lk-side>.lk-projects.is-all>.lk-pjlist{flex:1 1 auto;min-height:0;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin}
+  .lk-side>.lk-projects.is-all>.lk-pjlist>*{flex:none}
+  :root[data-theme] .jr .lk-projects.is-all button.lk-link.lk-all{position:sticky;bottom:0;z-index:1;background:var(--bg-FFF);box-shadow:0 -1px 0 var(--hair)}
+  :root[data-theme] .jr .lk-projects.is-all button.lk-link.lk-all:hover{background:var(--hover)}
+}
+/* Round six: the top bar avatar is blue for everyone, as in version 59 (refine.css .lk-tools .identity .avatar[data-c]). */
+/* Settings: a desktop-only setting says where it is set instead of a button that only fails here. */
+.v6-set-off{flex:none;font-size:13px;line-height:20px;color:var(--muted);white-space:nowrap}
+/* Toolbox: a tool that is not switched on is not a link, so it has no hover or pressed state. */
+:root[data-theme] .toolbox-link.v6-tool.is-off{cursor:default}
+:root[data-theme] .toolbox-link.v6-tool.is-off:is(:hover,:active){border-color:var(--line);background:var(--panel)}
+/* Sign-in: the demo identities scroll inside the card (five rows show), so the card fits the window and sits in its
+   centre instead of running off the bottom from 28 px below the top. */
+:root[data-theme] .auth-card .v6-demo .v6-ids{max-height:max(168px,min(298px,calc(100dvh - 430px)));overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin;padding:4px;margin:8px -4px -4px}
+
+/* Round six: a project in the sidebar is one line with an ellipsis and the full name in its title, as version 59. */
+
+/* ============================================================================
+   Round five, final pass (shell, looks, Members)
+   ============================================================================ */
+/* Sketch look: its grey tokens are cream, which made finished matrix cells read as waiting (amber). Finished work
+   is quiet and neutral in every look. */
+:root:root[data-theme][data-skin=hand] :is(.pp6-c,.pj6-c).is-done{background:color-mix(in srgb,var(--text) 7%,var(--panel));color:var(--fg-505258)}
+/* Whiteboard look: a task card has a visible edge on the dotted ground (a hairline ring, as the dark look has). */
+:root:root[data-theme][data-skin=board] .kb-card{box-shadow:0 0 0 1px var(--line),0 1px 2px #0000000f}
+/* Members: open tasks beside the project count, quieter than the figures above. */
+.dkm-k .mb6-tasks{margin-left:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+/* Integration: the Sketch and Paper typefaces stand taller than the line box; the brand name is not clipped. */
+:root:root[data-skin] .lk-brand-text>strong{overflow:visible;line-height:normal}
+/* Integration: Terminal's wider monospace figures wrap inside a member card's figure cells instead of running past them. */
+:root:root[data-skin=tech] .dkm .dkm-card .dkm-stats>div{min-width:0}
+:root:root[data-skin=tech] .dkm .dkm-card .dkm-stats :is(dt,dd){white-space:normal;overflow-wrap:anywhere;min-width:0}
+
+/* ============================================================================
+   Round six, shared pieces (shell). Version 59's language for every module: avatar() in v60.js section 9,
+   then the tag, glyph, count pill, chip and matrix cell below. Tokens only, so dark mode, schemes and looks follow.
+   ============================================================================ */
+/* Tags. Version 59's final .tag (refine.css section 29: a lozenge 20 px high, radius 3, 12 px semibold, a mid-tone
+   ground with dark text: grey, blue #8FB8F6, green #B3DF72, red #FD9891) stays as it is. Version 59 had no waiting
+   colour and drew amber tags blue; version 60 uses amber for sign-off and waiting, so .tag.amber (and V2's .tag.yellow)
+   is the same lozenge in the matching yellow. */
+:root[data-theme] .tag:is(.amber,.yellow){background:#F5CD47;color:var(--fg-292A2E)}
+:root[data-theme=dark] .tag:is(.amber,.yellow){color:#1F1F1F}
+:root[data-theme] .chip:is(.amber,.yellow){background:var(--bg-FAF1D1);color:var(--amber)}
+.st-ico.amber{border-color:var(--amber);background:conic-gradient(var(--amber) 0 75%,transparent 0)}
+
+/* Count pill. Version 59's Home counts (.home-n, .home-count): 20 px high, radius 3, 12 px, tabular figures.
+   Neutral for a plain count, blue for a count that waits on the viewer, red for overdue, quiet for history. */
+.v6-pill{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:20px;height:20px;padding:0 6px;border-radius:3px;background:var(--bg-DDDEE1);color:var(--fg-292A2E);font-size:12px;font-weight:500;line-height:20px;font-style:normal;font-variant-numeric:tabular-nums;white-space:nowrap}
+.v6-pill.is-blue{background:var(--bg-E9F2FE);color:var(--fg-1868DB);font-weight:600}
+.v6-pill.is-red{background:var(--bg-FFECEB);color:var(--fg-AE2E24);font-weight:600}
+.v6-pill.is-amber{background:var(--bg-FAF1D1);color:var(--amber);font-weight:600}
+.v6-pill.is-green{background:var(--bg-DCFFF1);color:var(--fg-216E4E)}
+.v6-pill.is-quiet{background:var(--bg-F0F1F2);color:var(--fg-505258)}
+
+/* Chip for a date or a short fact in a row: version 59's .chip (20 px, radius 4, grey ground). A late date is red on
+   red-light, as version 59's overdue chips; a date due soon is amber text. */
+.v6-chip{display:inline-flex;align-items:center;gap:4px;flex:none;max-width:100%;height:20px;padding:0 6px;border-radius:4px;background:var(--bg-F0F1F2);color:var(--fg-505258);font-size:12px;font-weight:400;line-height:20px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.v6-chip svg{flex:none;width:12px;height:12px}
+.v6-chip>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.v6-chip.is-late{background:var(--bg-FFECEB);color:var(--fg-AE2E24);font-weight:500}
+.v6-chip.is-soon{background:var(--bg-FAF1D1);color:var(--amber);font-weight:500}
+.v6-chip.is-blue{background:var(--bg-E9F2FE);color:var(--fg-1868DB)}
+.v6-chip.is-done{background:var(--bg-DCFFF1);color:var(--fg-216E4E)}
+
+/* Matrix cell (a step of one designer or one WBS flow). Rounded and tinted as version 59's status surfaces:
+   done green-light with a check, in progress blue-light, sign-off amber-light, returned amber outline, overdue
+   red-light with red text (put the days in it), not started a neutral ground, skipped dashed, none a dot.
+   The state suffixes are the ones the project page already uses, so a module adds "v6-cell" beside its own class. */
+.v6-cell{display:flex;align-items:center;justify-content:center;gap:3px;min-width:0;height:28px;padding:0 6px;border:1px solid transparent;border-radius:6px;background:var(--bg-F0F1F2);color:var(--fg-505258);font:inherit;font-size:12px;font-weight:500;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;transition:box-shadow var(--t-fast,.12s) var(--ease,ease),background-color var(--t-fast,.12s)}
+.v6-cell svg{flex:none;width:12px;height:12px;stroke-width:2.4}
+.v6-cell>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.v6-cell:is(.is-todo,.is-idle){background:var(--bg-F8F8F8);border-color:var(--ln-E4E5E7);color:var(--fg-6B6E76)}
+.v6-cell:is(.is-done){background:var(--bg-DCFFF1);color:var(--fg-216E4E)}
+.v6-cell:is(.is-run,.is-progress){background:var(--bg-E9F2FE);color:var(--fg-1868DB)}
+.v6-cell:is(.is-wait,.is-review){background:var(--bg-FAF1D1);color:var(--amber)}
+.v6-cell:is(.is-back,.is-returned){background:var(--bg-FAF1D1);border-color:color-mix(in srgb,var(--amber) 60%,transparent);color:var(--amber)}
+.v6-cell:is(.is-late){background:var(--bg-FFECEB);border-color:color-mix(in srgb,var(--danger,var(--red)) 28%,transparent);color:var(--fg-AE2E24);font-weight:600}
+.v6-cell:is(.is-skip,.is-waived){background:none;border:1px dashed var(--ln-B7B9BE);color:var(--fg-6B6E76)}
+.v6-cell.is-none{border:0;background:none;cursor:default}
+.v6-cell.is-none::after{content:"";width:4px;height:4px;border-radius:50%;background:var(--ln-D3D5D9)}
+button.v6-cell{cursor:pointer}
+button.v6-cell:hover{box-shadow:0 2px 6px #292A2E24}
+button.v6-cell:active{box-shadow:none;filter:brightness(.97)}
+.v6-cell:focus-visible{outline:2px solid var(--ln-1868DB);outline-offset:2px}
+.v6-cell:is(.is-on,[aria-pressed=true],[aria-expanded=true]){box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--ln-1868DB)}
+:root[data-theme=dark] button.v6-cell:hover{box-shadow:0 0 0 1px var(--ln-8C8F97)}
+
+/* Glyph: version 59's status glyph (.st-ico, 10 px) for each state, from v6Glyph(state) in v60-model.js. */
+.st-ico{flex:none}
+
+/* Panel head with a hairline under it, as version 59's panels (.panel-heading in refine.css): for a module's own
+   panel that is not built with panelHead(). */
+.v6-phead{display:flex;align-items:center;gap:8px;min-height:52px;padding:12px 16px;border-bottom:1px solid var(--hair)}
+.v6-phead>h2,.v6-phead>h3{margin:0;font-size:16px;font-weight:600;line-height:24px}
+.v6-phead>.v6-pill{margin-left:2px}
+.v6-phead>.v6-phead-end{margin-left:auto;display:flex;align-items:center;gap:8px}
+
+/* Settings, Appearance: version 59's three options (radio, flat two-tone swatch). V2's overview.css repaints the
+   swatches as gradients; version 59's own values come back here. */
+.appearance-options .theme-swatch.dark{background:linear-gradient(90deg,#1b1c22 24%,#42454f 24%)}
+.appearance-options .theme-swatch.light{background:linear-gradient(90deg,#cbd5d1 24%,#f6f7f9 24%)}
+.appearance-options .theme-swatch.system{background:linear-gradient(110deg,#dadfdb 49%,#343743 50%)}
+
+/* Person window (round six): version 59's layout; V2's account facts as one quiet line under the figures. */
+.v6-pg-facts{display:flex;flex-wrap:wrap;gap:0 4px;margin:-8px 0 16px;font-size:12px;line-height:18px;color:var(--muted)}
+.v6-pg-facts>span>span:first-child{color:var(--faint)}
+.v6-pg-facts i{font-style:normal;color:var(--faint)}
+dialog.v6-member .dialog-head>.tag{flex:none}
+dialog.v6-member .pg-role>span{white-space:nowrap}
+dialog.v6-member .pg-proj{color:var(--text);text-decoration:none}
+dialog.v6-member .pg-proj .pl-name{display:grid;min-width:0}
+dialog.v6-member .pg-proj .pl-name strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+dialog.v6-member .pg-proj .pl-name .mono{font-size:12px;color:var(--muted)}
+dialog.v6-member .pg-meter .pl-num{gap:0 4px;white-space:nowrap}
+dialog.v6-member .pg-meter .pl-num i{font-style:normal;color:var(--faint)}
+dialog.v6-member .ht-due{display:inline-flex;align-items:center;gap:6px}
+dialog.v6-member div.ht-row{cursor:default}
+.v6-pg-dw .table-scroll{border:1px solid var(--ln-E4E5E7);border-radius:4px}
+
+/* ============================================================================
+   Round six, second pass: shared pieces in the owner's direction of 11 December (Home's section 12 language).
+   Soft tinted pills, one meaning per colour, amber only as a fill, red the only status colour on text.
+   Every module uses these as they are; a module sets size or place only, never the colours.
+   ============================================================================ */
+:root[data-theme]{--v6-amber-fill:color-mix(in srgb,var(--amber) 55%,var(--amber-light));--v6-amber-soft:color-mix(in srgb,#F5CD47 24%,var(--amber-light));--v6-r:12px;--v6-edge:var(--hair);--v6-lift:0 1px 2px rgb(9 30 66 / .06),0 2px 8px rgb(9 30 66 / .04)}
+:root[data-theme=dark]{--v6-amber-fill:color-mix(in srgb,var(--amber) 85%,#fff);--v6-amber-soft:color-mix(in srgb,var(--amber) 34%,var(--amber-light));--v6-edge:var(--line);--v6-lift:none}
+
+/* Status tag: a soft tint pill (refine.css section 29's lime, salmon, yellow and mid blue lozenges give way).
+   gray not started or neutral, blue in progress or assigned, green done, amber (or V2's yellow) sign-off or waiting,
+   red overdue or returned for rework. The Tech look keeps its outlined tags, in the same text colours. */
+:root[data-theme] :is(.tag,.tag.st):not(.plain){height:20px;padding:0 8px;border-radius:10px;font-size:12px;font-weight:600;line-height:20px;letter-spacing:0;text-transform:none}
+:root[data-theme] .tag:not(.plain){background:var(--gray-light);color:var(--fg-505258)}
+:root[data-theme] .tag.gray:not(.plain){background:var(--gray-light);color:var(--fg-505258)}
+:root[data-theme] .tag:is(.blue,.purple):not(.plain){background:var(--blue-light);color:var(--fg-1868DB)}
+:root[data-theme] .tag.green:not(.plain){background:var(--green-light);color:var(--fg-216E4E)}
+:root[data-theme] .tag.red:not(.plain){background:var(--red-light);color:var(--fg-AE2E24)}
+:root[data-theme] .tag:is(.amber,.yellow):not(.plain){background:var(--v6-amber-soft);color:var(--text)}
+:root[data-theme][data-skin=tech] .tag:not(.plain){background:transparent}
+:root[data-theme] .chip:is(.amber,.yellow){background:var(--v6-amber-soft);color:var(--text)}
+
+/* Filter pill: Home's .hm6-chip for every filter row (Projects, Tasks, Members, any list with groups to pick).
+   <div class="v6-fpills" role="group"><button class="v6-fpill" aria-pressed="true">全部 <b>17</b></button>
+   <button class="v6-fpill is-late" aria-pressed="false">逾期 <b>3</b></button></div>
+   32 px high, radius 16, raised ground with an inset hairline; the count semibold, red only on .is-late with a count
+   above zero, faint on .is-zero; chosen (aria-pressed, aria-expanded or .is-on) blue-light with a blue ring.
+   The row wraps (no scroller, so focus rings and shadows are never clipped). */
+.v6-fpills{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;margin:0;padding:0;list-style:none}
+.v6-fpill{display:inline-flex;align-items:center;gap:8px;flex:none;height:32px;margin:0;padding:0 12px;border:0;border-radius:16px;background:var(--raised);box-shadow:inset 0 0 0 1px var(--hair);color:var(--text);font:inherit;font-size:13px;line-height:20px;white-space:nowrap;text-decoration:none;cursor:pointer;transition:background-color var(--t-fast,.12s) var(--ease,ease),box-shadow var(--t-fast,.12s) var(--ease,ease)}
+.v6-fpill:hover{background:var(--hover);text-decoration:none}
+.v6-fpill:active{transform:translateY(1px)}
+.v6-fpill:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.v6-fpill>b{font-weight:600;font-variant-numeric:tabular-nums}
+.v6-fpill.is-late:not(.is-zero)>b{color:var(--danger)}
+.v6-fpill.is-zero{color:var(--muted)}
+.v6-fpill.is-zero>b{color:var(--faint);font-weight:400}
+.v6-fpill>svg{flex:none;width:14px;height:14px}
+.v6-fpill:is([aria-pressed=true],[aria-expanded=true],.is-on){background:var(--blue-light);box-shadow:inset 0 0 0 1px var(--ln-1868DB,var(--action));color:var(--fg-1868DB)}
+.v6-fpill:is([aria-pressed=true],[aria-expanded=true],.is-on)>b{color:inherit}
+.v6-fpill:disabled{cursor:default;opacity:.55;transform:none}
+
+/* Count pill: 20 px, radius 10, 12 px tabular figures, as Home's counts. Neutral for a plain count; blue for the one
+   count that waits on the viewer; red overdue; amber fill waiting for sign-off; green only where finishing is the
+   point; quiet (no ground) for history. */
+.v6-pill{min-width:20px;height:20px;padding:0 7px;border-radius:10px;background:var(--hover);color:var(--text);font-size:12px;font-weight:500;line-height:20px}
+.v6-pill.is-blue{background:var(--blue-light);color:var(--fg-1868DB);font-weight:600}
+.v6-pill.is-red{background:var(--red-light);color:var(--fg-AE2E24);font-weight:600}
+.v6-pill.is-amber{background:var(--v6-amber-soft);color:var(--text);font-weight:600}
+.v6-pill.is-green{background:var(--green-light);color:var(--fg-216E4E)}
+.v6-pill.is-quiet{background:none;color:var(--muted);padding:0 2px}
+
+/* Due chip (and any short fact in a row): .v6-chip, rounded. A date due within 7 days is an amber fill with dark
+   text, an overdue date red on red-light, a plain date a neutral ground. <span class="v6-chip is-soon">
+   ${icon('calendar')}<span>12-16</span></span>. Done work: .is-done (quiet, no colour). */
+.v6-chip{height:20px;padding:0 8px;border-radius:10px;background:var(--hover);color:var(--fg-505258)}
+.v6-chip.is-soon{background:var(--v6-amber-soft);color:var(--text);font-weight:500}
+.v6-chip.is-late{background:var(--red-light);color:var(--fg-AE2E24);font-weight:600}
+.v6-chip.is-blue{background:var(--blue-light);color:var(--fg-1868DB)}
+.v6-chip.is-done{background:none;color:var(--muted);padding:0 2px}
+.v6-chip.is-soon svg,.v6-chip.is-late svg{color:inherit}
+
+/* Legend: a quiet inline row with no frame, dots in the palette. <div class="v6-legend"><span><i class="v6-dot
+   is-done"></i>已完成</span>…</div>. Dots: is-todo (grey ring), is-run (blue), is-soon or is-wait (amber fill),
+   is-late (red), is-done (green), is-back (amber ring). */
+.v6-legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin:0;font-size:12px;line-height:20px;color:var(--fg-505258)}
+.v6-legend>span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.v6-dot{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;background:var(--ln-B7B9BE)}
+.v6-dot.is-todo{background:none;box-shadow:inset 0 0 0 1.5px var(--ln-8C8F97)}
+.v6-dot.is-run{background:var(--blue)}
+.v6-dot:is(.is-soon,.is-wait){background:var(--v6-amber-fill)}
+.v6-dot.is-back{background:none;box-shadow:inset 0 0 0 1.5px var(--v6-amber-fill)}
+.v6-dot.is-late{background:var(--danger)}
+.v6-dot.is-done{background:var(--ok)}
+/* The legend dots version 59's Gantt and calendar use (.gt-legend.is-dots): done in the palette's green, not the
+   colour scheme's olive; in progress blue; waiting an amber fill. */
+:root:root[data-theme] .gt-legend.is-dots i.done{--edge:var(--ok);background:var(--ok)}
+:root:root[data-theme] .gt-legend.is-dots i.run{--edge:var(--blue);background:var(--blue)}
+:root:root[data-theme] .gt-legend.is-dots i.late{--edge:var(--danger);background:var(--danger)}
+
+/* Soft container: Home's surface (14 px corners, a faint edge, a breath of shadow in light mode) for a module's
+   one container per block. Inside it, spacing instead of rules. */
+.v6-box{min-width:0;border:1px solid var(--v6-edge);border-radius:var(--v6-r);background:var(--panel);box-shadow:var(--v6-lift)}
+
+/* Matrix cell, second pass: finished work steps back (a neutral cell, the check in green, the text muted); only what
+   needs attention is tinted: in progress blue-light, sign-off the soft amber fill with dark text, returned the same
+   fill with an amber ring, overdue red-light with red figures (one signal, no outline). */
+.v6-cell:is(.is-done){background:var(--raised);border-color:transparent;color:var(--muted)}
+.v6-cell.is-done svg{color:var(--ok)}
+.v6-cell:is(.is-wait,.is-review){background:var(--v6-amber-soft);border-color:transparent;color:var(--text)}
+.v6-cell:is(.is-back,.is-returned){background:var(--v6-amber-soft);border-color:var(--v6-amber-fill);color:var(--text)}
+.v6-cell:is(.is-late){border-color:transparent}
+.v6-cell:is(.is-todo,.is-idle){background:none;border-color:var(--hair);color:var(--muted)}
+
+/* Members, By discipline (round six, second pass): V2's row list in Home's language. One soft container; the column
+   head once at the top; rows of 56 px with spacing, no rules; figures right-aligned; a red pill only where something
+   is overdue; projects as their covers. */
+:root:root[data-theme] section.panel:has(>div>.mb6-list){border:1px solid var(--v6-edge);border-radius:var(--v6-r);background:var(--panel);box-shadow:var(--v6-lift);overflow:visible}
+:root:root[data-theme] section.panel:has(>div>.mb6-list)>.bar{padding:16px 16px 8px;border-bottom:0}
+.mb6-list{container-type:inline-size;padding:0 16px 16px}
+.mb6-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 88px 88px 64px 80px 104px 32px;align-items:center;column-gap:12px;min-height:56px;margin:0;padding:0 8px;border-radius:10px;font-variant-numeric:tabular-nums}
+.mb6-row.mb6-head{min-height:32px;font-size:12px;line-height:16px;color:var(--muted);white-space:nowrap}
+.mb6-head>span:not(:first-child){text-align:right}
+.mb6-group{margin-top:16px}
+.mb6-group>header{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 8px;margin:0 0 4px}
+.mb6-group>header>h2{margin:0;font-size:14px;line-height:20px;font-weight:600;color:var(--text)}
+.mb6-gn{font-size:13px;line-height:20px;color:var(--muted);font-variant-numeric:tabular-nums}
+.mb6-rows{display:grid;gap:2px;margin:0;padding:0;list-style:none}
+.mb6-rows>.mb6-row:hover{background:var(--hover)}
+.mb6-rows>.mb6-row:has(.mb6-hit:active){background:var(--raised)}
+.mb6-hit{position:absolute;inset:0;z-index:0;margin:0;padding:0;border:0;border-radius:10px;background:none;cursor:pointer}
+.mb6-hit:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.mb6-who{display:flex;align-items:center;gap:12px;min-width:0;pointer-events:none}
+.mb6-who>.avatar{flex:none;width:32px;height:32px;font-size:12px}
+.mb6-who>.tag{flex:none}
+.mb6-id{display:grid;min-width:0}
+.mb6-id>strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;line-height:20px;font-weight:600;color:var(--text)}
+.mb6-id>small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:16px;color:var(--muted)}
+.mb6-n{justify-self:end;font-size:14px;line-height:20px;color:var(--text);pointer-events:none}
+.mb6-n.is-zero{color:var(--faint)}
+.mb6-n>.v6-pill{pointer-events:auto;cursor:default}
+.mb6-pjs{justify-self:end;display:inline-flex;align-items:center;gap:8px;font-size:14px;line-height:20px;color:var(--text);pointer-events:auto;cursor:default}
+.mb6-cvs{display:inline-flex}
+.mb6-cvs>i{flex:none;width:20px;height:20px;border-radius:6px;box-shadow:0 0 0 2px var(--panel)}
+.mb6-cvs>i+i{margin-left:-6px}
+.mb6-rows>.mb6-row:hover .mb6-cvs>i{box-shadow:0 0 0 2px var(--hover)}
+.mb6-edit{position:relative;z-index:1;display:inline-grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer;opacity:0;transition:opacity var(--t-fast,.12s) var(--ease,ease),background-color var(--t-fast,.12s)}
+.mb6-edit svg{width:16px;height:16px}
+.mb6-row:hover .mb6-edit,.mb6-edit:focus-visible,.mb6-row:focus-within .mb6-edit{opacity:1}
+.mb6-edit:hover{background:var(--raised);color:var(--text)}
+.mb6-edit:active{background:var(--line)}
+.mb6-edit:focus-visible{outline:2px solid var(--focus);outline-offset:0}
+.mb6-row.is-off .mb6-who,.mb6-row.is-off .mb6-n{opacity:.6}
+.mb6-none{margin:0;padding:8px;font-size:13px;line-height:20px;color:var(--muted)}
+@media (hover:none){.mb6-edit{opacity:1}}
+@container (max-width:680px){
+  .mb6-row{grid-template-columns:minmax(0,1fr) 72px 72px 88px 32px}
+  .mb6-row>:is(.is-t,.is-d){display:none}
+}
+@container (max-width:440px){
+  .mb6-row{grid-template-columns:minmax(0,1fr) 56px 56px 32px}
+  .mb6-row>.mb6-pjs,.mb6-head>span:nth-last-child(2){display:none}
+}
+.mb6-list{padding:0 8px 16px}
+.mb6-more{display:inline-flex;align-items:center;height:32px;margin:4px 0 0;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--fg-1868DB);font:inherit;font-size:13px;cursor:pointer}
+.mb6-more:hover{background:var(--hover)}
+.mb6-more:active{background:var(--raised)}
+.mb6-more:focus-visible{outline:2px solid var(--focus);outline-offset:0}
+
+/* A member's window (round six, second pass): one line of facts in the Members list's units, then the lists as rows
+   with spacing (no frame, no rules), the drawings table with a header band only. */
+.v6-pg-lede{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 0;margin:0 0 8px;font-size:15px;line-height:24px;color:var(--text);font-variant-numeric:tabular-nums}
+.v6-pg-lede{gap:4px 24px;align-items:center}
+.v6-pg-lede>.v6-kv{display:inline-flex;align-items:center;gap:8px}
+.v6-pg-lede .v6-k{font-size:13px;color:var(--muted)}
+.v6-pg-lede>.v6-kv>b:not(.v6-pill){font-weight:600}
+.v6-pg-facts{margin:0 0 24px}
+dialog.v6-member .pg-meter .pl-num .is-late{color:var(--danger);font-weight:500}
+:root:root[data-theme] dialog.v6-member .pk-block h3 b{border-radius:10px;padding:0 7px;background:var(--hover);font-weight:500}
+:root:root[data-theme] dialog.v6-member .pk-col{gap:24px}
+dialog.v6-member .pg-proj .v6-pg-sub{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:16px;color:var(--muted)}
+dialog.v6-member .pg-proj .v6-pg-sub .mono{font-size:12px}
+dialog.v6-member .pg-proj .v6-pg-sub i{font-style:normal;color:var(--faint)}
+dialog.v6-member .pg-proj .v6-pg-sub .is-late{color:var(--danger);font-weight:500}
+dialog.v6-member .ht-due>.v6-chip.is-done{padding:0;background:none}
+dialog.v6-member .pg-proj .v6-pg-sub{white-space:normal;text-overflow:clip}
+/* Deleting a person is apart from the other actions and reads as destructive. */
+dialog.v6-member .dialog-actions [data-action=delete-member]{order:-1;margin-right:auto;color:var(--danger)}
+dialog.v6-member .dialog-actions [data-action=delete-member] svg{color:inherit}
+/* A page the person cannot open (WBS allocation for a member): one soft panel with the reason and the way on. */
+.v6-noaccess{display:grid;justify-items:center;gap:8px;max-width:560px;margin:24px auto 0;padding:40px 24px;text-align:center;font-size:14px;line-height:20px;color:var(--muted)}
+.v6-noaccess>strong{font-size:16px;line-height:24px;font-weight:600;color:var(--text)}
+.v6-noaccess-ico{display:grid;place-items:center;width:40px;height:40px;margin-bottom:4px;border-radius:50%;background:var(--hover);color:var(--fg-505258)}
+.v6-noaccess-ico svg{width:18px;height:18px}
+.v6-noaccess>.button{margin-top:8px}
+/* Toolbox: a tool is a soft card (Home's surface). */
+:root:root[data-theme] .toolbox-link.v6-tool{border-color:var(--v6-edge);border-radius:12px;box-shadow:var(--v6-lift)}
+
+/* Members, Reporting structure (round six, second pass): the same rows as By discipline, not a grid of bordered tiles.
+   A manager's row heads their people, who follow as rows indented by 24 px; no rules or branch lines; the figures
+   at the right; overdue as a red pill. These rules are the only ones for .mb6-tree. */
+.mb6-tree .org-id{min-width:0}
+.mb6-tree .org-id strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mb6-tree .org-id small{display:block;font-size:12px;white-space:normal}
+.mb6-figs{display:flex;flex-wrap:wrap;min-width:0;overflow:visible;font-size:12px;line-height:20px;color:var(--muted)}
+.mb6-figs>span{white-space:nowrap}
+.mb6-figs>span.late{color:var(--red);font-weight:600}
+.mb6-figs>span{color:var(--fg-505258);font-variant-numeric:tabular-nums}
+.mb6-tree .org-row.is-off{opacity:.62}
+:root:root[data-theme] section.panel:has(.mb6-tree){border:1px solid var(--v6-edge);border-radius:var(--v6-r);background:var(--panel);box-shadow:var(--v6-lift);overflow:visible}
+:root:root[data-theme] section.panel:has(.mb6-tree)>.bar{padding:16px 16px 8px;border-bottom:0}
+:root:root:root[data-theme] .directory-branches.mb6-tree{padding:0 8px 16px}
+:root:root:root[data-theme] .directory-branches.mb6-tree .report-tree ul{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;margin:2px 0 12px 24px;padding:0;border:0}
+:root:root:root[data-theme] .directory-branches.mb6-tree .report-tree li::before,:root:root:root[data-theme] .directory-branches.mb6-tree .report-tree li::after{display:none}
+:root:root:root[data-theme] .directory-branches.mb6-tree .org-row,:root:root:root[data-theme] .directory-branches.mb6-tree .report-tree>li>.org-row,:root:root:root[data-theme] .directory-branches.mb6-tree li:has(>ul)>.org-row{display:grid;grid-template-columns:32px minmax(0,1fr) auto;grid-template-rows:auto;align-items:center;gap:0 12px;min-height:56px;margin:0;padding:8px;border:0;border-radius:10px;background:none;box-shadow:none}
+:root:root:root[data-theme] .directory-branches.mb6-tree .org-row:hover{background:var(--hover)}
+:root:root:root[data-theme] .directory-branches.mb6-tree .org-row>.avatar{width:32px;height:32px;font-size:12px;margin:0}
+:root:root:root[data-theme] .directory-branches.mb6-tree .org-id strong{font-size:14px;line-height:20px;font-weight:600}
+:root:root:root[data-theme] .directory-branches.mb6-tree .report-tree>li>.org-row .org-id strong,:root:root:root[data-theme] .directory-branches.mb6-tree li:has(>ul)>.org-row .org-id strong{font-size:15px}
+:root:root:root[data-theme] .directory-branches.mb6-tree .org-row .mb6-figs,:root:root:root[data-theme] .directory-branches.mb6-tree .report-tree>li>.org-row .mb6-figs,:root:root:root[data-theme] .directory-branches.mb6-tree li:has(>ul)>.org-row .mb6-figs{grid-column:3;grid-row:1;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:4px 16px;margin:0;overflow:visible;font-size:13px;line-height:20px}
+:root:root:root[data-theme] .directory-branches.mb6-tree .mb6-figs>span.late{padding:0 8px;border-radius:10px;background:var(--red-light);color:var(--fg-AE2E24);font-weight:600}
+:root:root:root[data-theme] .directory-branches.mb6-tree .report-tree>li+li{margin-top:8px}
+@container (max-width:640px){
+  :root:root:root[data-theme] .directory-branches.mb6-tree .org-row,:root:root:root[data-theme] .directory-branches.mb6-tree li:has(>ul)>.org-row{grid-template-columns:32px minmax(0,1fr)}
+  :root:root:root[data-theme] .directory-branches.mb6-tree .org-row .mb6-figs,:root:root:root[data-theme] .directory-branches.mb6-tree li:has(>ul)>.org-row .mb6-figs{grid-column:2;grid-row:2;justify-content:flex-start}
+}
+/* Sign-in: the identity list fades at its lower edge while more rows follow below (v60.js marks the end). */
+:root[data-theme] .auth-card .v6-demo .v6-ids{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 32px),transparent)}
+:root[data-theme] .auth-card .v6-demo .v6-ids.is-end{-webkit-mask-image:none;mask-image:none}
+/* Rhythm on the 4 px scale (message 3): the back link 8 px above the heading; the heading 16 px above the page's
+   first block on the shell's sub-pages (Agreements, WBS allocation). */
+:root:root .crumb.v6-crumb{margin:0 0 8px}
+:root:root #main>.crumb.v6-crumb+.page-head{margin-bottom:16px}
+:root:root[data-theme] dialog.v6-member .pg-proj{grid-template-columns:24px minmax(0,1fr)}
+
+/* ---------- Round six, integration ---------- */
+/* One radius per kind: a toolbar's search field is the same 4 px control as the select beside it (V2's overview.css
+   rounds the label to 10 px and fills it grey behind the input); dialogs share the 14 px of every other container. */
+:root:root[data-theme] .bar .search{border-radius:4px;background:none}
+:root:root[data-theme] dialog:not(.dk-peek){border-radius:var(--v6-r,14px)}
+/* One table head: a 40 px band, 12 px semibold muted labels, no rule under it (Tasks, Requests, Projects, Project
+   files). Tables with a two-row head (Plan, WBS allocation) keep their own heights. */
+:root:root:root[data-theme] #main :is(table.pj6-table,table.pp6-ft)>thead>tr:only-child>th{height:40px;font-weight:600}
+
+/* ---------- Round six, third pass: structure is back (message 5) ---------- */
+/* One table (version 59's, refine.css section 24): a tinted 40 px header band with a hairline under it, 12 px
+   semibold muted labels, and a hairline between rows. Projects, Requests and Project files. */
+:root:root:root[data-theme] #main :is(table.pj6-table,table.pp6-ft,table.tk6-dt)>thead>tr>th{background:var(--bg-F8F8F8);border-bottom:1px solid var(--hair);font-size:12px;font-weight:600;color:var(--muted)}
+:root:root:root[data-theme] #main :is(table.pj6-table,table.pp6-ft,table.tk6-dt)>tbody>tr+tr>td{border-top:1px solid var(--ln-E4E5E7)}
+/* A sub-head for a group inside a panel (a discipline, a team, a phase): 13 px semibold on a band with hairlines,
+   the count muted after it. <header class="v6-subhead"><h3>机械设计</h3><span>9 人</span></header> */
+.v6-subhead{display:flex;align-items:center;gap:8px;min-height:36px;margin:0;padding:0 16px;background:var(--bg-F8F8F8);border-block:1px solid var(--hair);font-size:13px;line-height:20px;font-weight:600;color:var(--text)}
+.v6-subhead>:is(h2,h3,h4){margin:0;font-size:13px;line-height:20px;font-weight:600}
+.v6-subhead>span{font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
+/* A list with a hairline between rows: <ul class="v6-lines">. */
+.v6-lines{margin:0;padding:0;list-style:none}
+.v6-lines>li+li{border-top:1px solid var(--ln-E4E5E7)}
+
+/* Members, By discipline and Reporting structure: the panel head has its hairline again; the column head is a band;
+   each discipline has a sub-head on a band; rows are full width with a hairline between them (V2's and version 59's
+   structure, Home's figures and covers kept). */
+:root:root[data-theme] section.panel:is(:has(>div>.mb6-list),:has(.mb6-tree))>.bar{padding:12px 16px;border-bottom:1px solid var(--hair)}
+:root:root[data-theme] section.panel:has(>div>.mb6-list){overflow:hidden}
+.mb6-list{padding:0}
+.mb6-row{padding:0 16px;border-radius:0}
+.mb6-row.mb6-head{min-height:40px;background:var(--bg-F8F8F8);font-weight:600}
+.mb6-group{margin:0}
+.mb6-group>header{min-height:36px;margin:0;padding:0 16px;background:var(--bg-F8F8F8);border-block:1px solid var(--hair)}
+.mb6-group>header>h2{font-size:13px}
+.mb6-group>header>.mb6-gn{font-size:12px}
+.mb6-rows{gap:0}
+.mb6-rows>.mb6-row+.mb6-row{border-top:1px solid var(--ln-E4E5E7)}
+.mb6-hit{border-radius:0}
+.mb6-more{margin:4px 8px 8px}
+.mb6-none{padding:8px 16px}
+/* Reporting structure: version 59's tree. A hairline above each row from its own indent to the right edge, and the
+   branch line from a manager to each of their people. */
+:root:root:root:root[data-theme] .directory-branches.mb6-tree{padding:0 16px 8px 8px}
+:root:root:root:root[data-theme] .directory-branches.mb6-tree .report-tree ul{gap:0;margin:0 0 0 24px;padding:0}
+:root:root:root:root[data-theme] .directory-branches.mb6-tree .report-tree ul>li{padding-inline-start:16px}
+:root:root:root:root[data-theme] .directory-branches.mb6-tree .report-tree ul>li::before,:root:root:root:root[data-theme] .directory-branches.mb6-tree .report-tree ul>li::after{display:block;content:'';position:absolute;left:0;pointer-events:none}
+:root:root:root:root[data-theme] .directory-branches.mb6-tree .report-tree ul>li::before{top:0;bottom:0;border-left:1px solid var(--line)}
+:root:root:root:root[data-theme] .directory-branches.mb6-tree .report-tree ul>li::after{top:28px;width:12px;border-top:1px solid var(--line)}
+:root:root:root:root[data-theme] .directory-branches.mb6-tree .report-tree ul>li:last-child::before{bottom:auto;height:28px}
+:root:root:root:root[data-theme] .directory-branches.mb6-tree .report-tree>li+li{margin-top:0}
+:root:root:root:root[data-theme] .directory-branches.mb6-tree .org-row{border-radius:0;border-top:1px solid var(--ln-E4E5E7)}
+:root:root:root:root[data-theme] .directory-branches.mb6-tree .report-tree>li:first-child>.org-row{border-top:0}
+/* A member's window: the head has its divider (V2's and every other window's); the task and project lists are
+   version 59's framed lists with a hairline between rows; the drawings table has its band and row lines. */
+:root:root[data-theme] dialog.v6-member .dialog-head{border-bottom:1px solid var(--hair)}
+:root:root[data-theme] dialog.v6-member .dialog-body{padding-top:16px}
+/* Settings: each section (Appearance, Colour scheme, Style, Theme) ends with a hairline, as the rows below it and as
+   V2's Settings, so the window reads as sections rather than one long form. */
+:root:root[data-theme] dialog.v60-settings .dialog-body>:is(fieldset.appearance-options,section.cs),:root:root[data-theme] dialog.v60-settings .fx-all>fieldset.fx-set{padding-bottom:16px;border:0;border-bottom:1px solid var(--hair);border-radius:0}
+
+/* Round six (message 9): version 59's display menu, shared (v60.js section 15). The menu itself is refine.css's
+   .menu-list.dp.dp-rows; these rules only give the footer and a note the row padding, and draw the fold button. */
+:root[data-theme] .menu-list.dp.dp-rows>footer{display:flex;justify-content:flex-end;margin-top:2px;padding:6px 10px 2px;border-top:1px solid var(--hair)}
+:root[data-theme] .menu-list.dp.dp-rows>footer .text-button{height:28px;padding:0 6px;font-size:13px}
+.dp-rows .dp-note{margin:2px 0 4px;padding:0 14px}
+:root[data-theme] .v6-dm>summary{display:inline-flex;align-items:center;gap:6px;list-style:none}
+.v6-dm>summary::-webkit-details-marker{display:none}
+.v6-fold{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;height:28px;margin:0 0 0 -6px;padding:0 8px 0 4px;border:0;border-radius:6px;background:none;color:inherit;font:inherit;cursor:pointer}
+.v6-fold>svg{flex:none;width:16px;height:16px;color:var(--muted);transform:rotate(90deg);transition:transform var(--t-fast,.12s) var(--ease,ease)}
+.v6-fold[aria-expanded=false]>svg{transform:none}
+.v6-fold>span{white-space:nowrap}
+.v6-fold:hover{background:var(--hover)}
+.v6-fold:focus-visible{outline:2px solid var(--focus);outline-offset:0}
+@media (prefers-reduced-motion:reduce){.v6-fold>svg{transition:none}}
+/* Members: the Display menu ends the search bar, after the member count. */
+.bar .mb6-dm{flex:none;margin-left:12px}
+:root[data-theme] .mb6-group.is-folded+.mb6-group>header{border-top:0}
+
+/* Integration, round six: one Display button in every toolbar and panel head (32 px, 12 px sides, as Tasks and
+   Projects), a visible edge on every floating menu in dark mode (the light shadow does not show on a dark page), and
+   a closed top bar menu that can never take a click. */
+:root:root:root[data-theme] #main details.v6-dm>summary{height:32px;min-height:32px;padding:0 12px;gap:6px;font-size:14px}
+:root:root[data-theme=dark] :is(.menu-list,.qf-pop,.combo-list){border:1px solid var(--line);box-shadow:0 8px 24px rgb(0 0 0 / .45)}
+:root[data-theme] .lk-top details.menu:not([open])>.menu-list{visibility:hidden;pointer-events:none}
+
+/* ---------- Round six (message 10): the confirmation box for approve and return (v60.js section 16) ----------
+   Version 59's dialog: head with a hairline, body, actions with a hairline. The preview takes the room at the left
+   on a quiet ground; the side holds the files (when several), the signature, the comment or reason. */
+dialog.v6-ab{width:min(1080px,calc(100% - 48px));height:min(760px,calc(100dvh - 48px));max-height:calc(100dvh - 48px);overflow:hidden;padding:0}
+dialog.v6-ab[open]{display:flex;flex-direction:column}
+dialog.v6-ab>form{display:flex;flex-direction:column;flex:1;min-height:0}
+dialog.v6-ab .dialog-head{flex:none;position:static}
+dialog.v6-ab .dialog-actions{flex:none;margin:0}
+.v6-ab-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 320px}
+.v6-ab-view{display:flex;flex-direction:column;min-width:0;min-height:0;border-right:1px solid var(--hair);background:var(--bg-F8F8F8)}
+.v6-ab-vhead{flex:none;display:flex;align-items:center;gap:8px;min-height:48px;padding:8px 12px 8px 16px;border-bottom:1px solid var(--hair);background:var(--panel)}
+.v6-ab-vhead .type{flex:none}
+.v6-ab-fn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600;color:var(--text)}
+.v6-ab-ver{flex:none;font-size:12px;color:var(--muted)}
+.v6-ab-stage{flex:1;min-height:0;display:grid;place-items:center;overflow:auto;padding:16px}
+.v6-ab-stage.is-image img{display:block;max-width:100%;max-height:100%;object-fit:contain;border:1px solid var(--hair);border-radius:4px;background:#fff;box-shadow:var(--v6-lift,none)}
+.v6-ab-stage.is-pdf{padding:0;place-items:stretch}
+.v6-ab-stage.is-pdf iframe{width:100%;height:100%;border:0;background:#fff}
+.v6-ab-none{display:grid;justify-items:center;gap:8px;max-width:400px;padding:24px;text-align:center}
+.v6-ab-none-i{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--bg-F0F1F2);color:var(--fg-505258)}
+.v6-ab-none-i svg{width:20px;height:20px}
+.v6-ab-none strong{font-size:15px;font-weight:600;line-height:22px;color:var(--text)}
+.v6-ab-none p{margin:0;font-size:13px;line-height:20px;color:var(--muted)}
+.v6-ab-none .button{margin-top:8px}
+.v6-ab-side{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:auto;background:var(--panel)}
+.v6-ab-meta{margin:0;padding:12px 16px;border-bottom:1px solid var(--hair);font-size:13px;line-height:20px;color:var(--muted)}
+.v6-ab-sec{padding:16px;border-bottom:1px solid var(--hair)}
+.v6-ab-sec:last-child{border-bottom:0}
+.v6-ab-sec>h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:13px;font-weight:600;line-height:20px;color:var(--muted)}
+.v6-ab-files{list-style:none;margin:0 -8px;padding:0}
+.v6-ab-file{display:flex;align-items:flex-start;gap:8px;padding:6px 8px;border-radius:8px}
+.v6-ab-file+.v6-ab-file{margin-top:2px}
+.v6-ab-file input{margin-top:3px}
+.v6-ab-file.is-on{background:var(--blue-light)}
+.v6-ab-file:not(.is-on):hover{background:var(--hover)}
+.v6-ab-fb{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;flex:1;min-width:0;padding:0;border:0;background:none;color:var(--text);text-align:left}
+.v6-ab-fb .v6-ab-fn{font-size:13px;font-weight:400;line-height:20px}
+.v6-ab-file.is-on .v6-ab-fn{font-weight:600}
+.v6-ab-fb .v6-ab-ver{line-height:20px}
+.v6-ab-fb small{grid-column:1/-1;font-size:12px;line-height:18px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v6-ab-sig{display:grid;gap:8px}
+.v6-ab-ink{display:grid;place-items:center;height:88px;padding:8px;border:1px solid var(--hair);border-radius:8px;background:#fff}
+.v6-ab-ink img{max-width:100%;max-height:72px;object-fit:contain}
+.v6-ab-ink.is-none,.v6-ab-ink.is-wait{background:var(--bg-F8F8F8);border-style:dashed;align-content:center;gap:4px;font-size:13px;color:var(--muted)}
+.v6-ab-who{display:flex;align-items:center;gap:8px;font-size:13px;line-height:20px;color:var(--text)}
+.v6-ab-who .avatar{width:24px;height:24px;font-size:11px}
+.v6-ab-day{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
+.v6-ab-note{margin:0}
+.v6-ab-note>span{font-size:13px;font-weight:600;color:var(--text)}
+.v6-ab-req{color:var(--red);font-weight:600}
+.v6-ab-note textarea{min-height:72px;resize:vertical}
+.v6-ab .form-error{margin:8px 0 0}
+.v6-ab-go.is-busy{pointer-events:none}
+.v6-ab-go svg{width:16px;height:16px}
+@media (max-width:900px){
+  .v6-ab-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(240px,1fr) auto;overflow:auto}
+  .v6-ab-view{border-right:0;border-bottom:1px solid var(--hair)}
+  .v6-ab-side{overflow:visible}
+}
+.v6-ab-meta>span+span::before,.v6-ab-fb small>span+span::before{content:"·";margin:0 6px;color:var(--faint,var(--muted))}
+
+/* The people tree of V2's forms: the face is centred in its circle (the label's baseline rule pushed the letter to a corner). */
+:root[data-theme] .report-person>.avatar{display:inline-grid;place-items:center;align-self:center;flex:none;line-height:1}
+
+/* ---- Collapsed sidebar, 11 December 2026 (night) ----
+   is-peek: the sidebar shown over the page while the pointer is on the sidebar button or on the sidebar itself.
+   The page keeps the collapsed layout underneath, so nothing moves. A click on the button pins it (v60.js). */
+@media (min-width:900px){
+  :root[data-theme] .shell.lk.jr.is-peek{grid-template-columns:56px minmax(0,1fr);transition:none}
+  :root[data-theme] .jr.is-peek>.main{grid-column:2}
+  :root[data-theme] .jr.is-peek>.lk-side{position:fixed;left:0;top:48px;bottom:0;z-index:19;width:232px;height:auto;box-shadow:12px 0 32px rgb(16 22 43 / .14);animation:v6-peek .18s cubic-bezier(.2,.8,.2,1)}
+  :root[data-theme] .jr.is-peek .lk-lead .lk-toggle{background:var(--bg-E9F2FE);color:var(--fg-1868DB)}
+}
+@keyframes v6-peek{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:none}}
+/* The project list beside the Projects icon of the collapsed sidebar. */
+.v6-pjfly{position:fixed;z-index:40;width:264px;max-height:min(520px,calc(100dvh - 72px));display:flex;flex-direction:column;padding:4px;border:1px solid var(--hair);border-radius:10px;background:var(--panel);box-shadow:var(--pop);animation:v6-fly .14s cubic-bezier(.2,.8,.2,1)}
+.v6-pjfly::before{content:'';position:absolute;left:-12px;top:0;bottom:0;width:12px}
+@keyframes v6-fly{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+.v6-pjfly-h{display:flex;align-items:center;gap:8px;min-height:34px;padding:0 10px;border-radius:6px;font-size:12.5px;font-weight:650;color:var(--text);text-decoration:none}
+.v6-pjfly-h>b{min-width:18px;height:18px;padding:0 6px;border-radius:9px;background:var(--hover);color:var(--fg-505258);font-size:11.5px;line-height:18px;font-weight:600;text-align:center}
+.v6-pjfly-l{min-height:0;overflow-y:auto;padding-top:4px;border-top:1px solid var(--hair)}
+.v6-pjfly-r{display:flex;align-items:center;gap:10px;min-height:34px;padding:0 10px;border-radius:6px;font-size:13.5px;color:var(--text);text-decoration:none}
+.v6-pjfly-r>span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.v6-pjfly-r>.pj-cv{flex:none}
+.v6-pjfly-r.is-closed>span{color:var(--fg-6B6E76)}
+:is(.v6-pjfly-h,.v6-pjfly-r):hover{background:var(--hover)}
+.v6-pjfly-r[aria-current=page]{background:var(--bg-E9F2FE);color:var(--fg-1868DB);font-weight:550}
+:is(.v6-pjfly-h,.v6-pjfly-r):focus-visible{outline:2px solid var(--ln-1868DB);outline-offset:-2px}
+@media (prefers-reduced-motion:reduce){.v6-pjfly,:root[data-theme] .jr.is-peek>.lk-side{animation:none}}
+/* The sidebar marker replays only when the current entry changed (v60.js). */
+.jr .lk-side.is-still .lk-link[aria-current=page]::before{animation:none}

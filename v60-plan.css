@@ -1,0 +1,346 @@
+/* Engineering Desk, version 60: v60-plan.css. The Gantt and Workflow views of the Plan tab.
+   The views use version 59's own markup, so work.css and desk.css style them. Only what version 59 has no rule for is here. */
+
+/* 1. Mounting. V2's designer chips and WBS picker are for one designer; these views show the whole project. */
+pl6-view{display:contents}
+pl6-view.is-on{display:block;min-width:0}
+.pl6-slot{display:contents}
+/* In the plan bar the filters follow the view switch on one row, as version 59's wkPlanTools does. */
+.pp6-plan-bar:has(>.pl6-slot){justify-content:flex-start;gap:8px}
+.pp6-plan-bar>.pl6-slot>.fp-tools{display:contents}
+/* With the filters in the plan bar, the view keeps version 59's 28 px between the filter row and its own tools. */
+.pl6>.xs-body:first-child{margin-top:16px}
+.design-plan:has(pl6-view.is-on) :is([data-plan-owner],.flow-picker,.pp6-plan-title,[data-wb-plan-picker],.flow-date-status){display:none}
+
+/* 2. Gantt: the tree in the name column. Version 59 has two levels and no folding. */
+.pl6-tw{flex:none;display:inline-grid;place-items:center;width:18px;height:18px;margin:0 -2px 0 -4px;padding:0;border:0;border-radius:4px;background:none;color:var(--fg-505258);cursor:pointer}
+button.pl6-tw:hover{background:var(--bg-F0F1F2);color:var(--fg-292A2E)}
+button.pl6-tw:focus-visible{outline:2px solid var(--fg-1868DB);outline-offset:1px}
+.pl6-tw svg{width:12px;height:12px;stroke-width:2.2;transition:transform var(--t-fast,.12s)}
+.pl6-tw[aria-expanded=true] svg{transform:rotate(90deg)}
+.pl6 .wg-row.is-sub .wg-name{padding-left:32px}
+.pl6 .wg-row.pl6-l3 .wg-name{padding-left:52px}
+.pl6 .wg-row.pl6-l3 .wg-t{color:var(--fg-505258)}
+.pl6-sub{flex:none;margin-left:auto;font-size:12px;line-height:18px;color:var(--fg-505258);white-space:nowrap}
+.pl6 .wg-face .pc-more{margin-left:2px;font-size:12px}
+@media (min-width:1101px){.pl6 .wg{--wg-name:284px}}
+@media (max-width:1100px){.pl6 .wg-face .pc-face+.pc-face{margin-left:-6px}.pl6 .wg-face .pc-more{margin-left:2px;font-size:11.5px}}
+@media (max-width:860px){.pl6 .wg-ph:not(.wg-ms) .pl6-sub{display:none}}
+.pl6-phbar{cursor:default}
+.pl6-phbar.is-link{display:block;cursor:pointer}
+.pl6-phbar.is-link:hover{background:var(--fg-505258)}
+
+/* V2 adds two states to the legend; a slightly tighter gap keeps it on the row of the scale switch at 1280 px. */
+.pl6>.xs-body{container:pl6/inline-size}
+.pl6 .wg-tools .wg-legend{column-gap:8px;row-gap:4px}
+.pl6 .wg-legend .wg-sep{margin:0 2px}
+/* Round three: controls and the how-to line on one row, the legend on its own row above the chart, from the left. */
+.pl6 .wg-tools{margin-bottom:8px}
+.pl6 .wg-tools>.pl6-hint{margin:0;min-width:0}
+.pl6-keys{margin:0 0 10px}
+.pl6-keys>.wg-legend{margin-left:0;justify-content:flex-start}
+@container pl6 (max-width:899px){.pl6 .wg-tools>.grow{display:none}.pl6 .wg-tools>.pl6-hint{flex:none}}
+
+/* 3. Gantt: the two states V2 adds. Amber is waiting: filled while a reviewer holds it, hollow when it came back. */
+.pl6 .wg-bar.pl6-wait:not(.is-sum){background:var(--amber-light);box-shadow:inset 0 0 0 1px var(--amber)}
+.pl6 .wg-bar.pl6-back:not(.is-sum){background:var(--bg-FFF);box-shadow:inset 0 0 0 1px var(--amber)}
+.pl6 .wg-bar:is(.pl6-wait,.pl6-back):not(.is-sum) .wg-bar-t{color:var(--amber)}
+:root[data-theme] .pl6 .gt-legend.is-dots i.pl6-wait{background:var(--amber)}
+:root[data-theme] .pl6 .gt-legend.is-dots i.pl6-back{background:transparent;box-shadow:inset 0 0 0 1.5px var(--amber)}
+.pl6 .wg-real:is(.pl6-wait,.pl6-back){background:var(--amber)}
+.pl6 .wg-real.plan{background:var(--fg-505258)}
+
+/* 4. Gantt: a name too long for its bar stands to the right of it, or to the left when the chart ends first. */
+.pl6 .wg-bar.pl6-out>.wg-bar-t{position:absolute;left:100%;top:0;max-width:none;padding:0 0 0 6px;overflow:visible;color:var(--fg-292A2E)}
+.pl6 .wg-bar.pl6-out.pl6-out-l>.wg-bar-t{left:auto;right:100%;padding:0 6px 0 0}
+.pl6 .wg-bar.pl6-out.pl6-out-l .wg-tip{z-index:1}
+
+/* 4a. Gantt background (round three). One layer for the whole height of the chart: weekend bands, a hairline per
+   day (per week in the week scale), a darker one where a month starts. Rows are transparent over it, divided by a
+   hairline; the hover is one tint across the name and the track. The today line and the project due line run the
+   full height in a second layer above the rows and below the bars; their marks stand in the date row of the header. */
+.pl6 .wg-box{isolation:isolate}
+.pl6 .wg-over{inset:46px 0 0 0}
+.pl6 .wg-over.pl6-ground{z-index:auto}
+.pl6 .wg-over.pl6-ground .wg-track,.pl6 .wg-over.pl6-lines .wg-track{background:none}
+.pl6 .wg-over.pl6-lines{z-index:1}
+.pl6 .wg-list{position:relative;z-index:auto}
+.pl6-off{position:absolute;top:0;bottom:0;background:var(--wg-off)}
+.pl6-dl{position:absolute;top:0;bottom:0;width:0;border-left:1px solid var(--ln-E4E5E7)}
+.pl6-dl.is-m{border-left-color:var(--ln-D3D5D9)}
+:root[data-theme] .pl6 .wg-ph .wg-track,:root[data-theme] .pl6 .wg-row .wg-track{background:none}
+.pl6 .wg-ph .wg-name{background:var(--bg-F8F8F8)}
+.pl6 .wg-row:hover{background:color-mix(in srgb,var(--fg-292A2E) 4%,transparent)}
+.pl6 .wg-row:hover .wg-name{background:color-mix(in srgb,var(--fg-292A2E) 4%,var(--bg-FFF))}
+.pl6 .wg-row:hover .wg-t{color:var(--fg-292A2E)}
+.pl6 .wg-row .wg-name:hover .wg-t{color:var(--fg-1868DB)}
+/* The month row keeps the name of the month in view while that month is on screen. */
+.pl6 .wg-months>span{overflow:visible}
+.pl6 .wg-months b{position:sticky;left:var(--wg-name);width:max-content;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.pl6 .wg-ticks>i.pl6-hide{visibility:hidden}
+/* The due date in the date row: the day number on a dark pill, the counterpart of today's blue one. */
+.pl6 .wg[data-w="26"] .wg-ticks>i.pl6-due-d{color:var(--bg-FFF);font-weight:700}
+.pl6 .wg[data-w="26"] .wg-ticks>i.pl6-due-d::before{content:"";position:absolute;inset:2px 2px;z-index:-1;border-radius:6px;background:var(--fg-505258)}
+.pl6 .wg[data-w="26"] .wg-ticks>i.is-today.pl6-due-d::before{background:var(--bg-1868DB)}
+.pl6-pin{position:absolute;top:2px;z-index:1;min-width:20px;height:19px;padding:0 5px;border-radius:6px;transform:translateX(-50%);background:var(--bg-1868DB);color:#fff;font-size:11px;line-height:19px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+.pl6-pin.is-due{background:var(--fg-505258);color:var(--bg-FFF)}
+.pl6 .wg-due{border-left:2px dashed var(--fg-505258)}
+:root:root[data-theme] .wg-legend i.wg-smp.pl6-smp-due{width:0;height:14px;border-radius:0;background:none;border-left:2px dashed var(--fg-505258);margin:0 10px 0 8px}
+
+/* 5. Workflow: the two states V2 adds, and the control that shows a step's designers. */
+.pl6-n-lock{font-weight:400;color:var(--fg-505258)}
+.pl6 .wf-legend .pl6-assign{font-size:12.5px}
+
+/* 6. The status glyphs of V2's two extra states are in v60.css section 6. */
+
+/* 7. Milestones (round three). The row, the diamonds, the day lines and the inline form are version 59's
+      (work.css, desk.css). Here: the row's place over the shared background, the form under the toolbar, the edit
+      window's actions, and the next milestone on the Workflow head line. */
+:root[data-theme] .pl6 .wg-ms .wg-track{background:none}
+.pl6 .wg-ms .wg-name{justify-content:flex-start;gap:8px}
+.pl6 .wg-ms .wg-name .pl6-sub{margin-left:0;font-variant-numeric:tabular-nums}
+.pl6 .wg-m.is-plan>i{background:var(--fg-292A2E)}
+.pl6 .wg-m-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl6 .wg-mline{z-index:0}
+.pl6-mileform{margin:0 0 12px}
+.pl6-mile-acts{display:flex;align-items:center;gap:8px;margin-top:16px}
+.pl6-mile-acts>.grow{flex:1}
+.pl6-msnext{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;font-size:12.5px;line-height:20px;color:var(--fg-505258);white-space:nowrap}
+.pl6-msnext>b{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:600;color:var(--text)}
+.pl6-msnext>em{font-style:normal;font-variant-numeric:tabular-nums;color:var(--text)}
+.pl6-msnext>small{font-size:12px;color:var(--muted)}
+.pl6-msnext.is-late>small{color:var(--fg-AE2E24);font-weight:600}
+.pl6-msnext+.pl6-assign{margin-left:16px}
+
+/* 8. Dates in the left pane (round three). The pane is the name, then 开始 and 完成 (50 px each, month and day;
+      the full date is in the title). Its width can be dragged at the header's right edge (--pl6-name). */
+.pl6 .wg{--pl6-name:236px;--pl6-dc:50px;--wg-name:calc(var(--pl6-name) + 2 * var(--pl6-dc) + 8px)}
+@media (min-width:1101px){.pl6 .wg{--pl6-name:250px;--wg-name:calc(var(--pl6-name) + 2 * var(--pl6-dc) + 8px)}}
+@media (max-width:860px){.pl6 .wg{--pl6-name:204px;--pl6-dc:44px}}
+.pl6 .wg-head .wg-name{position:sticky}
+.pl6 .wg-head .wg-name>.grow{flex:1}
+.pl6-dh{flex:none;width:var(--pl6-dc);font-size:12px;font-weight:600;color:var(--fg-505258);text-align:left;padding-left:6px}
+.pl6-pane-grip{position:absolute;top:0;bottom:0;right:-5px;width:9px;z-index:7;cursor:col-resize;touch-action:none}
+.pl6-pane-grip::after{content:"";position:absolute;top:0;bottom:0;left:4px;width:2px;background:transparent;transition:background .12s}
+.pl6-pane-grip:hover::after{background:var(--blue)}
+.pl6-dc{flex:none;width:var(--pl6-dc);height:26px;font-size:12px;line-height:26px;font-variant-numeric:tabular-nums}
+.pl6 .wg-name>.pl6-dc:first-of-type,.pl6 .wg-name>.wg-face+.pl6-dc,.pl6 .wg-name>.wg-t+.pl6-dc,.pl6 .wg-name>.pl6-sub+.pl6-dc{margin-left:4px}
+.pl6-dc.is-text{padding-left:6px;color:var(--fg-505258)}
+.pl6-dc.is-text.is-none{color:var(--muted)}
+.pl6-dc.dk-dwrap{display:block;border-radius:4px}
+.pl6-dc.dk-dwrap .dk-dshow{font-size:12px}
+.pl6-dc.dk-dwrap:hover{background:var(--bg-F0F1F2);box-shadow:inset 0 0 0 1px var(--ln-D3D5D9)}
+:root:root[data-theme] .pl6 .pl6-dc>input.pl6-date{display:block;width:100%;min-width:0;height:26px;min-height:0;margin:0;padding:0 4px;border:0;box-shadow:none;border-radius:4px;background:transparent;font:inherit;font-size:12px;cursor:pointer}
+:root:root[data-theme] .pl6 .pl6-dc>input.pl6-date:not(:focus){color:transparent}
+:root:root[data-theme] .pl6 .pl6-dc>input.pl6-date:not(:focus)::-webkit-calendar-picker-indicator{opacity:0}
+:root:root[data-theme] .pl6 .pl6-dc>input.pl6-date:not(:focus)::-webkit-datetime-edit{opacity:0}
+/* v60.css hides the fields of a covered date input; here they stay clickable (only see-through), so a click focuses it. */
+:root:root[data-theme] .pl6 .pl6-dc>input.pl6-date:not(:focus)::-webkit-datetime-edit-fields-wrapper{visibility:visible}
+:root:root[data-theme] .pl6 .pl6-dc>input.pl6-date:focus{position:relative;z-index:4;width:124px;margin-left:-37px;border:1px solid var(--focus,var(--blue));background:var(--bg-FFF);color:var(--text);outline:none;box-shadow:0 2px 8px rgb(9 30 66 / .16);cursor:text}
+.pl6 .wg-row.is-late .pl6-dc.dk-dwrap:last-child .dk-dshow{color:var(--fg-AE2E24);font-weight:600}
+.pl6 .wg-ph .wg-name>.pl6-sub{margin-left:auto}
+.pl6 .wg-ms .wg-name>.pl6-dc{display:none}
+.pl6 .wg-ms .wg-name>.pl6-sub{margin-left:0}
+/* The empty milestone line stands above the today line; a halo in the panel colour keeps the letters clear
+   without a box over the grid. */
+:root:root[data-theme] .pl6 .wg-m-none{z-index:2;text-shadow:0 0 2px var(--bg-FFF),0 0 2px var(--bg-FFF),0 0 3px var(--bg-FFF)}
+
+/* 9. Review round. A long step name takes a second line in the left pane instead of being cut. */
+.pl6 .wg-row .wg-name>.wg-t{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:15px}
+/* "Not dated" is longer in English than a month and day; the two date columns take the room it needs. */
+:root[lang=en] .pl6 .wg{--pl6-dc:62px}
+:root[lang=en][data-skin=tech] .pl6 .wg{--pl6-dc:72px}
+
+/* Round five: at 1101 px and wider the step name column gives a full short step name room on one line beside the faces. */
+@media (min-width:1101px){.pl6 .wg{--pl6-name:290px;--wg-name:calc(var(--pl6-name) + 2 * var(--pl6-dc) + 8px)}}
+.pl6 .wg-ph .wg-name>strong{flex:0 1 auto;min-width:0;white-space:normal;line-height:16px}
+
+.pl6 .wg-face{margin-left:auto}
+.pl6-nobody{display:inline-flex;align-items:center;gap:6px;min-width:0;font-size:12.5px;line-height:20px;color:var(--fg-505258)}
+.pl6-nobody>svg{flex:none;width:14px;height:14px}
+.pl6-nobody>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl6-nobody+.pl6-msnext{margin-left:16px}
+
+/* Round five, phase 3 (area 4 fixes).
+   Gantt: a bar without an actual line under it sits in the middle of its row; the empty milestone note stands in the
+   label column; a date that has passed without the step starting is amber. */
+.pl6 .wg-row:not(.pl6-real) .wg-bar{top:10px}
+.pl6 .wg-row:not(.pl6-real) .wg-set{top:6px}
+.pl6-dc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl6-dc.is-text.pl6-ls,.pl6-dc.pl6-ls .dk-dshow{color:var(--amber);font-weight:600}
+.pl6 .wg-ms .pl6-ms-none{color:var(--muted)}
+.pl6-wt{color:var(--muted)}
+.pl6 .wg-ph .wg-name>.pl6-wt{font-size:12px}
+
+.pl6-ns{font-size:12.5px;color:var(--muted)}
+/* Second fix round. A phase's steps stand in one row when they fit; the lane keeps 20 px inside each side, room for
+   the small circle where a row goes on in the next one. An opened step's designers stand in a band under the row of
+   steps, in the same columns (version 59's wf-fork and wf-kids), so no later step moves. */
+/* A step name takes up to three lines in a card five to a row, rather than being cut. */
+/* The phase head: the count of steps done first, the weighted percentage muted beside the bar. */
+.pl6-wpct{font-size:12.5px;line-height:18px;color:var(--fg-505258);white-space:nowrap;font-variant-numeric:tabular-nums}
+.pl6 .wf-head h3{cursor:default}
+
+/* A phase that is through says so quietly: grey text with a small check, no full bar. */
+.pl6-ns.pl6-done{display:inline-flex;align-items:center;gap:4px;color:var(--fg-505258)}
+.pl6-ns.pl6-done>svg{width:13px;height:13px}
+
+
+/* 11. Round five, third fix pass. Milestones for everyone: the legend's diamond, a name that stands to the left of
+       its diamond where the chart ends first, and the read-only pop-over for people who cannot change one. */
+.pl6-smp-ms{flex:none;display:inline-block;width:9px;height:9px;margin:0 3px;border-radius:2px;background:var(--fg-292A2E);transform:rotate(45deg)}
+.pl6-smp-ms.is-done{background:var(--ok)}
+.pl6-smp-ms.is-late{background:var(--danger)}
+.pl6 .wg-m.pl6-m-l{flex-direction:row-reverse;transform:translate(calc(-100% + 8px),-50%)}
+.pl6-mpop{position:fixed;z-index:60;width:260px;padding:12px 14px;border:1px solid var(--ln-D3D5D9);border-radius:8px;background:var(--panel);box-shadow:0 8px 24px rgb(9 30 66 / .16);font-size:13px;line-height:20px;color:var(--text);opacity:0;transform:translateY(-2px);transition:opacity .12s ease,transform .12s ease}
+.pl6-mpop.is-on{opacity:1;transform:none}
+.pl6-mpop p{margin:0}
+.pl6-mpop-h{display:flex;align-items:center;gap:8px;min-width:0}
+.pl6-mpop-h strong{min-width:0;font-weight:600;overflow-wrap:anywhere}
+.pl6-mpop-d{display:flex;gap:10px;margin-top:6px!important;font-variant-numeric:tabular-nums}
+.pl6-mpop-d b{font-weight:500;color:var(--fg-505258)}
+.pl6-mpop-d b.is-late{color:var(--fg-AE2E24)}
+.pl6-mpop-n{margin-top:4px!important;color:var(--fg-505258)}
+.pl6-mpop-w{margin-top:8px!important;padding-top:8px;border-top:1px solid var(--hair);font-size:12px;color:var(--muted)}
+/* The milestone date: version 59's typed date with the calendar button (as the Plan bulk fill). */
+:root:root[data-theme] .pl6-dw>input[type=text]{width:100%;height:34px;padding:0 40px 0 10px;border:1px solid var(--field-line);border-radius:6px;background:var(--panel);font:inherit;font-size:14px;font-weight:400;font-variant-numeric:tabular-nums;color:var(--text)}
+:root:root[data-theme] .pl6-dw>input[type=text]:focus{outline:2px solid var(--focus);outline-offset:0;border-color:var(--focus)}
+:root:root[data-theme] .pl6-dw>.sh6-cal-btn{top:4px;right:4px}
+.pl6-mf-date{display:grid;gap:6px}
+@media (prefers-reduced-motion:reduce){.pl6-mpop{transition:none}}
+:root:root[data-theme] .pl6 .gt-legend i.pl6-smp-ms{width:9px;height:9px;border-radius:2px;background:var(--fg-292A2E);box-shadow:none;transform:rotate(45deg);margin:0 2px}
+/* A bar that lies wholly left of the visible days: its finish date at the left edge of the chart. */
+.pl6-cue{position:absolute;top:50%;z-index:1;display:inline-flex;align-items:center;gap:2px;height:20px;padding:0 6px 0 2px;border-radius:10px;transform:translateY(-50%);background:var(--bg-F0F1F2);font-size:11.5px;line-height:20px;font-variant-numeric:tabular-nums;color:var(--fg-505258);pointer-events:none;white-space:nowrap}
+.pl6-cue svg{width:12px;height:12px;transform:rotate(180deg)}
+/* A designer of another team (dates not sent to this viewer): one note across both date columns. */
+.pl6 .wg-name>.pl6-dc.pl6-dc2{flex:none;width:calc(2 * var(--pl6-dc) + 4px);margin-left:4px;text-align:center}
+/* The row line over the name column is drawn by the name cell itself, so today's line and the milestone lines that
+   scroll under the column do not show through it. A milestone whose diamond has scrolled under the column hides its name. */
+:root:root .pl6 .wg-list>li:not(:first-child)>.wg-name{box-shadow:-2px 0 0 0 var(--bg-FFF),0 -1px 0 0 var(--ln-E4E5E7)}
+.pl6 .wg-m.pl6-m-off .wg-m-t{visibility:hidden}
+.pl6-mcue{z-index:3;font-weight:600;color:var(--fg-292A2E)}
+.pl6-mcue>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pl6-mcue.is-r{padding:0 2px 0 8px}
+.pl6-mcue.is-r svg{transform:none}
+
+/* A returned bar keeps no fill and a dashed amber line (V2's state; version 59 has none). */
+:root:root[data-theme] .pl6 .wg-bar.pl6-back:not(.is-sum){background:var(--panel);box-shadow:none;outline:1px dashed var(--amber);outline-offset:-1px}
+:root:root[data-theme] .pl6 .gt-legend.is-dots i.pl6-back{box-shadow:none;border:1.5px dashed var(--amber);box-sizing:border-box}
+/* B26: a step card's designers are the faces (with "+N" for the rest) and a count; a designer's card names the
+   trade on one line and the WBS flows done on the next. */
+
+/* ---- Round six: version 59's colours on the Gantt and the Workflow ----
+   The Gantt bars are work.css's own again (pale blue not started, blue in progress, pale green done, red overdue,
+   green and red summary bars); only V2's two waiting states are added above. The phase head of the Workflow carries
+   version 59's bar and bold percentage; a phase that is through fills the bar green. */
+/* Two-letter faces in a step card stand side by side, as on version 59's flow chart, so both names stay legible. */
+
+/* ---- Round six, second pass: version 59's Workflow view itself ----
+   The lanes, cards, connectors, branch rows, "Add branch" card, legend, milestones strip and end marker are desk.css's
+   own (section 23). Here only what version 59 has no rule for: V2's two waiting states (amber edge; returned also a
+   faint amber ground), their legend swatches, the amber dot before a waiting or due-soon note (amber is never text),
+   the fold control under a step with branches, the milestones strip's place, and a hand-added branch's window. */
+:root:root[data-theme] .pl6 .wf-card:is(.pl6-wait,.pl6-back){border-color:var(--v6-amber-fill,var(--amber));box-shadow:inset 0 0 0 1px var(--v6-amber-fill,var(--amber));background:var(--bg-FFF)}
+:root:root[data-theme] .pl6 .wf-card.pl6-back{background:color-mix(in srgb,var(--amber-light) 45%,var(--bg-FFF))}
+:root:root[data-theme] .pl6 .wf-card:is(.pl6-wait,.pl6-back):hover{box-shadow:inset 0 0 0 1px var(--v6-amber-fill,var(--amber)),0 2px 8px rgb(9 30 66 / .12)}
+:root:root .pl6 .wf-sw:is(.pl6-wait,.pl6-back){border:2px solid var(--v6-amber-fill,var(--amber))}
+:root:root .pl6 .wf-sw.pl6-back{background:color-mix(in srgb,var(--amber-light) 45%,var(--bg-FFF))}
+:root:root .pl6 .wf-note:is(.pl6-n-wait,.pl6-n-soon){color:var(--fg-292A2E)}
+.pl6 .wf-note:is(.pl6-n-wait,.pl6-n-soon)::before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:var(--v6-amber-fill,var(--amber));vertical-align:1px}
+.pl6 .wf-legend>.grow{flex:1}
+.pl6 .wf-who>.avatar+span{color:var(--fg-505258)}
+.pl6 .wf-card .wf-t>.st-ico,.pl6 .wf-card .wf-t>.fp-skip{flex:none;margin-top:2px}
+.pl6-twig svg{transition:transform var(--t-fast,.12s)}
+.pl6-twig[aria-expanded=true] svg{transform:rotate(180deg)}
+.pl6 .xs-body>.pl6-ms-strip{margin:0 0 24px}
+.pl6 .pl6-ms-strip .dk-mileform{margin:12px 0 0}
+.pl6-br-of{display:flex;align-items:center;gap:8px;margin:0 0 12px}
+.pl6-br-facts{display:grid;gap:8px;margin:0}
+.pl6-br-facts>div{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:center;gap:12px;min-height:28px}
+.pl6-br-facts dt{font-size:13px;color:var(--muted)}
+.pl6-br-facts dd{margin:0;font-size:13.5px;color:var(--text)}
+
+/* Round six, second pass (the owner's message 5): the hairline per day, the darker one where a month starts and the
+   hairline between rows are version 59's again (section 4a above); only the bars keep the round-six shapes. */
+/* Alignment (message 3): the plan bar stands 12 px above whatever view is under it. */
+:root:root .design-plan>.pp6-plan-bar{margin-bottom:12px}
+:root:root .pl6>.xs-body:first-child{margin-top:0}
+.pp6-plan-bar>.pl6-slot .xs-tog{height:32px}
+:root:root[data-theme] .pl6 .wg-tools>.button.compact{height:32px;min-height:32px}
+:root:root .pl6-keys{margin:0 0 12px}
+:root:root .pl6 .wf-note.pl6-n-lock{font-weight:400;color:var(--muted)}
+/* Round six, fourth pass: an empty milestones strip says so in its head, on one line. */
+.pl6-ms-strip h4 .pl6-ms-none{margin-left:4px;font-size:12px;font-weight:400;color:var(--fg-505258)}
+.pl6-ms-strip>header:last-child{margin-bottom:0}
+/* Dates share one baseline across a row of cards: the foot follows the people line, the spare room stays below. */
+.pl6 .wf-card>.wf-foot{margin-top:0}
+
+/* 12. Round six, message 9: the Display menu, phase folds and the shift switch (v60-plan.js section 8).
+       The switch and the menu end the plan bar on the right in all three views; the bar wraps on narrow windows. */
+.pp6-plan-bar:has(>.pl6-slot){flex-wrap:wrap;row-gap:8px}
+.pp6-plan-bar>.pl6-slot .grow{flex:1 1 0}
+.pp6-plan-bar>.pl6-slot .pl6-shift{gap:6px;white-space:nowrap}
+.pp6-plan-bar>.pl6-slot .v6-dm>summary{height:32px;min-height:32px}
+/* A phase head's fold keeps the head's own weight (Gantt and Table phase rows, Workflow lane heads). */
+:root:root .pl6-fold{height:24px;margin-left:-4px;padding:0 6px 0 2px;font-weight:600;color:var(--fg-292A2E)}
+:root:root .pl6-fold>svg{color:var(--fg-505258)}
+.wf-head h3>.pl6-fold{font-size:inherit;line-height:inherit}
+.wg-ph>.wg-name>.pl6-fold{flex:0 1 auto;min-width:0}
+.wg-ph>.wg-name>.pl6-fold>span{overflow:hidden;text-overflow:ellipsis}
+/* A folded Workflow phase is its head alone. */
+:root:root .design-plan .pl6 .wf-lane.pl6-shut>header.wf-head{margin-bottom:0;border-bottom:0}
+
+/* 13. Round six, message 10: version 60's count badges and folds kept in version 59's Workflow.
+       A phase head: the count pill and the bar (pl6PhCount); a phase that is through, a green check, the count and
+       the day it finished in muted text. The fold under a step whose branches are open stays in view, so the row
+       can be folded again without hunting for it. */
+.pl6-phc{display:inline-flex;align-items:center;gap:8px;flex:none;font-size:12.5px;line-height:18px;color:var(--fg-505258);white-space:nowrap;font-variant-numeric:tabular-nums}
+.pl6-phc>.fp-ph-bar{flex:0 0 96px}
+.pl6-phc.is-through>svg{width:14px;height:14px;color:var(--ok)}
+.pl6-phc.is-through{gap:6px}
+.pl6-phend{margin-left:6px;color:var(--muted)}
+.sh6-phfig .pl6-phc{justify-content:flex-start}
+:root:root[data-theme] .pl6 .wf-cell.pl6-forked>.pl6-twig{opacity:1;pointer-events:auto}
+/* In the Table's phase band the count and bar share the Status and Files columns: the bar gives way first; on a narrow
+   window the count pill stands alone, and the finish day of a phase that is through is left to the Workflow. */
+:root:root .xs-t tr.xs-ph>th.sh6-phfig .pl6-phc{flex:0 1 auto;min-width:0}
+:root:root .xs-t tr.xs-ph>th.sh6-phfig .pl6-phc>.fp-ph-bar{flex:0 1 96px;min-width:32px}
+@media (max-width:1000px){:root:root .xs-t tr.xs-ph>th.sh6-phfig :is(.pl6-phend,.fp-ph-bar){display:none}}
+
+/* The Workflow legend is a plain line above the lanes, as on the Table: no box of its own. */
+:root:root[data-theme] .pl6 .wf-legend{margin:0 0 12px;padding:0 2px;border:0;border-radius:0;background:none;box-shadow:none}
+
+/* ---- The Gantt keeps version 59's design (the owner, 11 December 2026: "why dont use the ver 59 version") ----
+   work.css draws the bars, the hairline per day, the row lines and the phase bands. Only V2's two extra states are
+   added, in version 59's manner: a pale fill with dark text and the actual line under it. */
+:root:root[data-theme] .pl6 .wg-bar.pl6-wait:not(.is-sum){background:var(--amber-light);box-shadow:none;outline:0}
+:root:root[data-theme] .pl6 .wg-bar.pl6-back:not(.is-sum){background:var(--panel);box-shadow:none;outline:1px dashed var(--amber);outline-offset:-1px}
+:root:root[data-theme] .pl6 .wg-bar:is(.pl6-wait,.pl6-back):not(.is-sum) .wg-bar-t{color:var(--text)}
+:root:root .pl6 .wg-real:is(.pl6-wait,.pl6-back){background:var(--amber)}
+:root:root[data-theme] .pl6 .gt-legend.is-dots i.pl6-wait{background:var(--amber);border:0;box-shadow:none}
+:root:root[data-theme] .pl6 .gt-legend.is-dots i.pl6-back{background:transparent;border:1.5px dashed var(--amber);box-sizing:border-box;box-shadow:none}
+/* A cleaner chart (the owner, 11 December 2026: "i prefer cleaner gantt charts"): weekend bands and the line where a
+   month starts mark the days; there is no hairline on every day. Row lines stay, so a bar reads back to its step. */
+.pl6 .pl6-dl:not(.is-m){display:none}
+:root:root[data-theme] .pl6 .wf>.wf-legend+*{margin-top:0}
+
+/* ---- Workflow view, 11 December 2026 (night): "improve ... also the workflow tab" ----
+   Version 59's map stays as it is (grid of cards, grey connectors, quiet finished steps, branches, Add branch). What
+   is added is weight where a step needs attention: a phase head is a band (green when the phase is through, blue
+   when it is being worked on), and a card that is overdue, in sign-off or in progress has a light fill of its own
+   colour and its note as a filled tag. One colour keeps one meaning. */
+:root:root:root .design-plan .pl6 .wf-lane>header.wf-head{border-radius:9px 9px 0 0;background:color-mix(in srgb,var(--blue) 6%,var(--raised,var(--panel)))}
+:root:root:root .design-plan .pl6 .wf-lane.pl6-shut>header.wf-head{border-radius:9px}
+:root:root:root .design-plan .pl6 .wf-lane>header.wf-head:has(.pl6-phc.is-through){background:color-mix(in srgb,var(--tl-ok,#22A06B) 10%,var(--panel))}
+:root:root:root .design-plan .pl6 .wf-lane>header.wf-head .pl6-phc.is-through{color:#176A47;font-weight:600}
+:root:root:root[data-theme=dark] .design-plan .pl6 .wf-lane>header.wf-head .pl6-phc.is-through{color:#7EE2B8}
+:root:root:root[data-theme] .design-plan .pl6 .wf-card{transition:box-shadow .16s cubic-bezier(.2,.7,.2,1),transform .16s cubic-bezier(.2,.7,.2,1),background-color .12s}
+:root:root:root[data-theme] .design-plan .pl6 .wf-card:hover{transform:translateY(-1px)}
+:root:root:root[data-theme] .design-plan .pl6 .wf-card strong{font-weight:650}
+:root:root:root[data-theme] .design-plan .pl6 .wf-card.is-late:not(.is-done){background:color-mix(in srgb,var(--danger) 6%,var(--panel))}
+:root:root:root[data-theme] .design-plan .pl6 .wf-card.pl6-wait:not(.is-done){background:color-mix(in srgb,var(--tl-wait,#E2B203) 12%,var(--panel))}
+:root:root:root[data-theme] .design-plan .pl6 .wf-card.is-active:not(.is-late):not(.pl6-wait):not(.is-done){background:color-mix(in srgb,var(--blue) 6%,var(--panel))}
+:root:root:root[data-theme] .design-plan .pl6 .wf-card.is-late:not(.is-done) .wf-note{display:inline-block;height:20px;padding:0 7px;border-radius:4px;background:var(--danger);color:#fff;font-size:12px;line-height:20px;font-weight:600}
+:root:root:root[data-theme] .design-plan .pl6 .wf-card .wf-note.pl6-n-wait{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:4px;background:var(--tl-wait,#E2B203);color:#3D2E00;font-size:12px;line-height:20px;font-weight:600}
+:root:root:root[data-theme] .design-plan .pl6 .wf-card .wf-note.pl6-n-wait::before{display:none}
+@media (prefers-reduced-motion:reduce){:root:root:root[data-theme] .design-plan .pl6 .wf-card:hover{transform:none}}

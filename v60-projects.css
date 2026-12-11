@@ -1,0 +1,1016 @@
+/* ============================================================================
+   Engineering Desk, version 60: v60-projects.css
+   The Projects page (#projects) is drawn with version 59's own components
+   (.panel, .bar, .chips, .seg, .pc, .dk-ptable, .dk-tl, dialog.dk-peek ...),
+   styled by refine.css, plan.css, work.css and desk.css. This file holds only
+   what version 59 has no component for. Every class starts with pj6-. Colours
+   come from tokens, so dark mode, colour schemes, looks and themes follow.
+   Sections
+     1. Page notes
+     2. (removed in round three with the cards)
+     3. Table with the summary docked at its right
+     4. Side panel: head, figures, lists that open in place
+   ============================================================================ */
+
+/* ---------- 1. Page notes ---------- */
+.pj6-note{font-size:12.5px;line-height:20px;color:var(--muted)}
+.page-actions>.pj6-note{align-self:center}
+p.pj6-share{margin:0 16px 12px}
+.pj6-page .dk-tl-legend .dk-sw.is-fill{flex:none}
+
+/* refine.css darkens a half-filled glyph for blue tags; on this page and its panels it sits on the panel colour. */
+:root[data-theme=dark] :is(.pj6-page,dialog.pj6-peek,.pj6-dock) .st-ico.blue{border-color:var(--ln-1868DB);background:conic-gradient(var(--bg-1868DB) 0 50%,transparent 0)}
+
+/* The filter chips wrap in their own column; the view switch and the summary switch stay at the top right.
+   In a narrow panel the view switch shows its icons only (each has a title). */
+.pj6-page #results-projects,.pj6-page #fp-body{container:pj6r/inline-size}
+.pj6-page .dk-pbar{display:flex;flex-wrap:nowrap;align-items:flex-start;gap:12px;margin:0}
+.pj6-chips{flex:1 1 auto;min-width:0}
+/* Round five, fourth fix (B28): the chips are one row. Where the panel is too narrow for all of them, the row scrolls
+   sideways on its own, its end fading, and the page never does. */
+:root[data-theme] .pj6-chips>.chips{display:flex;max-width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:12px;margin-bottom:-12px}
+.pj6-chips>.chips::-webkit-scrollbar{display:none}
+.pj6-chips>.chips>button{flex:none}
+.pj6-chips>.chips.pj6-more{-webkit-mask-image:linear-gradient(270deg,transparent 0,#000 32px);mask-image:linear-gradient(270deg,transparent 0,#000 32px)}
+.pj6-bar-end{flex:none;display:flex;align-items:center;gap:8px;margin:0}
+.pj6-topbar{flex-wrap:nowrap}
+.pj6-topbar>.bar-left{flex:1 1 auto;min-width:0;flex-wrap:nowrap}
+.pj6-topbar>.bar-left>.search{flex:0 1 270px;min-width:140px}
+.pj6-topbar>.bar-left>.filter{flex:none}
+.pj6-topbar>.bar-end{flex:none}
+:root[data-theme] .pj6-bar-end>.dk-pv{margin:0}
+.pj6-page .dk-pbar+p.pj6-share{margin-top:-4px}
+:root[data-theme] .pj6-dock-tg{width:32px;height:32px;min-height:32px;padding:0}
+:root[data-theme] .pj6-dock-tg[aria-pressed=true]{border-color:var(--ln-1868DB);background:var(--bg-E9F2FE);color:var(--fg-1868DB)}
+@container pj6r (max-width:760px){
+  .pj6-page .dk-pv>button>span{display:none}
+  .pj6-page .dk-pv>button{padding:0 9px}
+}
+.pj6-topbar{container:pj6b/inline-size}
+@container pj6b (max-width:760px){
+  .pj6-page .dk-pv>button>span{display:none}
+  .pj6-page .dk-pv>button{padding:0 9px}
+  .pj6-topbar>.bar-end{display:none}
+}
+
+/* ---------- 3. Table, Gantt and team schedule with the summary docked at the right (round four) ----------
+   The summary can be closed (the table then takes the full width and shows more columns), and its width can be
+   dragged at its left edge. Under about 1000 px of window it is the overlay side panel instead. */
+.pj6-md{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;border-top:1px solid var(--ln-E4E5E7)}
+.pj6-md.is-open{grid-template-columns:minmax(0,1fr) min(var(--pj6-dock,360px),max(320px,calc(100% - 580px)))}
+.pj6-md.is-gantt,.pj6-md.is-team{border-top:0}
+.pj6-md>.dk-tl{min-width:0}
+.pj6-pt{min-width:0;container:pj6t/inline-size}
+.pj6-pt>.table-scroll{max-height:calc(100vh - 64px);overflow:auto;overscroll-behavior:contain}
+:root[data-theme] .table.pjt.pj6-table{width:100%;min-width:560px;table-layout:fixed}
+:root[data-theme] .pj6-table :is(th,td){padding-left:12px;padding-right:12px}
+:root[data-theme] .pj6-table :is(th,td):first-child{padding-left:16px}
+:root[data-theme] .pj6-table thead th{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pj6-table th.pj6-h-now{width:140px}
+.pj6-table th.pj6-h-who{width:128px}
+.pj6-table th.pj6-h-pct{width:100px}
+.pj6-table th.pj6-h-ph{width:150px}
+.pj6-table th.pj6-h-sig{width:184px}
+.pj6-table th.pj6-h-late{width:76px}
+.pj6-table th.pj6-h-due{width:112px}
+/* Columns that need the room: designers, the other signals, the phases. */
+@container pj6t (max-width:719px){.pj6-table .pj6-w1{display:none}}
+/* Beside the open summary: progress as a figure only, so the project name keeps its room. */
+@container pj6t (max-width:699px){
+  .pj6-table th.pj6-h-pct{width:84px}
+  .pj6-table .pj6-c-pct .pg{display:none}
+  .pj6-table th.pj6-h-now{width:136px}
+}
+@container pj6t (max-width:919px){.pj6-table .pj6-w2{display:none}}
+@container pj6t (max-width:1079px){.pj6-table .pj6-w3{display:none}}
+:root[data-theme] .pj6-table tr.pj6-row{height:56px;cursor:default}
+:root[data-theme] .pj6-table tr.pj6-row>td{padding-top:6px;padding-bottom:6px;vertical-align:middle}
+.pj6-table tr.pj6-row:hover>td{background:var(--bg-F8F8F8)}
+.pj6-table tr.pj6-row:focus{outline:none}
+.pj6-table tr.pj6-row:focus-visible>td{box-shadow:inset 0 2px 0 var(--ln-1868DB),inset 0 -2px 0 var(--ln-1868DB)}
+.pj6-table tr.pj6-row:focus-visible>td:first-child{box-shadow:inset 2px 2px 0 var(--ln-1868DB),inset 0 -2px 0 var(--ln-1868DB)}
+.pj6-table tr.pj6-row:focus-visible>td:last-child{box-shadow:inset -2px 2px 0 var(--ln-1868DB),inset 0 -2px 0 var(--ln-1868DB)}
+:root[data-theme] .pj6-md.is-open .pj6-table tr.pj6-row.is-sel>td{background:var(--blue-light)}
+:root[data-theme] .pj6-md.is-open .pj6-table tr.pj6-row.is-sel .pj6-tname{color:var(--fg-1868DB)}
+:root:root[data-theme] .pj6-table .row-link td:first-child::after{content:none}
+.pj6-table .pjt-name{grid-template-columns:32px minmax(0,1fr) auto;gap:10px}
+.pj6-table .pjt-text{gap:2px}
+.pj6-tname{display:block;overflow:hidden;font-size:13.5px;line-height:19px;font-weight:600;color:var(--text);text-overflow:ellipsis;white-space:nowrap}
+:root[data-theme] .pj6-table td .subline{display:flex;margin-top:0;align-items:center;gap:6px;min-width:0;overflow:hidden;font-size:12px;line-height:16px;color:var(--muted);white-space:nowrap}
+.pj6-code,.pj6-now-who{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pj6-table .subline>.dk-pt-state{flex:none}
+/* The open button: on the row under the pointer, the selected row and keyboard focus. */
+:root[data-theme] .pj6-go{width:28px;height:28px;min-height:28px;padding:0;opacity:0;transition:opacity var(--t-fast,.12s) var(--ease,ease)}
+.pj6-go svg{width:14px;height:14px}
+.pj6-row:hover .pj6-go,.pj6-row.is-sel .pj6-go,.pj6-go:focus-visible{opacity:1}
+.pj6-step{display:flex;align-items:center;gap:6px;min-width:0;font-size:13px;line-height:18px;color:var(--text)}
+.pj6-step>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pj6-table .pj6-now-sub{padding-left:20px}
+.pj6-now-sub>.late{flex:none}
+.pj6-now-sub>span+span::before{content:'·';margin-right:6px;color:var(--muted)}
+.pj6-now-sub .late,.pj6-table .subline.late,.pj6-d.late{color:var(--fg-AE2E24);font-weight:500}
+.pj6-table .pj6-c-due{font-size:13px;line-height:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pj6-table :is(th,td).num{text-align:right;font-variant-numeric:tabular-nums}
+.pj6-late{font-weight:600;color:var(--fg-AE2E24);font-variant-numeric:tabular-nums}
+.pj6-phs{display:grid;gap:4px}
+.pj6-ph{display:grid;grid-template-columns:auto minmax(24px,1fr) 34px;align-items:center;gap:6px;font-size:11.5px;line-height:14px;color:var(--muted)}
+.pj6-ph b{font-weight:500;color:var(--text);text-align:right;font-variant-numeric:tabular-nums}
+.pj6-sigs{display:flex;flex-wrap:wrap;gap:2px 12px}
+.pj6-sig{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;line-height:18px;color:var(--fg-505258);white-space:nowrap}
+.pj6-sig b{font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}
+.pj6-sig>.pj6-dot{width:8px;height:8px}
+
+/* The docked panel: sticky beside the table, its body scrolls, its actions stay in view at the foot. */
+.pj6-dock{position:sticky;top:56px;display:flex;flex-direction:column;min-width:0;max-height:calc(100vh - 64px);border-left:1px solid var(--ln-E4E5E7);background:var(--panel)}
+.pj6-md.is-gantt>.pj6-dock,.pj6-md.is-team>.pj6-dock{border-top:1px solid var(--ln-E4E5E7)}
+.pj6-grip{position:absolute;z-index:3;left:-5px;top:0;bottom:0;width:9px;cursor:col-resize;touch-action:none}
+.pj6-grip::after{content:"";position:absolute;left:4px;top:0;bottom:0;width:1px;background:transparent;transition:background-color var(--t-fast,.12s) var(--ease,ease)}
+.pj6-grip:hover::after,.pj6-grip.is-on::after,.pj6-grip:focus-visible::after{left:3px;width:3px;background:var(--ln-1868DB)}
+.pj6-grip:focus-visible{outline:none}
+body.pj6-resizing{cursor:col-resize;user-select:none}
+.pj6-dock-head{flex:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:2px 12px;padding:14px 12px 12px 16px;border-bottom:1px solid var(--ln-E4E5E7)}
+.pj6-dock-head>:is(.cv,.avatar){grid-area:1/1/3/2;width:40px;height:40px;min-width:40px}
+.pj6-dock-head>.cv{border-radius:6px}
+.pj6-dock-head>.avatar{font-size:14px}
+.pj6-dock-head h2{grid-area:1/2;margin:0;font-size:15px;line-height:21px;font-weight:650;color:var(--text);overflow-wrap:anywhere}
+.pj6-dock-head>.pj6-key{grid-area:2/2}
+:root[data-theme] .pj6-dock-head>.pj6-x{grid-area:1/3/3/4;width:28px;height:28px;min-height:28px;padding:0}
+.pj6-x svg{width:14px;height:14px}
+.pj6-dock-body{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px}
+.pj6-dock-foot{flex:none;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:12px;border-top:1px solid var(--ln-E4E5E7)}
+.pj6-dock-body .pk-block{margin-top:20px}
+.pj6-dock-body>:first-child{margin-top:0}
+@container pj6r (max-width:900px){
+  .pj6-md.is-open{grid-template-columns:minmax(0,1fr)}
+  .pj6-dock,.pj6-dock-tg{display:none}
+  :root[data-theme] .pj6-md .pj6-table tr.pj6-row.is-sel>td{background:none}
+  :root[data-theme] .pj6-md .pj6-table tr.pj6-row.is-sel .pj6-tname{color:var(--text)}
+}
+/* The project Gantt: the name column takes its narrow width beside the summary; the selected row is filled. */
+:root[data-theme] .pj6-md.is-gantt.is-open .dk-tl:has(.dk-pg-name) .fp-ld-name{width:232px}
+:root[data-theme] .pj6-md.is-open .fp-ld-row.is-sel>.fp-ld-name{background:var(--blue-light)}
+:root[data-theme] .pj6-md.is-open .fp-ld-row.is-sel .dk-pg-name .text-button{color:var(--fg-1868DB)}
+/* The bar or name whose panel is open (team schedule) is outlined. */
+.dk-tl .dk-bar.is-pj6-on{outline:2px solid var(--fg-292A2E);outline-offset:1px;z-index:2}
+.dk-tl .who.is-pj6-on>span:last-child{color:var(--fg-1868DB);font-weight:600}
+
+/* Summary: key figures in one row, the two phases, what is happening now. */
+.pj6-kf{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr) minmax(0,.8fr);margin:0;border:1px solid var(--ln-E4E5E7);border-radius:8px}
+.pj6-kf>div{min-width:0;padding:10px}
+.pj6-kf>div+div{border-left:1px solid var(--ln-E4E5E7)}
+.pj6-kf dt{font-size:12px;line-height:16px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pj6-kf dd{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;margin:4px 0 0}
+.pj6-kf dd b{font-size:17px;line-height:22px;font-weight:650;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pj6-kf dd b.pj6-late{color:var(--fg-AE2E24)}
+.pj6-kf dd b.muted{color:var(--muted)}
+.pj6-kf dd b.pj6-kf-d{font-size:15px}
+.pj6-kf dd small{font-size:12px;line-height:16px;color:var(--muted);white-space:nowrap}
+.pj6-kf dd small.late{color:var(--fg-AE2E24);font-weight:500}
+.pj6-kf dd small.soon{color:var(--amber)}
+.pj6-kf-bar{flex:1 0 100%;margin-top:4px}
+.pj6-phl{display:grid;gap:6px;margin:12px 0 0;padding:0;list-style:none}
+.pj6-phl>li{display:grid;grid-template-columns:auto minmax(60px,1fr) 40px;align-items:center;gap:10px;font-size:12.5px;line-height:18px;color:var(--text)}
+.pj6-phl>li>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pj6-phl>li small{margin-left:6px;color:var(--muted)}
+.pj6-phl>li>b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+p.pj6-count{margin-top:6px}
+.pj6-now-list{margin:0;padding:0;list-style:none}
+.pj6-now-list>li{display:flex;align-items:center;gap:8px;min-height:36px;border-top:1px solid var(--hair);font-size:13px;line-height:18px}
+.pj6-now-list>li:first-child{border-top:0}
+.pj6-now-k{flex:none;min-width:56px;white-space:nowrap;font-size:12px;color:var(--muted)}
+.pj6-now-v{flex:1 1 auto;display:flex;align-items:center;gap:6px;min-width:0}
+.pj6-now-v>b{min-width:0;overflow:hidden;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+.pj6-now-list .due,.pj6-now-list .pk-sub{flex:none;font-size:12px;font-variant-numeric:tabular-nums}
+.pj6-now-p{flex:none}
+.pj6-holds .pj6-now-v{flex-wrap:wrap;gap:4px 12px;padding:6px 0}
+.pj6-hold{display:inline-flex;align-items:center;gap:5px;font-size:12.5px}
+.pj6-hold>.avatar{width:18px;height:18px;min-width:18px;font-size:10px}
+.pj6-hold>b{font-weight:600;font-variant-numeric:tabular-nums}
+
+/* Summary: the designers by the nine steps, in the look of the project Overview matrix. */
+.pj6-mx-lg{display:flex;flex-wrap:wrap;gap:4px 12px;margin:-2px 0 10px;font-size:12px;line-height:16px;color:var(--muted)}
+.pj6-mx-lg>span{display:inline-flex;align-items:center;gap:5px}
+:root[data-theme] .pj6-mx-lg .pj6-c{width:14px;height:10px;padding:0;border-radius:3px;cursor:default}
+.pj6-mx-h,.pj6-mx-cells{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) 6px repeat(4,minmax(0,1fr));column-gap:3px;align-items:center;min-width:0}
+.pj6-mx-h{row-gap:3px;padding:0 0 6px;border-bottom:1px solid var(--ln-E4E5E7)}
+.pj6-mx-ph{grid-row:1;display:flex;align-items:baseline;gap:5px;min-width:0;padding-bottom:3px;border-bottom:1px solid var(--ln-E4E5E7);font-size:11.5px;line-height:16px;font-weight:600;color:var(--fg-505258);white-space:nowrap;overflow:hidden}
+.pj6-mx-ph small{font-weight:400;color:var(--muted)}
+.pj6-mx-s{grid-row:2;min-width:0;font-size:10px;letter-spacing:-.1px;line-height:14px;color:var(--fg-505258);text-align:center;white-space:nowrap;overflow:visible}
+.pj6-mx-rows{margin:0;padding:0;list-style:none}
+.pj6-mx-rows>li+li{border-top:1px solid var(--hair)}
+.pj6-mx-r>summary{display:grid;gap:6px;margin:0 -6px;padding:8px 6px;border-radius:6px;list-style:none;cursor:pointer;transition:background-color var(--t-fast,.12s) var(--ease,ease)}
+.pj6-mx-r>summary::-webkit-details-marker{display:none}
+:root:root[data-theme] .pj6-mx-r>summary::before{content:none;display:none}
+.pj6-mx-r>summary:hover,.pj6-mx-r[open]>summary{background:var(--bg-F8F8F8)}
+.pj6-mx-r>summary:focus-visible{outline:2px solid var(--ln-1868DB);outline-offset:-2px}
+.pj6-mx-who{display:flex;align-items:center;gap:8px;min-width:0}
+.pj6-mx-who>.avatar{flex:none;width:24px;height:24px;min-width:24px;font-size:10.5px}
+.pj6-mx-who>svg:last-child{flex:none;width:14px;height:14px;color:var(--faint);transition:transform .15s}
+.pj6-mx-r[open] .pj6-mx-who>svg:last-child{transform:rotate(90deg)}
+.pj6-mx-who .pj6-fold-t>small>em{font-style:normal;font-weight:600;color:var(--fg-AE2E24)}
+.pj6-c{min-width:0;white-space:nowrap;overflow:hidden}
+.pj6-c svg{flex:none;width:11px;height:11px;stroke-width:2.4}
+.pj6-c>span{overflow:hidden;text-overflow:clip}
+.pj6-c:focus-visible{outline:2px solid var(--ln-1868DB);outline-offset:2px}
+.pj6-c.is-none::after{content:"";width:4px;height:4px;border-radius:50%;background:var(--ln-D3D5D9)}
+.pj6-mx-r>:is(.pj6-quiet,.pj6-sub,.pj6-steps,.pj6-flow-act){margin-left:32px}
+.pj6-mx-r>.pj6-sub{padding-left:0}
+.pj6-mx-r>.pj6-steps{padding-left:0}
+.pj6-mx-r>.pj6-quiet{padding:4px 0}
+
+/* A person's work in one project: the person with the nine marks, three figures, rows that open a step or a task. */
+.pj6-pp-who{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.pj6-pp-who>.avatar{flex:none;width:32px;height:32px;min-width:32px;font-size:12px}
+.pj6-rows .pj6-row-btn{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:6px 12px;border:0;background:none;font:inherit;font-size:13px;line-height:18px;color:var(--text);text-align:left;cursor:pointer}
+.pj6-rows .pj6-row-btn:hover{background:var(--bg-F8F8F8)}
+.pj6-rows .pj6-row-btn:focus-visible{outline:2px solid var(--fg-1868DB);outline-offset:-2px}
+.pj6-rows .pj6-row-btn>svg{flex:none;width:14px;height:14px;color:var(--fg-505258)}
+.pj6-rows .pj6-item-t{flex:1 1 auto}
+.pj6-state{flex:none;font-size:12px;color:var(--muted)}
+.pj6-rows .due{flex:none;min-width:44px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+
+.pj6-dot{flex:none;display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--faint)}
+.pj6-dot.is-late{background:var(--danger)}
+.pj6-dot.is-soon{background:var(--amber)}
+
+/* ---------- 4. Side panel: head, figures, lists that open in place ---------- */
+:root:root[data-theme] dialog.pj6-peek .dialog-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:2px 12px}
+:root:root[data-theme] dialog.pj6-peek .dialog-head>:is(.cv,.avatar){grid-area:1/1/3/2;width:40px;height:40px;min-width:40px;margin-top:2px}
+:root:root[data-theme] dialog.pj6-peek .dialog-head>.cv{border-radius:6px}
+:root:root[data-theme] dialog.pj6-peek .dialog-head>.avatar{font-size:14px}
+:root:root[data-theme] dialog.pj6-peek .dialog-head h2{grid-area:1/2}
+:root:root[data-theme] dialog.pj6-peek .dialog-head>.button{grid-area:1/3/3/4}
+.pj6-key{grid-area:2/2;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
+:root:root[data-theme] dialog.pj6-peek .dialog-actions{flex:none;padding:12px 20px;border-top:1px solid var(--ln-E4E5E7)}
+dialog.pj6-peek .pp-sum{margin:0 0 16px}
+dialog.pj6-peek .pk-pipe{margin:0}
+dialog.pj6-peek .pk-pipe .pcs-now,dialog.pj6-peek .pk-pipe .pc-none,.pj6-dock .pk-pipe .pc-none{margin-top:0;padding-top:0;border-top:0}
+dialog.pj6-peek .pk-block{margin-top:20px}
+dialog.pj6-peek .pk-block:first-child{margin-top:0}
+.dkm-stats.pj6-stats{margin:0 0 12px;pointer-events:auto}
+.pj6-quiet{margin:0;font-size:12px;line-height:18px;color:var(--muted)}
+.pj6-sum{display:flex;flex-wrap:wrap;gap:2px 0;margin:0 0 4px}
+.pj6-sum>span+span::before{content:'·';margin:0 6px}
+.avatar.pj6-nobody{background:var(--raised);color:var(--muted)}
+.avatar.pj6-nobody svg{width:14px;height:14px}
+
+/* A row that opens in place: mark or face, two lines of text, the step marks, one figure, the arrow. */
+.pj6-list{background:var(--panel)}
+.pj6-fold>summary{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px 6px 12px;list-style:none;cursor:pointer;transition:background-color var(--t-fast,.12s) var(--ease,ease)}
+.pj6-fold>summary::-webkit-details-marker{display:none}
+.pj6-fold>summary:hover{background:var(--bg-F8F8F8)}
+.pj6-fold>summary:focus-visible{outline:2px solid var(--focus,var(--blue));outline-offset:-2px}
+.pj6-fold>summary>svg:last-child,.pj6-steps .wb-node>summary>svg:last-child{flex:none;width:14px;height:14px;color:var(--faint);transition:transform .15s}
+.pj6-fold[open]>summary>svg:last-child,.pj6-steps .wb-node[open]>summary>svg:last-child{transform:rotate(90deg)}
+.pj6-fold>summary>.avatar{flex:none;width:26px;height:26px;min-width:26px;font-size:11px}
+.pj6-fold>summary>.pj-cv{flex:none;width:26px;height:26px;border-radius:5px}
+.pj6-fold-t{flex:1 1 auto;display:grid;gap:0;min-width:0;font-size:13px;line-height:18px}
+.pj6-fold-t>b{overflow:hidden;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+.pj6-fold-t>small{overflow:hidden;font-size:12px;line-height:16px;color:var(--muted);text-overflow:ellipsis;white-space:nowrap}
+.pj6-fold-t>small.is-late{color:var(--fg-AE2E24);font-weight:600}
+.pj6-fold-t>small>span::before{content:'·';margin:0 5px}
+.pj6-n{flex:none;min-width:34px;font-size:12.5px;line-height:18px;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.pj6-n.is-late{color:var(--fg-AE2E24)}
+.pj6-line{flex:none;display:inline-flex;align-items:center;gap:2px}
+.pj6-mark{display:inline-flex}
+.pj6-mark.is-phase{margin-left:6px}
+.pj6-mark>:is(.st-ico,.fp-skip){width:14px;height:14px}
+
+/* Inside an opened row: the items of a signal, or the flows of a designer. */
+.pj6-items,.pj6-sub{list-style:none;margin:0;padding:0 12px 8px 32px}
+.pj6-items>li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:32px;border-top:1px solid var(--hair);font-size:13px;line-height:18px}
+.pj6-item-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pj6-items .due{flex:none;font-size:12px;font-variant-numeric:tabular-nums}
+.pj6-fold>.pj6-quiet{padding:0 12px 8px 32px}
+.pj6-who>.pj6-quiet,.pj6-who>.pj6-flow-act{padding:0 12px 6px 48px}
+.pj6-sub{padding:0 0 6px 36px}
+.pj6-sub>li{border-top:1px solid var(--hair)}
+.pj6-flow>summary{min-height:40px;padding-left:12px}
+:is(.pj6-items,.pj6-sub,.pk-list)>li.pj6-all{display:block;min-height:0;padding:4px 12px}
+.pj6-items>li.pj6-all{padding-left:0}
+.pj6-all .text-button{font-size:12.5px}
+.pj6-flow-act{margin:0}
+.pj6-steps .pj6-flow-act{padding:8px 0 4px}
+
+/* V2's step rows (wb-node) and its file list, in the measures of the rows above. */
+.pj6-steps{padding:0 12px 6px 26px}
+.pj6-who>.pj6-steps{padding-left:48px}
+:root[data-theme] .pj6-steps .wb-node{margin:0;padding:0;border:0;border-top:1px solid var(--hair);border-radius:0;background:none}
+:root[data-theme] .pj6-steps .wb-node>summary{display:flex;align-items:center;gap:8px;min-height:34px;padding:4px 0;list-style:none;font-size:13px;line-height:18px;font-weight:400;color:var(--text);cursor:pointer}
+.pj6-steps .wb-node>summary::-webkit-details-marker{display:none}
+:root:root[data-theme] :is(dialog.pj6-peek,.pj6-dock) :is(.pj6-fold,.wb-node)>summary::before{content:none;display:none}
+.pj6-steps .wb-node>summary>:is(.st-ico,.fp-skip){flex:none;width:14px;height:14px}
+:root[data-theme] .pj6-steps .wb-node>summary>span{flex:0 0 auto;max-width:55%;overflow:hidden;font-weight:500;text-overflow:ellipsis;white-space:nowrap}
+:root[data-theme] .pj6-steps .wb-node>summary>small{flex:1 1 auto;min-width:0;margin:0;overflow:hidden;font-size:12px;color:var(--muted);text-align:right;text-overflow:ellipsis;white-space:nowrap}
+:root[data-theme] .pj6-steps .wb-node>p{margin:0 0 6px 22px;font-size:12px;line-height:18px;color:var(--muted)}
+:root[data-theme] .pj6-steps .wb-node>.card-file-list{margin:0 0 8px 22px}
+
+/* A name on two lines makes a row taller than its bars: the bars stay centred in the row and the day lines and the
+   today line still run from the row's top to its bottom. */
+.dk-tl .fp-ld-row{overflow:clip}
+.dk-tl .fp-ld-list .fp-ld-track{align-self:center}
+.dk-tl .fp-ld-list .fp-ld-track>:is(.dk-tl-line,.fp-ld-today){top:-40px;bottom:-40px}
+
+/* A designer's flows inside the matrix: code and name on the first line, the nine marks under them. */
+:root[data-theme] .pj6-mx-r .pj6-flow>summary{display:grid;grid-template-columns:minmax(0,1fr) auto 14px;grid-template-areas:"t n c" "l l l";gap:2px 8px;padding:6px 8px 6px 0}
+.pj6-mx-r .pj6-flow>summary>.pj6-fold-t{grid-area:t;display:flex;align-items:baseline;gap:6px}
+.pj6-mx-r .pj6-flow>summary>.pj6-fold-t>b{flex:none;overflow:visible}
+.pj6-mx-r .pj6-flow>summary>.pj6-fold-t>small{min-width:0}
+.pj6-mx-r .pj6-flow>summary>.pj6-line{grid-area:l}
+.pj6-mx-r .pj6-flow>summary>.pj6-n{grid-area:n}
+.pj6-mx-r .pj6-flow>summary>svg:last-child{grid-area:c;align-self:center}
+/* Faces in the table as in version 59's table: side by side, three and "+N". */
+.pj6-table .dk-faces{gap:4px;flex-wrap:nowrap}
+.pj6-table .dk-faces .pc-face+.pc-face{margin-left:0}
+/* In the panels a row's nine marks go under its name, which then keeps the full width. */
+:root[data-theme] :is(.pj6-dock,dialog.pj6-peek) .pj6-who>summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto 14px;column-gap:10px;row-gap:4px;padding-top:8px;padding-bottom:8px}
+:is(.pj6-dock,dialog.pj6-peek) .pj6-who>summary>:is(.avatar,.pj-cv){grid-row:1/3;align-self:start;margin-top:2px}
+:is(.pj6-dock,dialog.pj6-peek) .pj6-who>summary>.pj6-line{grid-area:2/2/3/3}
+:is(.pj6-dock,dialog.pj6-peek) .pj6-who>summary>.pj6-n{grid-area:1/3/3/4;align-self:center}
+:is(.pj6-dock,dialog.pj6-peek) .pj6-who>summary>svg:last-child{grid-area:1/4/3/5;align-self:center}
+
+/* ---------- Round five: names get the room ----------
+   Every row is 64 px: the project name may take two lines, the code never shrinks and the client
+   beneath is cut with a title. Beside the summary the table drops the overdue column (the step cell
+   says how late the current step is), shows progress as a figure only and the due date as month-day,
+   and gives the current step two lines so the short step name is whole. */
+:root[data-theme] .pj6-table tr.pj6-row{height:66px}
+:root[data-theme] .pj6-table tr.pj6-row>td{padding-top:6px;padding-bottom:6px}
+.pj6-tname{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;line-height:18px}
+.pj6-csub>.pj6-code{flex:none;overflow:visible}
+.pj6-csub>.pj6-cl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pj6-csub>.pj6-cl::before{content:'·';margin-right:6px}
+.pj6-step{align-items:flex-start}
+.pj6-step>.st-ico,.pj6-step>svg,.pj6-step>i{margin-top:2px}
+.pj6-step>span{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.pj6-now-sub>.pj6-now-who{flex:0 1 auto}
+.pj6-table th.pj6-h-now{width:176px}
+.pj6-md.is-open .pj6-table th.pj6-h-pct{width:84px}
+.pj6-md.is-open .pj6-table .pj6-c-pct .pg{display:none}
+.pj6-md.is-open .pj6-table :is(th.pj6-h-late,td.pj6-c-late){display:none}
+.pj6-md.is-open .pj6-table th.pj6-h-due{width:120px}
+.pj6-md.is-open .pj6-table th.pj6-h-now{width:168px}
+.pj6-md.is-open .pj6-table .pj6-y{display:none}
+/* With the summary closed the name keeps about 300 px: the other signals column waits for a wider table. */
+@container pj6t (max-width:1099px){.pj6-table .pj6-w2{display:none}}
+.pj6-table .pj6-c-due .subline{white-space:nowrap}
+.pj6-table th.pj6-h-due{width:120px}
+.pj6-mx-lg:has(>span:only-child){display:none}
+.pj6-c.is-now>span,.pj6-c>span{font-size:10px;letter-spacing:-.2px}
+:root[data-theme] .pj6-mx-cells>.pj6-c{padding:0 1px}
+/* Panel rows: the step or task name takes two lines; its state and date never wrap. */
+.pj6-rows .pj6-row-btn>.pj6-item-t{min-width:0;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.pj6-rows .pj6-row-btn>:not(.pj6-item-t):not(svg){flex:none;white-space:nowrap}
+/* Project Gantt: every row has the height of a two-line name, so the bars sit on an even rhythm. */
+.pj6-md.is-gantt .fp-ld-list>.fp-ld-row{min-height:68px}
+.pj6-table .dk-pt-pct{grid-template-columns:minmax(24px,1fr) 38px}
+.pj6-table .dk-pt-pct>.pg{min-width:0;width:auto}
+.pj6-md.is-open .pj6-csub>.pj6-cl{display:none}
+/* A narrow table (820 to 1000 px windows) keeps the name its room: the designer faces wait for 900 px. */
+@container pj6t (max-width:899px){.pj6-table .pj6-w1{display:none}}
+.pj6-csub{flex-wrap:wrap;row-gap:0}
+
+/* ---------- Round five: the summary tells its story once ----------
+   Two or three key figures (overdue only when something is), the phases once work has begun, then what is
+   happening now with the step name whole on its first line and the people and date beneath it. */
+.pj6-kf{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.pj6-kf>div{padding:12px}
+.pj6-kf dd>small:last-child:not(.late):not(.soon){flex:1 0 100%}
+.pj6-kf-bar{margin:4px 0 2px}
+.pj6-phl>li{grid-template-columns:minmax(0,1fr) minmax(60px,1.2fr) 40px}
+.pj6-now-list>li{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:start;gap:2px 8px;min-height:0;padding:8px 0}
+.pj6-now-k{min-width:0;line-height:20px}
+.pj6-now-v{align-items:flex-start;line-height:20px}
+.pj6-now-v>:is(.st-ico,i,svg){flex:none;margin-top:3px}
+.pj6-now-v>b{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+.pj6-now-m{grid-column:2;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding-left:20px;font-size:12.5px;line-height:18px;color:var(--muted)}
+.pj6-now-m .due{font-size:12.5px}
+.pj6-nw-who{display:inline-flex;align-items:center;gap:6px;min-width:0;color:var(--fg-505258)}
+.pj6-nw-who .dk-faces .pc-face .avatar{width:20px;height:20px;min-width:20px;font-size:9.5px}
+.pj6-holds .pj6-now-v{padding:0}
+.pj6-hold>b{font-weight:500;color:var(--muted)}
+.pj6-mx-ph{font-weight:600}
+/* One row height for the table (64 px); the delivery year stays where it is not this year. */
+:root[data-theme] .pj6-table tr.pj6-row{height:64px}
+:root[data-theme] .pj6-table tr.pj6-row>td{padding-top:4px;padding-bottom:4px}
+.pj6-md.is-open .pj6-table .pj6-y{display:inline}
+.pj6-table th.pj6-h-now{width:196px}
+.pj6-md.is-open .pj6-table th.pj6-h-now{width:172px}
+/* Project Gantt: names read as text (blue is for the selection and the main action), blue under the pointer. */
+/* Panel figures: a zero or a missing record is quiet. */
+.dkm-stats.pj6-stats dd.is-zero{font-weight:400;color:var(--muted)}
+.pj6-none{font-size:13px;font-weight:400;line-height:24px;color:var(--muted)}
+/* A person's work in one project: one sentence, parts separated by a dot. */
+.pj6-story{display:flex;flex-wrap:wrap;margin:0 0 16px;font-size:13px;line-height:20px;color:var(--fg-505258)}
+.pj6-story>span+span::before{content:'·';margin:0 6px;color:var(--muted)}
+.pj6-story>.is-late{font-weight:600;color:var(--fg-AE2E24)}
+.pj6-state.is-late{color:var(--fg-AE2E24);font-weight:500}
+p.pj6-after{margin-top:6px}
+/* The actions of a panel stay on one line. */
+.pj6-dock-foot{flex-wrap:nowrap}
+.pj6-dock-foot>.button{min-width:0;white-space:nowrap}
+
+/* ---------- Import plan sheet (round five): a drop area in place of the bare file field ---------- */
+:root:root[data-theme] dialog.pj6-import .wb-import>label.pj6-drop{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px 16px;margin:0;padding:24px;border:1px dashed var(--ln-B7B9BE);border-radius:8px;background:var(--bg-F8F8F8);font-weight:400;cursor:pointer;transition:background-color var(--t-fast,.12s) var(--ease,ease),border-color var(--t-fast,.12s) var(--ease,ease)}
+dialog.pj6-import .pj6-drop:hover,dialog.pj6-import .pj6-drop.is-over{border-color:var(--ln-1868DB);background:var(--bg-E9F2FE)}
+dialog.pj6-import .pj6-drop:focus-within{outline:2px solid var(--ln-1868DB);outline-offset:2px}
+.pj6-file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.pj6-drop-ico{grid-row:1/3;display:grid;place-items:center;width:40px;height:40px;border-radius:8px;background:var(--panel);color:var(--fg-1868DB);border:1px solid var(--ln-E4E5E7)}
+.pj6-drop-ico svg{width:18px;height:18px}
+.pj6-drop-t{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;font-size:14px;line-height:20px}
+.pj6-drop-t>b{font-weight:600;color:var(--fg-1868DB)}
+.pj6-drop-or{color:var(--muted)}
+.pj6-drop-h{grid-column:2;font-size:12.5px;line-height:18px;color:var(--muted)}
+/* With a workbook chosen: one line, its name and a way to change it. */
+:root:root[data-theme] dialog.pj6-import .wb-import>label.pj6-drop.has-file{grid-template-columns:auto minmax(0,1fr) auto;padding:10px 12px;border-style:solid;border-color:var(--ln-E4E5E7);background:var(--panel)}
+.pj6-drop.has-file :is(.pj6-drop-t,.pj6-drop-h){display:none}
+.pj6-drop.has-file .pj6-drop-ico{grid-row:auto;width:32px;height:32px}
+.pj6-drop-name{min-width:0;overflow:hidden;font-size:13.5px;font-weight:600;color:var(--text);text-overflow:ellipsis;white-space:nowrap}
+.pj6-drop-again{pointer-events:none}
+dialog.pj6-import .wb-import .wb-error:empty{display:none}
+.pj6-md.is-open .pj6-table th.pj6-h-now{width:184px}
+.pj6-now-sub>.pj6-now-who{min-width:24px;overflow:hidden;text-overflow:ellipsis}
+.pj6-story{display:block}
+.pj6-story>span+span::before{content:none}
+.pj6-story>span:not(:last-child)::after{content:'·';margin:0 6px;color:var(--muted);font-weight:400}
+/* The code and the WBS count stay on one line under the name; the client part gives way first. */
+.pj6-csub{flex-wrap:nowrap}
+.pj6-csub>.pj6-code{flex:none}
+/* A narrow table (a 1000 px window): progress as a figure, a shorter step column, so the name keeps two lines. */
+@container pj6t (max-width:760px){
+  .pj6-table th.pj6-h-pct{width:88px}
+  .pj6-table .pj6-c-pct .pg{display:none}
+  .pj6-table th.pj6-h-now{width:160px}
+  .pj6-table th.pj6-h-late{width:84px}
+  .pj6-table th.pj6-h-due{width:108px}
+}
+.pj6-kf dd>small:last-child:not(.late):not(.soon){white-space:normal}
+:root[data-theme] .pj6-table td .subline.pj6-mine{display:block;margin-top:2px;overflow:hidden;text-overflow:ellipsis}
+/* The mapping and the preview (V2's markup) in version 59's measures: quiet labels, regular field text, a section
+   frame, a disclosure with a chevron, counts separated by dots. */
+:root:root[data-theme] dialog.pj6-import .wb-import label{margin:0;font-size:12.5px;line-height:18px;font-weight:500;color:var(--fg-505258)}
+:root:root[data-theme] dialog.pj6-import .wb-import :is(select,input){font-weight:400;color:var(--text)}
+dialog.pj6-import .wb-import .wb-map{gap:12px 16px;margin:16px 0 0}
+:root:root[data-theme] dialog.pj6-import .wb-import fieldset{margin:16px 0 0;padding:4px 16px 16px;border:1px solid var(--ln-E4E5E7);border-radius:8px}
+dialog.pj6-import .wb-import legend{padding:0 6px;font-size:12.5px;line-height:18px;font-weight:600;color:var(--text)}
+dialog.pj6-import .wb-import fieldset>.wb-map{margin-top:8px}
+:root:root[data-theme] dialog.pj6-import .wb-import label.wb-check{display:flex;gap:8px;margin-top:12px;font-weight:400;color:var(--fg-505258)}
+dialog.pj6-import .wb-import>[data-wb-config]>details{margin:16px 0}
+dialog.pj6-import .wb-import>[data-wb-config]>details>summary{display:inline-flex;align-items:center;gap:6px;list-style:none;font-size:13px;line-height:20px;font-weight:500;color:var(--fg-1868DB);cursor:pointer}
+dialog.pj6-import .wb-import>[data-wb-config]>details>summary::-webkit-details-marker{display:none}
+dialog.pj6-import .wb-import>[data-wb-config]>details>summary::before{content:"";width:6px;height:6px;margin:0 2px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform var(--t-fast,.12s) var(--ease,ease)}
+dialog.pj6-import .wb-import>[data-wb-config]>details[open]>summary::before{transform:rotate(45deg)}
+dialog.pj6-import .wb-import-count{gap:0;margin:20px 0 12px;font-size:13px;line-height:20px;color:var(--fg-505258)}
+dialog.pj6-import .wb-import-count>b{font-weight:600;color:var(--text)}
+dialog.pj6-import .wb-import-count>:not([hidden])~:not([hidden])::before{content:'·';margin:0 8px;color:var(--muted)}
+dialog.pj6-import .wb-import-count>[hidden]{display:none}
+dialog.pj6-import .wb-preview-rows{border:1px solid var(--ln-E4E5E7);border-radius:8px}
+dialog.pj6-import .wb-preview-rows>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 16px;padding:8px 12px;border-top:1px solid var(--hair)}
+dialog.pj6-import .wb-preview-rows>div:first-child{border-top:0}
+dialog.pj6-import .wb-preview-rows>div>:is(details,.wb-resolution){grid-column:1/-1}
+:root:root[data-theme] dialog.pj6-import .wb-preview-rows>div>label{display:flex;align-items:flex-start;gap:10px;font-weight:400;color:var(--text)}
+dialog.pj6-import .wb-preview-rows>div>label>input{margin-top:3px}
+dialog.pj6-import .wb-preview-rows b{font-size:13.5px;font-weight:600}
+dialog.pj6-import .wb-preview-rows small{font-size:12px;line-height:17px;color:var(--muted)}
+dialog.pj6-import .wb-preview-rows>div>span{font-size:12.5px;color:var(--fg-505258);text-align:right}
+dialog.pj6-import .wb-import footer{margin-top:16px}
+.pj6-kf{grid-template-columns:minmax(0,1.3fr)}
+/* The tech look writes column heads in capitals and a mono face: the progress head needs a little more room. */
+:root[data-skin=tech] .pj6-md.is-open .pj6-table th.pj6-h-pct{width:100px}
+@container pj6t (max-width:760px){:root[data-skin=tech] .pj6-table th.pj6-h-pct{width:100px}}
+.pj6-kf{grid-auto-columns:minmax(min-content,1fr)}
+.pj6-phl>li{grid-template-columns:auto minmax(48px,1fr) 40px}
+
+/* ---------- Round five, phase 3: the summary's status line, the step key, the Gantt delivery date ---------- */
+.pj6-md.is-open{grid-template-columns:minmax(0,1fr) min(var(--pj6-dock,320px),max(320px,calc(100% - 580px)))}
+.pj6-dock-body{padding:16px 16px 24px}
+/* Where the project stands: the countable figure first, the weighting beside it, then the dated facts. */
+.pj6-st{display:grid;gap:8px}
+.pj6-st-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin:0;font-size:15px;line-height:22px}
+.pj6-st-head>b{font-weight:600;color:var(--text)}
+.pj6-st-head>span{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.pj6-st-bar{display:block;width:100%}
+.pj6-st-facts{display:grid;gap:0;margin:4px 0 0;padding:0;list-style:none;border-top:1px solid var(--hair)}
+.pj6-st-facts>li{display:grid;grid-template-columns:104px minmax(0,1fr) auto;align-items:baseline;gap:8px;min-height:32px;padding:6px 0;border-bottom:1px solid var(--hair);font-size:13px;line-height:20px}
+.pj6-st-k{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pj6-st-v{min-width:0;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pj6-st-v.is-late{color:var(--fg-AE2E24)}
+.pj6-st-n{grid-column:3;font-size:12.5px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.pj6-st-facts>li>.pj6-st-n:nth-child(2){grid-column:2}
+.pj6-st-n.is-late{color:var(--fg-AE2E24);font-weight:500}
+.pj6-st-n.is-soon{color:var(--amber)}
+.pj6-phl>li>em{grid-column:2/4;font-style:normal;font-size:12.5px;color:var(--muted);text-align:right}
+.pj6-late-start{font-weight:500}
+/* The nine steps: a key of numbered short names above the matrix, the numbers as the column heads. */
+.pj6-mx-key{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 12px;margin:0 0 8px;padding:0;list-style:none;font-size:12px;line-height:18px;color:var(--fg-505258)}
+.pj6-mx-key>li{display:flex;gap:6px;min-width:0;white-space:nowrap}
+.pj6-mx-key>li>b{flex:none;min-width:12px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
+.pj6-mx-key>li>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pj6-mx-s{font-size:11px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;letter-spacing:0}
+.pj6-mx-lg{margin:0 0 10px}
+/* The same key and heads for one person in the team schedule's panel. */
+.pj6-pp-mx{margin:0 0 16px}
+.pj6-pp-mx>.pj6-mx-cells{padding-top:6px}
+.pj6-pp-mx>.pj6-mx-lg{margin:8px 0 0}
+.pj6-pp-who>.pj6-fold-t{flex:1 1 auto}
+/* Project Gantt: the delivery date as a diamond at the end of its day, red once it has passed unfinished; a project
+   with overdue work has a red outline all round its bar (never one edge). */
+.pj6-due{position:absolute;z-index:2;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;background:var(--fg-505258);box-shadow:0 0 0 1.5px var(--panel);transform:rotate(45deg);pointer-events:none}
+.pj6-due.is-late{background:var(--danger)}
+.dk-legend .pj6-due.is-key{position:static;display:inline-block;margin:0 2px;box-shadow:none;flex:none}
+.dk-tl .dk-out.has-due{margin-left:12px}
+/* Team schedule: the name column keeps its width when a panel opens, so the dates do not move. */
+:root[data-theme] .pj6-md.is-team.is-open .dk-tl .fp-ld-name{width:232px}
+.pj6-load{font-variant-numeric:tabular-nums}
+.pj6-undated{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
+.pj6-setd{font-size:12.5px;line-height:18px}
+.pj6-items>li .pj6-setd{flex:none;margin-left:-4px}
+/* The table beside the summary: the name keeps two lines of about 30 characters; dates in full in every row. */
+.pj6-md.is-open .pj6-table th.pj6-h-now{width:184px}
+.pj6-md.is-open .pj6-table th.pj6-h-pct{width:80px}
+.pj6-md.is-open .pj6-table th.pj6-h-due{width:106px}
+:root[data-skin=tech] .pj6-md.is-open .pj6-table th.pj6-h-pct{width:84px}
+.pj6-table .pj6-csub>.pj6-mine{flex:none}
+.pj6-table .pj6-now-sub>span:not(.pj6-now-who){flex:none}
+/* Team schedule: a name beside a short bar has room for about 36 characters; the bar whose panel is open is
+   outlined in the selection blue. */
+.dk-tl[data-pj6-wide="0"] .dk-out{max-width:280px}
+.dk-tl .dk-bar.is-pj6-on{outline-color:var(--ln-1868DB)}
+/* The overlay side panel (windows under about 1000 px) opens below the top bar, as in version 59 and on Tasks. */
+:root:root[data-theme] dialog.dk-peek.pj6-peek{top:var(--tk6-top,48px);height:calc(100dvh - var(--tk6-top,48px));max-width:calc(100vw - 16px)}
+/* Dark mode: plan.css paints every running bar full blue, which hid the done part of the project Gantt's bars. */
+:root:root[data-theme=dark] .dk-tl .fp-ld-bar.dk-bar.run:has(.dk-fill){background:color-mix(in srgb,var(--bg-1868DB) 36%,var(--panel))}
+/* Finished work is quiet: a finished phase is grey text with a check, a full bar is grey. */
+.pj6-phl>li>em.is-done{display:inline-flex;align-items:center;justify-content:flex-end;gap:4px}
+.pj6-phl>li>em.is-done svg{width:12px;height:12px}
+:is(.pj6-page,.pj6-dock,dialog.pj6-peek) .pg.is-full>i{background:var(--ln-B7B9BE)}
+
+/* ---------- Round five, second pass ---------- */
+/* The table scrolls with the page, so its header stays in view under the top bar (it was the table's own scroll box
+   and slid under the bar with it). */
+:root:root[data-theme] .pj6-pt>.table-scroll{max-height:none;overflow:visible}
+:root:root[data-theme] .pj6-table thead th{position:sticky;top:var(--tk6-top,48px);z-index:3;background:var(--bg-F8F8F8)}
+/* The overdue column: the WBS flows, the steps they fall in beneath. */
+.pj6-lc{display:inline-grid;justify-items:end;gap:0;line-height:16px}
+.pj6-lc>b{font-size:13px;line-height:18px}
+.pj6-lc>small{font-size:11.5px;color:var(--muted);white-space:nowrap}
+/* The due date and its days left or overdue never cut: the fact wraps under the date. */
+:root[data-theme] .pj6-table .pj6-c-due{white-space:normal}
+:root[data-theme] .pj6-table .pj6-c-due .subline{white-space:normal;overflow:visible;display:block}
+.pj6-md.is-open .pj6-table th.pj6-h-due{width:120px}
+:root[data-skin=tech] .pj6-table th.pj6-h-due{width:128px}
+.pj6-md.is-open .pj6-table th.pj6-h-now{width:200px}
+/* A person's name under the current step keeps about 13 characters before it is cut (title holds the rest). */
+.pj6-now-sub>.pj6-now-who{flex:0 1 auto;min-width:0}
+/* The partial-view mark beside a code. */
+.pj6-mine{cursor:help}
+
+/* Summary status: date facts in three columns that never cut a date; the overdue line opens its steps. */
+.pj6-st-facts>li{grid-template-columns:minmax(72px,auto) max-content minmax(0,1fr);column-gap:12px}
+.pj6-st-v{overflow:visible}
+.pj6-st-n{grid-column:3;justify-self:end;text-align:right;white-space:normal}
+.pj6-st-n.is-none{grid-column:2;justify-self:start}
+.pj6-st-ph{display:flex;flex-wrap:wrap;gap:2px 16px;margin:0;font-size:12.5px;line-height:18px;color:var(--muted)}
+.pj6-st-ph b{font-weight:600;color:var(--fg-505258);font-variant-numeric:tabular-nums}
+.pj6-st-facts>li.pj6-st-late{display:block;padding:0}
+.pj6-st-fold>summary{display:grid;grid-template-columns:minmax(72px,auto) minmax(0,1fr) 14px;column-gap:12px;align-items:baseline;min-height:32px;margin:0 -8px;padding:6px 8px;border-radius:6px}
+.pj6-st-fold>summary>svg:last-child{align-self:center}
+.pj6-st-fold .pj6-st-v{white-space:normal}
+.pj6-late-steps{padding:0 0 6px}
+.pj6-late-steps .pj6-row-btn{min-height:34px;padding:4px 8px;border-radius:6px}
+.pj6-late-steps .pj6-item-t small,.pj6-rows .pj6-item-t small{margin-left:8px;font-size:12px;color:var(--muted)}
+.pj6-late-steps.pj6-rows .due{min-width:0}
+/* The designer grid folds; its head reads like the other section heads. */
+.pj6-mx-fold>summary{display:flex;align-items:center;gap:8px;min-height:32px;margin:0 -8px 8px;padding:4px 8px;border-radius:6px;list-style:none;cursor:pointer}
+.pj6-mx-fold>summary::-webkit-details-marker{display:none}
+:root:root[data-theme] .pj6-mx-fold>summary::before{content:none;display:none}
+.pj6-mx-fold>summary:hover{background:var(--bg-F8F8F8)}
+.pj6-mx-fold>summary:focus-visible{outline:2px solid var(--ln-1868DB);outline-offset:-2px}
+.pj6-mx-t{font-size:14px;line-height:20px;font-weight:600;color:var(--text)}
+.pj6-mx-n{font-size:12.5px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+.pj6-mx-late{font-size:12.5px;font-weight:500;color:var(--fg-AE2E24)}
+.pj6-mx-fold>summary>svg:last-child{margin-left:auto;width:14px;height:14px;color:var(--faint);transition:transform .15s}
+.pj6-mx-fold[open]>summary>svg:last-child{transform:rotate(90deg)}
+.pj6-mx-fold:not([open])>summary{margin-bottom:0}
+/* Empty states are a plain line, not a dashed box inside the panel. */
+:root:root[data-theme] :is(.pj6-dock,dialog.pj6-peek) .pk-none{margin:0;padding:0;border:0;border-radius:0;background:none;font-size:13px;line-height:20px;color:var(--muted)}
+/* Overdue cells: red text with a quiet red outline, not a saturated tile (one meaning, less weight). */
+
+/* Narrow windows: the summary overlay covers the list, a light scrim behind it. */
+:root:root[data-theme] dialog.dk-peek.pj6-peek.pj6-scrim::backdrop{background:rgb(9 30 66 / .18)}
+:root:root[data-theme=dark] dialog.dk-peek.pj6-peek.pj6-scrim::backdrop{background:rgb(0 0 0 / .4)}
+
+/* Team schedule: a label always starts at its bar's start; past a short bar it runs on over the track. */
+.dk-tl .dk-out.pj6-over{margin:0;padding:0 0 0 8px;font-weight:600}
+.dk-tl .dk-out.pj6-over>span{color:var(--fg-292A2E)}
+.dk-tl .dk-bar>em.pj6-bflag,.dk-tl .dk-out>em{position:relative;z-index:1;flex:none;margin-left:8px;font-style:normal;font-size:12px;font-weight:600;line-height:22px;color:var(--fg-AE2E24);white-space:nowrap}
+.dk-tl .dk-out>em{margin-left:0}
+.fp-ld-facts>.fp-g-late{font-variant-numeric:tabular-nums}
+/* The designer panel taken from Home: its colours, here too. */
+.pj6-hm6{--hm6-good:var(--green);--hm6-soon:var(--amber);--hm6-late:var(--fg-AE2E24);--hm6-grey:var(--muted)}
+.pj6-hm6+.pk-block{margin-top:24px}
+.pj6-proj-btn>.pj-cv{flex:none;width:26px;height:26px;border-radius:5px}
+.pj6-proj-btn>.pj6-fold-t{flex:1 1 auto}
+.pj6-proj-btn>svg:last-child{flex:none;width:14px;height:14px;color:var(--faint)}
+.pj6-rows .pj6-proj-btn .pj6-fold-t>small.is-late{color:var(--fg-AE2E24);font-weight:500}
+/* Sketch look: a project at 0% has no empty bar track (the figure says it). */
+.pj6-table .dk-pt-pct>.pg:has(>i[style^="width:0%"]){visibility:hidden}
+/* Tech look: the search field keeps its placeholder whole. */
+:root[data-skin=tech] .pj6-page .bar .search{width:300px}
+:root[data-skin=tech] .pj6-page .bar .search input::placeholder{font-size:12px}
+/* "Also in progress" needs the room of its English name; every row of the list keeps the same key column. */
+.pj6-now-list>li{grid-template-columns:100px minmax(0,1fr)}
+/* A long team bar keeps its overdue figure on the bar's line: the name gives way first, then the note. */
+:root[data-theme] .dk-tl .dk-bar.pj6-tbar{flex-wrap:nowrap}
+.dk-tl .dk-bar.pj6-tbar>span{flex:0 1 auto;min-width:0}
+.dk-tl .dk-bar.pj6-tbar>small{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.dk-tl .dk-bar.pj6-tbar>em.pj6-bflag{margin-left:0}
+.dk-tl[data-pj6-wide="0"] .dk-out.pj6-over{max-width:380px}
+/* Under about 1100 px of window the summary is the overlay: the table takes the whole width (a later rule for the
+   docked width had won over the narrow one and left an empty column where the panel would stand). */
+@container pj6r (max-width:900px){
+  :root[data-theme] .pj6-md.is-open{grid-template-columns:minmax(0,1fr)}
+  :root:root[data-theme] .pj6-md.is-open .pj6-table tr.pj6-row.is-sel:not(:hover)>td{background:none}
+  :root:root[data-theme] .pj6-md.is-open .pj6-table tr.pj6-row.is-sel .pj6-tname{color:var(--text)}
+}
+:root[data-skin=tech] .pj6-md.is-open .pj6-table th.pj6-h-now{width:180px}
+.dk-tl .dk-out.pj6-over{z-index:3}
+
+/* ---------- Round five, third fix (area 2) ---------- */
+/* 2A1: a short bar's label stands beside it on an opaque backing; the name gives way, the figure never does. */
+.dk-tl[data-pj6-wide] .dk-out.pj6-over{max-width:none}
+.dk-tl .dk-out.pj6-over{margin:0 0 0 6px;padding:0 6px;gap:8px;border-radius:4px;background:var(--panel);box-shadow:0 0 0 1px var(--panel)}
+.dk-tl .dk-out.pj6-over.is-left{margin:0 6px 0 0}
+.dk-tl .dk-out.pj6-over>span{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.dk-tl .dk-out.pj6-over>:is(em,small){flex:none;white-space:nowrap}
+.dk-tl .dk-out.pj6-over>small{font-size:11.5px;font-weight:400;color:var(--fg-505258)}
+.dk-tl .dk-out.pj6-over>.dk-alert{flex:none;margin:0}
+.dk-tl .fp-ld-row.is-sel .dk-out.pj6-over{background:var(--blue-light);box-shadow:none}
+.dk-tl .dk-bar.pj6-tbar>:is(small,em.pj6-bflag){flex:none;overflow:visible}
+.dk-tl .dk-bar.pj6-tbar>span{overflow:hidden;text-overflow:ellipsis}
+/* 2B4: a bar that began before the visible weeks (or runs on after them) has a square, faded end. */
+.dk-tl .dk-bar.pj6-cut-a{border-top-left-radius:0;border-bottom-left-radius:0;padding-left:16px;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 12px);mask-image:linear-gradient(90deg,transparent 0,#000 12px)}
+.dk-tl .dk-bar.pj6-cut-b{border-top-right-radius:0;border-bottom-right-radius:0;-webkit-mask-image:linear-gradient(270deg,transparent 0,#000 12px);mask-image:linear-gradient(270deg,transparent 0,#000 12px)}
+.dk-tl .dk-bar.pj6-cut-a.pj6-cut-b{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 12px),transparent);mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 12px),transparent)}
+/* 2A2, 2B7: in the Current step column the person's name is whole; the date follows on the same line when it fits,
+   else on the next one (the separator dot is clipped at the start of a line). */
+:root:root[data-theme] .pj6-table .pj6-now-sub{display:flex;flex-wrap:wrap;column-gap:14px;row-gap:0;overflow:visible;white-space:nowrap;clip-path:inset(-4px -4px -4px 20px)}
+.pj6-table .pj6-now-sub>.pj6-now-who{flex:none;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.pj6-table .pj6-now-sub>span+span{flex:none;margin-left:-14px}
+.pj6-table .pj6-now-sub>span+span::before{content:'·';display:inline-block;width:14px;margin:0;text-align:center;color:var(--muted);font-weight:400}
+.pj6-table .pj6-c-due :is(.pj6-d,.subline){display:block;white-space:nowrap}
+/* 2B1: the overdue line is the sentence itself; signal and step lists in panels are rows, not a framed box. */
+.pj6-st-fold>summary:has(>.pj6-st-wide){grid-template-columns:minmax(0,1fr) 14px}
+.pj6-st-wide{white-space:normal}
+.pj6-blk-n{font-size:13px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+:root:root[data-theme] :is(.pj6-dock,dialog.pj6-peek) .pk-list.pj6-list{margin:0 -8px;border:0;border-radius:0;background:none;box-shadow:none;overflow:visible}
+:root:root[data-theme] :is(.pj6-dock,dialog.pj6-peek) .pk-list.pj6-list>li+li{border-top:1px solid var(--hair)}
+:root:root[data-theme] :is(.pj6-dock,dialog.pj6-peek) .pk-list.pj6-list :is(.pj6-row-btn,.pj6-fold>summary){border-radius:6px}
+/* 2B2: the panel's status is sentences in the text colour; overdue in red. */
+.pj6-story.pj6-say{display:block;margin:12px 0 16px;font-size:13px;line-height:20px;color:var(--text)}
+.pj6-story.pj6-say>span::after,.pj6-story.pj6-say>span+span::before{content:none}
+.pj6-story.pj6-say>.is-late{font-weight:600;color:var(--fg-AE2E24)}
+.pj6-dock-head .pp-due .due{font-size:12.5px}
+/* 2B6 (agreed with area 3): overdue and waiting for sign-off are a quiet outline with coloured text, never a fill. */
+.dk-tl .dk-bar.is-pj6-on:is(.pj6-cut-a,.pj6-cut-b){outline:none;box-shadow:inset 0 0 0 2px var(--ln-1868DB)}
+.pj6-table .pj6-now-sub>.soon{color:var(--amber);font-weight:500}
+
+/* ---------- Round five, fourth fix (area 2) ---------- */
+/* B29: beside the table the summary may take all but 460 px; the table hides its lower columns as it narrows
+   (progress first, then the due date, which the summary states for the chosen project), so the name keeps about
+   240 px and the code one whole line. A chart beside the panel keeps 580 px. */
+:root[data-theme] .pj6-md.is-open:not(.is-gantt):not(.is-team){grid-template-columns:minmax(0,1fr) min(var(--pj6-dock,320px),max(320px,calc(100% - 460px)))}
+@container pj6t (max-width:639px){.pj6-table :is(th.pj6-h-pct,td.pj6-c-pct){display:none}}
+@container pj6t (max-width:539px){.pj6-table :is(th.pj6-h-due,td.pj6-c-due){display:none}}
+.pj6-table .pj6-csub>.pj6-code{white-space:nowrap}
+/* A9: the Terminal look's wider letters. The late-start line and the days overdue stay whole on one line. */
+:root[data-skin=tech] .pj6-table th.pj6-h-now,:root[data-skin=tech] .pj6-md.is-open .pj6-table th.pj6-h-now{width:228px}
+:root[data-skin=tech] .pj6-table th.pj6-h-due,:root[data-skin=tech] .pj6-md.is-open .pj6-table th.pj6-h-due{width:136px}
+:root:root[data-theme] .pj6-table .pj6-c-due .subline{white-space:nowrap}
+:root[data-skin=tech] .pj6-now-list>li{grid-template-columns:124px minmax(0,1fr)}
+:root[data-skin=hand] .pj6-now-list>li,:root[data-skin=paper] .pj6-now-list>li{grid-template-columns:112px minmax(0,1fr)}
+/* B27: a bar that began before the visible weeks, or runs on after them, has a square end with a small chevron
+   on that side (a fade alone was not read as "continues"). */
+:root[data-theme] .dk-tl .dk-bar:is(.pj6-cut-a,.pj6-cut-b){-webkit-mask-image:none;mask-image:none}
+.dk-tl .dk-bar.pj6-cut-a{padding-left:18px}
+.dk-tl .dk-bar.pj6-cut-b{padding-right:18px}
+.dk-tl .dk-bar:is(.pj6-cut-a,.pj6-cut-b)::before{content:"";position:absolute;top:8px;width:5px;height:5px;border:solid currentColor;opacity:.55;pointer-events:none}
+.dk-tl .dk-bar.pj6-cut-a::before{left:7px;border-width:0 0 1.5px 1.5px;transform:rotate(45deg)}
+.dk-tl .dk-bar.pj6-cut-b:not(.pj6-cut-a)::before{right:7px;border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
+.dk-tl .dk-bar.pj6-cut-a.pj6-cut-b::after{content:"";position:absolute;top:8px;right:7px;width:5px;height:5px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:rotate(45deg);opacity:.55;pointer-events:none}
+/* B27: work on one day is a point on that day, not a stub of a bar. */
+:root[data-theme] .dk-tl .fp-ld-bar.dk-bar.pj6-oneday{width:12px;height:12px;min-width:0;margin-top:5px;padding:0;border-radius:50%;transform:translateX(-50%)}
+:root[data-theme] .dk-tl .fp-ld-bar.dk-bar.plan.pj6-oneday{background:var(--panel);box-shadow:inset 0 0 0 1.5px var(--ln-1868DB)}
+/* The table's floor follows the columns it still shows (it was 560 px whatever was hidden, so beside a wide panel it
+   ran under the panel). */
+@container pj6t (max-width:639px){:root[data-theme] .table.pjt.pj6-table{min-width:440px}}
+/* The Terminal look's letters are about a fifth wider: there the progress column gives way earlier, so the names keep
+   two useful lines. */
+@container pj6t (max-width:699px){:root[data-skin=tech] .pj6-table :is(th.pj6-h-pct,td.pj6-c-pct){display:none}:root[data-skin=tech] .table.pjt.pj6-table{min-width:440px}}
+/* Under 760 px of table the late-start line ("Should have started 10-17") keeps its one line. */
+@container pj6t (max-width:760px){:root:root .pj6-table th.pj6-h-now{width:196px}}
+/* The open button no longer keeps a 38 px column in every row: it stands over the end of the name cell where the
+   pointer is, and the chosen row (where it stays) keeps room for it. Names gain the width of two words. */
+:root[data-theme] .pj6-table .pjt-name{position:relative;grid-template-columns:32px minmax(0,1fr)}
+:root[data-theme] .pj6-table .pj6-go{position:absolute;top:50%;right:0;margin-top:-14px;background:var(--panel)}
+.pj6-table tr.pj6-row.is-sel .pjt-text{padding-right:36px}
+/* A late start in the summary is amber, as in the table beside it (shared rule). */
+:root:root[data-theme] .pj6-now-list .due.pj6-late-start{color:var(--amber);font-weight:500}
+/* Integration: a late-start note longer than the cell wraps inside it instead of running 2 px past it. */
+:root:root .pj6-table .pj6-now-sub>span:is(.soon,.late):not(.pj6-now-who){flex:0 1 auto;min-width:0;white-space:normal}
+/* Integration: under 900 px of room the summary is the overlay panel, so the table takes the full width (a later
+   two-column rule with :not() outweighed the container rule and left an empty 320 px column at 1000 px). */
+@container pj6r (max-width:900px){:root:root[data-theme] .pj6-md.is-open:not(.is-gantt):not(.is-team){grid-template-columns:minmax(0,1fr)}}
+:root:root[data-skin=tech] .pj6-now-m>.due{white-space:normal;min-width:0}
+:root:root:root[data-skin=tech] .pj6-now-m>span.due{white-space:normal;max-width:100%;flex:0 1 auto;min-width:0}
+
+/* ---------- Round six: version 59's colour, shape and depth ----------
+   Measured on version 59 (localhost:8797) with getComputedStyle; the values below are its own, on its tokens. */
+
+/* Charts: today is version 59's red line (1.5 px, var(--danger)) with the red pin in the date row and a red key. */
+:root[data-theme] .dk-tl .fp-ld-today{border-left:1.5px solid var(--danger)}
+:root[data-theme] .dk-tl .dk-tl-now{border-top-color:var(--danger)}
+:root[data-theme] .dk-tl-legend .dk-sw-now{background:var(--danger)}
+
+/* Team schedule: work in progress is version 59's solid blue bar with white text; a figure on it is white too
+   (the red dot before the name says the work is overdue). Not started stays the hollow bar. */
+:root[data-theme] .dk-tl .fp-ld-bar.dk-bar.run.pj6-tbar>:is(small,em.pj6-bflag){color:inherit;opacity:.9}
+:root[data-theme] .dk-tl .fp-ld-bar.dk-bar.run.pj6-tbar>em.pj6-bflag{opacity:1}
+
+/* Table: name in version 59's table weight (14 px, regular, text colour), cover 40 px with version 59's radius
+   and inset ring, progress bar 52 px as in version 59 (6 px, radius 3). */
+:root[data-theme] .pj6-table .pj6-tname{font-size:14px;line-height:19px;font-weight:500}
+:root:root[data-theme] .pj6-table .pjt-name{grid-template-columns:40px minmax(0,1fr);gap:12px}
+:root[data-theme] .pj6-table .pjt-name>.pj-cv{flex:none;width:40px;height:40px;border-radius:8px}
+:root[data-theme] .pj6-table .dk-pt-pct{grid-template-columns:minmax(24px,52px) 38px}
+:root[data-theme] .pj6-table tbody tr.pj6-row:hover{background:var(--hover)}
+:root[data-theme] .pj6-table tbody tr.pj6-row.is-sel{background:var(--bg-E9F2FE)}
+:root[data-theme] .pj6-table tbody tr.pj6-row.is-sel>td{background:transparent}
+/* Gantt name column: cover as in version 59's Gantt (30 px, radius 6). */
+:root[data-theme] .dk-tl .dk-pg-name .pj-cv{width:32px;height:32px;border-radius:6px}
+
+/* Summary panel as version 59's side panel (dialog.dk-peek): head 14 14 12 20 with a hairline under it, title
+   17/24 semibold, body 16 20 28. The cover is a banner across the top, as on version 59's project cards. */
+:root[data-theme] .pj6-dock-head{padding:14px 14px 12px 20px;column-gap:12px}
+:root[data-theme] .pj6-dock-head h2{font-size:17px;line-height:24px;font-weight:600}
+:root[data-theme] .pj6-dock-body{padding:16px 20px 28px}
+:root[data-theme] .pj6-dock-foot{padding:12px 20px}
+:root[data-theme] .pj6-dock-head:has(>.pj6-banner){grid-template-columns:minmax(0,1fr) auto;padding-top:0}
+:root[data-theme] .pj6-dock-head>.pj6-banner{grid-area:1/1/2/3;display:block;width:auto;height:72px;min-width:0;margin:0 -14px 12px -20px;border-radius:0}
+:root[data-theme] .pj6-dock-head:has(>.pj6-banner)>h2{grid-area:2/1}
+:root[data-theme] .pj6-dock-head:has(>.pj6-banner)>.pj6-key{grid-area:3/1}
+:root[data-theme] .pj6-dock-head:has(>.pj6-banner)>.pj6-x{grid-area:2/2/4/3;align-self:start}
+:root[data-theme] .pj6-dock-head:has(>.pj6-banner)>:not(.pj6-banner,h2,.pj6-key,.pj6-x){grid-column:1/3}
+
+/* Matrix cells: the shared step cell (v60.css .v6-cell, version 59's tints: done green-light with a check, in
+   progress blue-light, sign-off amber-light, overdue red-light with the days, not started neutral). Here only its
+   size in the narrow summary grid, the current step's ring, and the small keys of the legend. */
+:root[data-theme] .pj6-c.v6-cell{height:24px;padding:0 1px;font-size:11px}
+:root[data-theme] .pj6-c.v6-cell.is-now:not(.is-late){box-shadow:0 0 0 2px var(--panel),0 0 0 3.5px var(--ln-1868DB)}
+:root[data-theme] .pj6-mx-lg .pj6-c.v6-cell{width:14px;height:10px;padding:0;border-radius:3px;cursor:default}
+:root[data-theme] .pj6-mx-lg .pj6-c.v6-cell.is-now{box-shadow:0 0 0 1.5px var(--panel),0 0 0 3px var(--ln-1868DB)}
+
+/* Import plan sheet: version 59's drop zone (dk-drop): panel fill, dashed field line, 36 px blue-light icon tile. */
+:root:root[data-theme] dialog.pj6-import .wb-import>label.pj6-drop{padding:16px 18px;border-color:var(--field-line,var(--ln-B7B9BE));background:var(--panel)}
+:root[data-theme] .pj6-drop-ico{width:36px;height:36px;border:0;background:var(--bg-E9F2FE);color:var(--fg-1868DB)}
+:root[data-theme] .pj6-drop-ico svg{width:20px;height:20px}
+:root[data-theme] .pj6-drop-t>b{font-size:14.5px}
+/* The same banner in the overlay panel of narrow windows (version 59's dialog.dk-peek head: 14 14 12 20). */
+:root:root[data-theme] dialog.pj6-peek .dialog-head:has(>.pj6-banner){grid-template-columns:minmax(0,1fr) auto;padding-top:0}
+:root:root[data-theme] dialog.pj6-peek .dialog-head>.pj6-banner{grid-area:1/1/2/3;display:block;width:auto;height:72px;min-width:0;margin:0 -14px 12px -20px;border-radius:0}
+:root:root[data-theme] dialog.pj6-peek .dialog-head:has(>.pj6-banner)>h2{grid-area:2/1}
+:root:root[data-theme] dialog.pj6-peek .dialog-head:has(>.pj6-banner)>.pj6-key{grid-area:3/1}
+:root:root[data-theme] dialog.pj6-peek .dialog-head:has(>.pj6-banner)>.button{grid-area:2/2/4/3}
+/* The late-start note always has a line of its own under the person (it wrapped under the clipped edge of the row
+   and lost its first characters beside the summary). */
+:root:root[data-theme] .pj6-table .pj6-now-sub>span.soon:not(.pj6-now-who){flex:1 0 100%;margin-left:0}
+:root:root[data-theme] .pj6-table .pj6-now-sub>span.soon:not(.pj6-now-who)::before{content:none}
+
+/* ---------- Round six, owner's direction (w6): Home's language and one measured alignment ----------
+   One soft container (14 px corners, a faint edge, a breath of shadow in light mode). Inside it every block shares one
+   left edge 16 px in: the toolbar, the filter pills, the table's first column. Controls in the toolbar and the pills are
+   32 px and share one centre line. Gaps are 12 px: toolbar, pills, table. The table has a header band and no rules;
+   rows are separated by space and a hover fill. Amber is never a text colour: a due-soon or late-start fact is grey text
+   after an amber dot. */
+/* The shared tokens of v60.css (area 6): Home's radius, edge, light shadow and amber fill. */
+.pj6-page,.pj6-dock,dialog.pj6-peek{--pj6-r:var(--v6-r,14px);--pj6-edge:var(--v6-edge,var(--hair));--pj6-lift:var(--v6-lift,none);--pj6-soon:var(--v6-amber-fill,var(--amber))}
+:root:root[data-theme] .pj6-page>.panel{border:1px solid var(--pj6-edge);border-radius:var(--pj6-r);background:var(--panel);box-shadow:var(--pj6-lift);overflow:clip}
+/* Toolbar: 16 px in, every control 32 px on one centre line. */
+:root:root[data-theme] .pj6-page .pj6-topbar{display:flex;align-items:center;gap:12px;min-height:0;margin:0;padding:16px 16px 0;border:0;border-radius:0;background:none}
+:root:root[data-theme] .pj6-topbar>.bar-left{display:flex;align-items:center;gap:8px;margin:0}
+:root:root[data-theme] .pj6-topbar :is(.search,select.filter){height:32px;min-height:32px;margin:0;box-sizing:border-box}
+:root:root[data-theme] .pj6-topbar>.bar-end{display:inline-flex;align-items:center;height:32px;margin:0 0 0 auto;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+:root:root[data-theme] .pj6-topbar .pj6-bar-end{height:32px}
+:root:root[data-theme] .pj6-topbar .dk-pv{height:32px;box-sizing:border-box}
+/* Filter pills: the shared .v6-fpill (v60.css, equal to Home's .hm6-chip); here only the row's place, 12 px under the
+   toolbar and 16 px in. */
+:root:root[data-theme] .pj6-page .dk-pbar{display:block;margin:0;padding:12px 16px 0}
+.pj6-pills{margin:0;padding:0}
+/* The table, the chart and the summary start 12 px under the pills. */
+:root:root[data-theme] .pj6-page>.panel .pj6-md{margin-top:12px;border-top:0}
+:root:root[data-theme] .pj6-page>.panel #wb-results>.empty,:root:root[data-theme] .pj6-page>.panel #wb-results>.pj6-quiet-box{margin:12px 16px 16px}
+/* Table: a header band, no rules, space between rows, the hover fill. */
+:root:root[data-theme] .pj6-page .pj6-table thead th{height:36px;background:var(--raised);color:var(--muted);font-size:12px;font-weight:500}
+:root:root[data-theme] .pj6-page .pj6-table thead th.v6-rz-cell::after{opacity:0}
+:root:root[data-theme] .pj6-page .pj6-table thead th.v6-rz-cell:hover::after{opacity:1}
+:root:root[data-theme] .pj6-page .pj6-table tbody tr.pj6-row>td{background:transparent}
+:root:root[data-theme] .pj6-page .pj6-table tbody tr.pj6-row:hover>td{background:var(--hover)}
+:root:root[data-theme] .pj6-page .pj6-md.is-open .pj6-table tbody tr.pj6-row.is-sel>td{background:var(--blue-light)}
+/* Overdue is said once: the delivery date in text colour, the days overdue in red under it; the overdue count a red pill. */
+:root:root[data-theme] .pj6-page .pj6-table .pj6-d{color:var(--text);font-weight:400}
+:root:root[data-theme] .pj6-page .pj6-table .pj6-lc{display:inline-flex;font-size:12px;line-height:20px}
+/* Amber as a dot, never as text: late start in the table and the summary, a due date within seven days. */
+:root:root[data-theme] .pj6-table .pj6-now-sub>span.soon:not(.pj6-now-who),
+:root:root[data-theme] .pj6-now-list .due.pj6-late-start,
+:root:root[data-theme] .pj6-st-n.is-soon,
+:root:root[data-theme] .pj6-kf dd small.soon{color:var(--fg-505258);font-weight:400}
+:root:root[data-theme] .pj6-table .pj6-now-sub>span.soon:not(.pj6-now-who)::before,
+:root:root[data-theme] .pj6-now-list .due.pj6-late-start::before,
+:root:root[data-theme] .pj6-st-n.is-soon::before,
+:root:root[data-theme] .pj6-kf dd small.soon::before{content:"";display:inline-block;width:8px;height:8px;margin:0 6px 1px 0;border-radius:50%;background:var(--pj6-soon);vertical-align:middle}
+:root:root[data-theme] .pj6-dot.is-soon{background:var(--pj6-soon)}
+/* The summary beside the table: a card of its own, 12 px under the pills like the table head, 16 px from the panel's
+   right and bottom edges, its cover banner rounded with it. */
+:root:root[data-theme] .pj6-page>.panel .pj6-md.is-open{column-gap:16px}
+:root:root[data-theme] .pj6-page>.panel .pj6-dock{top:60px;max-height:calc(100vh - 76px);margin:0 16px 16px 0;border:1px solid var(--pj6-edge);border-radius:12px;background:var(--panel)}
+:root:root[data-theme] .pj6-page>.panel .pj6-dock-head>.pj6-banner{border-radius:11px 11px 0 0}
+:root:root[data-theme] .pj6-page>.panel .pj6-dock-foot{border-radius:0 0 12px 12px}
+/* The days overdue under the delivery date are the one red word for it. */
+:root:root[data-theme] .pj6-page .pj6-table .pj6-c-due .subline.late{color:var(--fg-AE2E24);font-weight:500}
+/* The late-start line keeps one line beside the summary: the step column takes the dot's width. */
+:root:root[data-theme] .pj6-page .pj6-md.is-open .pj6-table th.pj6-h-now{width:212px}
+/* Project Gantt inside the panel: no box in the box. The legend is a quiet line on the panel's edge, the date row a
+   header band like the table's, rows separated by space; one hairline between the names and the chart. Names read as
+   text; blue only under the pointer and on the chosen project. */
+:root:root[data-theme] .pj6-page>.panel .pj6-md>.dk-tl{border:0;border-radius:0;background:none;box-shadow:none}
+:root:root[data-theme] .pj6-page>.panel .pj6-md>.dk-tl>.dk-tl-legend{min-height:20px;margin:0 0 12px;padding:0 16px;border:0;border-radius:0;background:none}
+:root:root[data-theme] .pj6-page>.panel .pj6-md>.dk-tl .fp-ld-head{background:var(--raised)}
+:root:root[data-theme] .pj6-page>.panel .pj6-md>.dk-tl .fp-ld-head .fp-ld-name{background:var(--raised)}
+:root:root[data-theme] .pj6-page>.panel .pj6-md>.dk-tl .fp-ld-list>.fp-ld-row:hover>.fp-ld-name{background:var(--hover)}
+:root:root[data-theme] .pj6-page .dk-pg-name .text-button{color:var(--text);font-weight:500}
+:root:root[data-theme] .pj6-page .dk-pg-name .text-button:hover,:root:root[data-theme] .pj6-page .pj6-md.is-open .fp-ld-row.is-sel .dk-pg-name .text-button{color:var(--fg-1868DB)}
+/* Team schedule: the same soft container as All projects, the search row inside it 16 px in, the chart flush under it.
+   Work in progress is a soft blue bar with blue text; not started stays the hollow bar; a person's overdue steps in a
+   project are a red pill on the bar (the only red), not a red dot and red text. */
+:root:root[data-theme] .pj6-page>.fp-page{border:1px solid var(--pj6-edge);border-radius:var(--pj6-r);background:var(--panel);box-shadow:var(--pj6-lift);overflow:clip}
+:root:root[data-theme] .pj6-page>.fp-page>.fp-bar-top{display:flex;align-items:center;gap:8px;margin:0;padding:16px 16px 0;border:0;background:none}
+:root:root[data-theme] .pj6-page>.fp-page>.fp-bar-top>:is(.search,select){height:32px;min-height:32px;margin:0;box-sizing:border-box}
+:root:root[data-theme] .pj6-page>.fp-page>.fp-body{margin:12px 0 0;padding:0}
+:root:root[data-theme] .pj6-page>.fp-page>.fp-body>.empty{margin:0 16px 16px}
+:root:root[data-theme] .pj6-page>.fp-page .dk-tl{border:0;border-radius:0;background:none;box-shadow:none}
+:root:root[data-theme] .pj6-page>.fp-page .pj6-md.is-team{column-gap:16px}
+:root:root[data-theme] .pj6-page>.fp-page .dk-tl>.dk-tl-legend{min-height:20px;margin:0 0 12px;padding:0 16px;border:0;border-radius:0;background:none}
+:root:root[data-theme] .pj6-page>.fp-page .dk-tl .fp-ld-head{background:var(--raised)}
+:root:root[data-theme] .pj6-page>.fp-page .dk-tl .fp-ld-head .fp-ld-name{background:var(--raised)}
+:root:root[data-theme] .pj6-page>.fp-page .pj6-dock{top:60px;max-height:calc(100vh - 76px);margin:0 16px 16px 0;border:1px solid var(--pj6-edge);border-radius:12px}
+/* removed 11 December 2026: pale Team schedule bars and red chips; version 59 bars are back (end of file) */
+
+
+
+:root:root[data-theme] .pj6-page>.fp-page{gap:0}
+/* The key matches the bars: in progress is the soft blue bar. */
+:root:root[data-theme] .pj6-page>.fp-page .dk-tl-legend .dk-sw.run{background:var(--blue-light);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--bg-1868DB) 30%,transparent)}
+/* New project (and Edit project): the last row of fields ends 24 px above the actions, as the first starts 24 px under
+   the head (the fields' own 16 px bottom margin had made it 40). */
+:root:root[data-theme] dialog form[data-form=project] .dialog-body{padding-bottom:8px}
+/* Import plan sheet: until a workbook is chosen the dialog holds only the drop area, so it is a compact dialog (it was
+   1080 px wide and 190 px tall); with a workbook it widens for the column mapping and the preview. */
+:root:root[data-theme] dialog.wide.pj6-import:not(:has(.pj6-drop.has-file)){width:min(640px,calc(100% - 34px))}
+:root:root[data-theme] .pj6-now-list .pj6-now-m>.due.pj6-late-start{flex:0 1 auto;min-width:0;white-space:normal}
+@container pj6r (max-width:900px){
+  :root:root[data-theme] .pj6-page .pj6-md.is-open .pj6-table tbody tr.pj6-row.is-sel:not(:hover)>td{background:transparent}
+}
+/* With the summary closed no row is marked as chosen; the step column keeps the late-start line on one line. */
+:root:root[data-theme] .pj6-page .pj6-md:not(.is-open) .pj6-table tbody tr.pj6-row.is-sel:not(:hover){background:transparent}
+:root:root[data-theme] .pj6-page .pj6-md:not(.is-open) .pj6-table tbody tr.pj6-row.is-sel:not(:hover)>td{background:transparent}
+:root:root[data-theme] .pj6-page .pj6-md:not(.is-open) .pj6-table th.pj6-h-now{width:212px}
+:root:root[data-theme] .pj6-page .pj6-md:not(.is-open) .pj6-row.is-sel:not(:hover) .pj6-go:not(:focus-visible){opacity:0}
+
+/* Integration (round six): a step in the person's panel is a name with its count under it; a long name takes two lines
+   and the count never falls out of the clamped box ("Project drawings / 5 WBS flows" was cut at 1280 px). */
+:root:root .pj6-rows .pj6-row-btn>.pj6-item-t{display:flex;flex-direction:column;-webkit-line-clamp:unset}
+:root:root .pj6-rows .pj6-item-t small{margin:0;line-height:16px;white-space:nowrap}
+:root:root:root .pj6-dock-body .pj6-list>li+li{border-top:0;margin-top:2px}
+
+/* ---------- Round six, second fix (owner, message 5): the structure comes back ----------
+   A table has a tinted header band and a hairline between rows; a panel head has a hairline under it; groups have
+   sub-heads. Version 59 and V2 both draw these, so the hairlines removed in the first pass are restored here: the
+   header band of the table and of both charts is closed by a hairline above and below, rows are divided by one
+   hairline, the names column keeps its rule against the chart. No vertical rules between table columns (V2 has none;
+   the header band and the row lines give the columns enough edge). The 12 px gaps of the alignment pass are kept. */
+:root:root[data-theme] .pj6-page #results-projects .pj6-table thead th{border-bottom:1px solid var(--ln-E4E5E7);box-shadow:inset 0 1px 0 var(--ln-E4E5E7)}
+:root:root[data-theme] .pj6-page #results-projects .pj6-table tbody tr.pj6-row+tr.pj6-row>td{border-top:1px solid var(--ln-E4E5E7)}
+:root:root[data-theme] .pj6-page .pj6-md>.dk-tl .fp-ld-head,
+:root:root[data-theme] .pj6-page>.fp-page .dk-tl .fp-ld-head{border-top:1px solid var(--ln-E4E5E7);border-bottom:1px solid var(--ln-E4E5E7)}
+:root:root[data-theme] .pj6-page>.panel .pj6-md>.dk-tl .fp-ld-list>.fp-ld-row+.fp-ld-row{border-top:1px solid var(--ln-E4E5E7)}
+/* The summary's sections (Delivery watch, Designers; a person's projects) are divided by a hairline, as version 59's
+   side panel divides its sections. */
+:root:root[data-theme] .pj6-dock-body>.pk-block+.pk-block,:root:root[data-theme] dialog.pj6-peek .dialog-body>.pk-block+.pk-block{margin-top:16px;border-top:1px solid var(--ln-E4E5E7);padding-top:16px}
+
+/* Round six, message 8: the bar panel states facts as values (a red overdue pill, Next due and its date), no sentence. */
+.pj6-pp-facts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:0 0 16px;font-size:13px;line-height:20px}
+.pj6-pp-kv{display:inline-flex;align-items:baseline;gap:6px;color:var(--muted)}
+.pj6-pp-kv>b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+
+/* ---------- Round six, message 9: display menus ----------
+   Version 59's display menu (v60.js, refine.css) in the toolbars of All projects and Team schedule: the button has
+   the 32 px height of the search box, the status select and the view switch, on the same centre line. */
+:root:root[data-theme] .pj6-page .pj6-dm{flex:none;display:inline-flex;margin:0}
+:root:root[data-theme] .pj6-page .pj6-dm>summary{height:32px;min-height:32px;margin:0;padding:0 12px;box-sizing:border-box;font-size:14px}
+:root:root[data-theme] .pj6-page .pj6-dm>summary>svg{width:16px;height:16px}
+/* A column the person keeps on that the table has no room for is marked in the menu. */
+.pj6-dm .dp-sw.pj6-nofit>span::after{content:attr(data-note);margin-left:8px;font-size:12px;color:var(--muted)}
+/* A column that waits for room is shown again when the person's hidden columns leave room for it. */
+:root:root[data-theme] .pj6-table.pj6-fit-who .pj6-w1,
+:root:root[data-theme] .pj6-table.pj6-fit-ph .pj6-c-ph,:root:root[data-theme] .pj6-table.pj6-fit-ph th.pj6-h-ph,
+:root:root[data-theme] .pj6-table.pj6-fit-sig .pj6-c-sig,:root:root[data-theme] .pj6-table.pj6-fit-sig th.pj6-h-sig,
+:root:root[data-theme] .pj6-md.is-open .pj6-table.pj6-fit-late :is(th.pj6-h-late,td.pj6-c-late){display:table-cell}
+/* Weekends on the time axis: a quiet band behind the bars, as version 59's plan Gantt marks days off. */
+.dk-tl .fp-ld-track>.pj6-we{position:absolute;top:0;bottom:0;background:var(--bg-F8F8F8);pointer-events:none}
+.dk-tl .fp-ld-list .fp-ld-track>.pj6-we{top:-40px;bottom:-40px}
+:root[data-theme=dark] .dk-tl .fp-ld-track>.pj6-we{background:#FFFFFF08}
+/* A narrow toolbar keeps the search box its room: the Display button shows its icon only (the name stays for
+   screen readers). */
+@container pj6b (max-width:780px){
+  :root:root[data-theme] .pj6-page .pj6-dm>summary{width:32px;padding:0;justify-content:center}
+  :root:root[data-theme] .pj6-page .pj6-dm>summary>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+}
+
+/* ---- 11 December 2026, the owner on the Projects Gantt: "proper font and text alignment, formatting the top row" ----
+   The head is two rows of one grid: the years, then the months. Both are small muted labels on the left edge of
+   their column, as the table's head is; the column lines of the chart start under them. */
+.dk-tl-years{position:absolute;left:0;right:0;top:0;height:20px}
+.dk-tl-years>span{position:absolute;top:0;bottom:0;display:flex;align-items:center;padding-left:8px;border-left:1px solid var(--ln-D3D5D9);overflow:hidden}
+.dk-tl-years>span:first-child{border-left:0}
+.dk-tl-years b{font-size:11.5px;line-height:16px;font-weight:600;color:var(--fg-505258);font-variant-numeric:tabular-nums}
+:root[data-theme] .dk-tl-months.has-years{top:20px;height:24px;border-top:1px solid var(--ln-E4E5E7)}
+:root[data-theme] .pj6-page .dk-tl-months b{font-size:12px;font-weight:500;color:var(--fg-292A2E)}
+:root[data-theme] .pj6-page .dk-tl .fp-ld-head .fp-ld-name>span{font-size:12px;font-weight:600;color:var(--fg-505258)}
+/* The legend: the two parts of a bar as two swatches, in the bar's own colours. */
+.dk-tl-legend .dk-sw.pj6-sw-done{width:14px;background:var(--bg-1868DB)}
+.dk-tl-legend .dk-sw.pj6-sw-plan{width:14px;background:color-mix(in srgb,var(--bg-1868DB) 36%,var(--panel))}
+/* The figure after a bar is a number: tabular, the size of the row's small text. What is late follows in regular weight. */
+:root[data-theme] .dk-tl .dk-out.pj6-over>span{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+:root[data-theme] .dk-tl .dk-out.pj6-over>em{font-weight:500}
+/* The summary's designers are a plain list now (the step grid is the project Overview's). */
+.pj6-mx-rows>li .pj6-mx-r>summary{display:block}
+/* Room under the month names for today's marker, so it never sits on a name. */
+:root[data-theme] .dk-tl-scale.is-months:has(.dk-tl-years){height:50px}
+:root[data-theme] .dk-tl-months.has-years{height:22px}
+/* A column that has no room while the summary is open: its row in the Display menu is dimmed; the tooltip says why. */
+:root[data-theme] .pj6-page .pj6-dm .dp-sw.pj6-nofit>span{color:var(--fg-6B6E76)}
+:root[data-theme] .pj6-page .pj6-dm .dp-sw.pj6-nofit :is(.sw,i,.dp-t){opacity:.5}
+/* The summary panel arrives as version 59's side surfaces do, once, when it is opened or a row is chosen. */
+.pj6-page .pj6-dock>.pj6-dock-body{animation:fade-in .16s var(--ease,ease) both}
+@media (prefers-reduced-motion:reduce){.pj6-page .pj6-dock>.pj6-dock-body{animation:none}}
+
+/* ---- 11 December 2026: Projects Gantt with fewer lines; summary panel led by two large figures ---- */
+.pj6-page .dk-tl .dk-tl-line.is-month{border-left-color:var(--ln-E4E5E7,var(--line));opacity:.6}
+.pj6-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.pj6-hs{display:grid;align-content:start;gap:2px;min-width:0;padding:12px 12px 12px;border-radius:10px;background:var(--raised)}
+.pj6-hs>small{font-size:12px;line-height:16px;color:var(--fg-6B6E76)}
+.pj6-hs>b{font-size:26px;line-height:32px;font-weight:650;letter-spacing:-.4px;color:var(--text);font-variant-numeric:tabular-nums}
+.pj6-hs>span{font-size:12px;line-height:16px;color:var(--fg-6B6E76);font-variant-numeric:tabular-nums}
+.pj6-hs>span>i{font-style:normal}
+.pj6-hs>.pj6-st-bar{margin:4px 0 4px}
+.pj6-hs>em{justify-self:start;margin-top:4px;padding:2px 8px;border-radius:10px;background:var(--hover);font-style:normal;font-size:12px;line-height:16px;font-weight:500;color:var(--fg-505258)}
+.pj6-hs>em.is-soon{background:var(--amber-light);color:var(--amber)}
+.pj6-hs.is-late{background:var(--red-light)}
+.pj6-hs.is-late>b{color:var(--danger)}
+.pj6-hs.is-late>em{background:var(--panel);color:var(--danger);font-weight:600}
+.pj6-hero+.pj6-st-ph{margin-top:10px}
+.pj6-hs>span>i:last-child{text-transform:lowercase}
+.pj6-hs>em,.pj6-hs.is-late>em{justify-self:start;margin-top:2px;padding:0;background:none;white-space:nowrap;font-size:12px;font-weight:600}
+.pj6-hs>em.is-soon{background:none}
+
+/* ---- 11 December 2026: Team schedule as version 59 ("just bring back all from ver 59") ----
+   In progress is version 59's solid bar with a white label; overdue work is version 59's red dot in front of the
+   name (the count is in the panel the bar opens and in the tooltip), not a red chip on every bar. */
+:root:root[data-theme] .pj6-page .dk-tl .dk-bar.pj6-tbar>em.pj6-bflag{order:-1;flex:none;width:8px;height:8px;margin:0 6px 0 0;padding:0;border-radius:50%;background:var(--danger);box-shadow:0 0 0 2px #fff;font-size:0;line-height:0;overflow:hidden;opacity:1}
+:root:root[data-theme] .pj6-page .dk-tl .fp-ld-bar.dk-bar.run.pj6-tbar>small{color:#fff;opacity:.82}
+:root:root[data-theme] .pj6-page .dk-tl .dk-out.pj6-over>em{display:inline;height:auto;margin:0;padding:0;border-radius:0;background:none;color:var(--danger);font-size:11.5px;font-weight:500;line-height:22px}
+:root:root:root[data-theme] .pj6-page>.fp-page .dk-tl-legend .dk-sw.run.pj6-sw-solid{background:var(--bg-1868DB,var(--blue));box-shadow:none}
+.dk-tl-legend .pj6-sw-late{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--danger);box-shadow:none}
+.pj6-hs>span,.pj6-hs>span>i{text-transform:lowercase}
+/* Team schedule: Earlier, Today, Later */
+.pj6-tnav{display:inline-flex;align-items:center;gap:4px;margin-right:8px}
+.pj6-tnav .button.icon svg{width:16px;height:16px}
+.pj6-tnav .is-prev svg{transform:rotate(180deg)}
+/* Projects table header: the same field icon and name as the plan Table and the Tasks list */
+.pj6-th{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;vertical-align:middle}
+.pj6-th>svg{flex:none;width:14px;height:14px;color:var(--fg-6B6E76);stroke-width:1.9}
+.pj6-th>span{overflow:hidden;text-overflow:ellipsis}
+:root:root[data-theme] .pj6-table thead th{font-size:12.5px;font-weight:500;color:var(--fg-505258);border-bottom-color:var(--ln-D3D5D9,#D3D5D9)}
+:root:root[data-theme] .pj6-table thead th.pj6-h-late .pj6-th>svg{display:none}
+:root:root:root .pj6-table th.pj6-h-pct{width:118px}
+:root:root:root .pj6-md.is-open .pj6-table th :is(.pj6-th)>svg{display:none}
+@media (max-width:1100px){:root:root:root .pj6-table th .pj6-th>svg{display:none}:root:root:root .pj6-table th.pj6-h-pct{width:92px}}
+
+/* ==== 11 December 2026 (night): step rows in the summary panel ====
+   The name and its due text shared one 177 px line, so both were cut ("Scheme briefi…  Du…"). The name now has the
+   line to itself and wraps; the due text sits under it. */
+:root:root[data-theme] .pj6-steps .wb-node>summary{display:grid;grid-template-columns:14px minmax(0,1fr) 14px;align-items:start;column-gap:8px;row-gap:0;padding:7px 0}
+:root:root[data-theme] .pj6-steps .wb-node>summary>:is(.st-ico,.fp-skip){grid-column:1;grid-row:1;margin-top:2px}
+:root:root[data-theme] .pj6-steps .wb-node>summary>span{grid-column:2;grid-row:1;max-width:none;overflow:visible;white-space:normal;overflow-wrap:anywhere}
+:root:root[data-theme] .pj6-steps .wb-node>summary>small{grid-column:2;grid-row:2;overflow:visible;text-align:left;white-space:normal;line-height:16px}
+:root:root[data-theme] .pj6-steps .wb-node>summary>svg:last-child{grid-column:3;grid-row:1;margin-top:2px}

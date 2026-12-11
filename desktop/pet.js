@@ -4,6 +4,8 @@
 (() => {
   const POLL = 8000;
   const KEY = 'engineering.pet.known.v2.';
+  const ALARM_KEY = 'engineering.pet.alarm-fired.v1.';
+  const alarmFiredMemory = new Set();
   const bubble = document.getElementById('bubble');
   const body = document.getElementById('bubble-body');
   const title = document.getElementById('bubble-title');
@@ -182,6 +184,12 @@
     for (const t of st.personal_tasks || []) if (t.status === 'progress') {
       todos.push({ key: `personal:${t.id}`, kind:'personal', id:t.id, icon:'临', label:t.title, meta:'个人临时任务', due:t.due_at });
     }
+    const files=st.file_reviews ?? Object.values(st.file_boards||{}).flat().flatMap(frame=>frame.files);
+    for(const f of files){
+      if(f.drawing_id || f.handler_id!==st.user.id)continue;
+      const stage=({checking:'待标准化',reviewing:'待审核',approving:'待批准'})[f.stage]||'待处理';
+      todos.push({key:`file:${f.id}:${f.version}:${f.stage}`,kind:'file',id:f.id,icon:'文',label:f.filename,meta:`${stage} · ${projectName(f.project_id)}`,due:''});
+    }
     for (const pack of st.sets || []) {
       if (pack.current_assignee_id !== st.user.id) continue;
       todos.push({ key: `set:${pack.id}:${pack.status}:${pack.revision}`, kind: 'set', id: pack.id, icon: '包',
@@ -191,6 +199,12 @@
       if (drawing.set_id || drawing.current_assignee_id !== st.user.id) continue;
       todos.push({ key: `drawing:${drawing.id}:${drawing.status}:${drawing.version}`, kind: 'drawing', id: drawing.id, icon: '图',
         label: drawing.title || drawing.code || '未命名图纸', meta: projectName(drawing.project_id), due: '' });
+    }
+    const now=Date.now(),windowMs=10*60*1000;
+    for(const alarm of st.overview_prefs?.alarms||[]){
+      const at=new Date(alarm.at).getTime();
+      if(Number.isFinite(at)&&at>now&&at-now<=windowMs)todos.push({key:`alarm:${alarm.id}`,kind:'alarm',id:alarm.id,icon:'钟',
+        label:alarm.label||'工作闹钟',meta:'工作闹钟 · 即将提醒',due:alarm.at});
     }
     todos.sort((a, b) => (b.returnedAt || '').localeCompare(a.returnedAt || '') || (a.due || '9999').localeCompare(b.due || '9999'));
     return todos;
@@ -206,6 +220,13 @@
   }
   function saveKnown(set) {
     try { localStorage.setItem(KEY + view.user.id, JSON.stringify([...set])); } catch (error) { /* 无痕模式忽略 */ }
+  }
+  function alarmFired(userId){
+    try{const value=JSON.parse(localStorage.getItem(ALARM_KEY+userId)||'[]');return new Set([...alarmFiredMemory,...(Array.isArray(value)?value:[])]);}catch(error){return new Set(alarmFiredMemory);}
+  }
+  function saveAlarmFired(userId,ids){
+    for(const id of ids)alarmFiredMemory.add(id);
+    try{localStorage.setItem(ALARM_KEY+userId,JSON.stringify([...ids].slice(-100)));}catch(error){/* 无痕模式忽略 */}
   }
 
   /* ---------- 渲染 ---------- */
@@ -238,7 +259,8 @@
       : view.todos;
     const list = ordered.slice(0, 3);
     const rest = ordered.length - list.length;
-    title.textContent = view.fresh.length ? `${view.fresh.length} 条新的待办` : `我的待办 ${view.todos.length} 项`;
+    const alarmFresh=view.todos.some(item=>item.kind==='alarm'&&freshKeys.has(item.key));
+    title.textContent = alarmFresh ? '工作闹钟即将响起' : view.fresh.length ? `${view.fresh.length} 条新的待办` : `我的待办 ${view.todos.length} 项`;
     dot.style.background = view.fresh.length ? '#a72835' : '#1c55cb';
     body.innerHTML = list.length
       ? list.map((item) => `<div class="todo ${item.kind === 'set' ? 'pack' : ''}">
@@ -375,15 +397,20 @@
     renderBadge();
     const keys = new Set(view.todos.map((item) => item.key));
     view.fresh = view.fresh.filter(key=>keys.has(key));
-    const fresh = first ? [] : view.todos.filter((item) => !view.known.has(item.key));
+    const fresh = first ? [] : view.todos.filter((item) => item.kind!=='alarm'&&!view.known.has(item.key));
+    const fired=alarmFired(view.user.id), alarmDue=view.todos.filter(item=>item.kind==='alarm'&&!fired.has(item.id));
+    for(const item of alarmDue)fired.add(item.id);
+    if(alarmDue.length)saveAlarmFired(view.user.id,fired);
     view.known = keys;
     saveKnown(keys);
-    if (fresh.length) {
+    if (fresh.length || alarmDue.length) {
       flashPet();
-      openBubble(fresh.map((item) => item.key));
-      callApi('alert', {
-        title: fresh[0].returnedAt ? '跨组派工已退回' : `新的${({personal:'临时任务',task:'任务',set:'图纸包',drawing:'图纸',dispatch:'跨组派工'})[fresh[0].kind]}待办`,
-        body: fresh.length === 1 ? `${fresh[0].label}${fresh[0].meta ? ` · ${fresh[0].meta}` : ''}` : `${fresh[0].label} 等 ${fresh.length} 项`,
+      view.fresh=[...fresh.map(item=>item.key),...alarmDue.map(item=>item.key)];
+      openBubble(view.fresh);
+      if(alarmDue.length)callApi('alert',{title:'工作闹钟提醒',body:alarmDue.length===1?`${alarmDue[0].label} · 预定时间将在 10 分钟内到达`:`${alarmDue[0].label} 等 ${alarmDue.length} 个工作闹钟将在 10 分钟内到达`});
+      if(fresh.length)callApi('alert',{
+        title:fresh[0].returnedAt?'跨组派工已退回':`新的${({personal:'临时任务',task:'任务',set:'图纸包',drawing:'图纸',file:'项目文件',dispatch:'跨组派工'})[fresh[0].kind]}待办`,
+        body:fresh.length===1?`${fresh[0].label}${fresh[0].meta?` · ${fresh[0].meta}`:''}`:`${fresh[0].label} 等 ${fresh.length} 项`,
       });
     } else if (view.open) {
       renderBubble();

@@ -9,6 +9,7 @@ import logging
 from logging.handlers import RotatingFileHandler
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from ipaddress import ip_address
 import json
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlsplit
@@ -25,8 +26,10 @@ import tempfile
 import uuid
 
 import workflow as wf
+import project_files
+from host_monitor import HostMonitor
+from department_stamp.app.settings import position_label
 import pet_skins
-import library
 MODULE_ERRORS = {}
 
 
@@ -56,66 +59,88 @@ agreements=optional_module('agreements')
 
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get('DESK_DATA') or ROOT/'data').resolve()
-BRAND_TYPES = {'.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp'}
-
-
-def brand_logo():
-    """单位标志：把 brand-logo.svg（或 .png、.jpg、.webp）放在数据目录或程序目录里，顶栏和登录页就显示它；没放就显示文字。
-
-    标志是单位自己的图形，程序里不带，也不自己画一个相近的。
-    """
-    for folder in (DATA, ROOT):
-        for suffix, mime in BRAND_TYPES.items():
-            path = folder / f'brand-logo{suffix}'
-            if path.is_file() and 0 < path.stat().st_size <= 512 * 1024:
-                return path, mime
-    return None
 # 通用图检索是另一台机器上的独立服务，它自带 X-Frame-Options: DENY，浏览器不允许嵌入。
 # 这里只做只读转发，把这个头摘掉，工作台里就能直接看。
 GENERAL_DRAWINGS = os.environ.get('GENERAL_DRAWINGS_URL', 'http://10.1.15.111:8787').rstrip('/')
 PROXY_PREFIX = '/tools'
 ASSETS = {'/': ('index.html', 'text/html; charset=utf-8'),
           '/index.html': ('index.html', 'text/html; charset=utf-8'),
+          '/favicon.ico': ('desktop/icon.ico', 'image/x-icon'),
           '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
+          '/project-files.js': ('project-files.js', 'text/javascript; charset=utf-8'),
+          '/workbook-preview.js': ('workbook-preview.js', 'text/javascript; charset=utf-8'),
+          '/worksheet-worker.js': ('worksheet-worker.js', 'text/javascript; charset=utf-8'),
+          '/sheetjs-0.20.3.min.js': ('sheetjs-0.20.3.min.js', 'text/javascript; charset=utf-8'),
           '/signing.js': ('signing.js', 'text/javascript; charset=utf-8'),
           '/overview.js': ('overview.js', 'text/javascript; charset=utf-8'),
-          '/views.js': ('views.js', 'text/javascript; charset=utf-8'),
-          '/project.js': ('project.js', 'text/javascript; charset=utf-8'),
-          '/dash.js': ('dash.js', 'text/javascript; charset=utf-8'),
-          '/cover.js': ('cover.js', 'text/javascript; charset=utf-8'),
-          '/hover.js': ('hover.js', 'text/javascript; charset=utf-8'),
-          '/thread.js': ('thread.js', 'text/javascript; charset=utf-8'),
-          '/custom.js': ('custom.js', 'text/javascript; charset=utf-8'),
-          '/fun.js': ('fun.js', 'text/javascript; charset=utf-8'),
-          '/fun.css': ('fun.css', 'text/css; charset=utf-8'),
-          '/covers.css': ('covers.css', 'text/css; charset=utf-8'),
+          '/wbs.js': ('wbs.js', 'text/javascript; charset=utf-8'),
+          '/wbs-import.js': ('wbs-import.js', 'text/javascript; charset=utf-8'),
+          '/wbs.css': ('wbs.css', 'text/css; charset=utf-8'),
           '/overview.css': ('overview.css', 'text/css; charset=utf-8'),
-          # 界面细化：对比度、字号、表格、概览布局等，在原有样式之上生效。
-          '/refine.css': ('refine.css', 'text/css; charset=utf-8'),
-          '/plan.css': ('plan.css', 'text/css; charset=utf-8'),
-          '/plan.js': ('plan.js', 'text/javascript; charset=utf-8'),
-          '/work.css': ('work.css', 'text/css; charset=utf-8'),
-          '/work.js': ('work.js', 'text/javascript; charset=utf-8'),
-          '/desk.css': ('desk.css', 'text/css; charset=utf-8'),
-          '/desk.js': ('desk.js', 'text/javascript; charset=utf-8'),
-          '/theme.js': ('theme.js', 'text/javascript; charset=utf-8'),
-          '/theme.css': ('theme.css', 'text/css; charset=utf-8'),
           '/review': ('review.html', 'text/html; charset=utf-8'),
           '/review.js': ('review.js', 'text/javascript; charset=utf-8'),
           '/review.css': ('review.css', 'text/css; charset=utf-8'),
           '/review-icons.svg': ('review-icons.svg', 'image/svg+xml'),
           '/styles.css': ('styles.css', 'text/css; charset=utf-8'),
+          '/refine.css': ('refine.css', 'text/css; charset=utf-8'),
+          '/covers.css': ('covers.css', 'text/css; charset=utf-8'),
+          '/fun.css': ('fun.css', 'text/css; charset=utf-8'),
+          '/theme.css': ('theme.css', 'text/css; charset=utf-8'),
+          '/plan.css': ('plan.css', 'text/css; charset=utf-8'),
+          '/work.css': ('work.css', 'text/css; charset=utf-8'),
+          '/desk.css': ('desk.css', 'text/css; charset=utf-8'),
+          '/v60.css': ('v60.css', 'text/css; charset=utf-8'),
+          '/i18n-en.js': ('i18n-en.js', 'text/javascript; charset=utf-8'),
+          '/i18n-v2.js': ('i18n-v2.js', 'text/javascript; charset=utf-8'),
+          '/i18n.js': ('i18n.js', 'text/javascript; charset=utf-8'),
+          '/v60-kit.js': ('v60-kit.js', 'text/javascript; charset=utf-8'),
+          '/fun.js': ('fun.js', 'text/javascript; charset=utf-8'),
+          '/theme.js': ('theme.js', 'text/javascript; charset=utf-8'),
+          '/v60.js': ('v60.js', 'text/javascript; charset=utf-8'),
+          '/v60-projects.css': ('v60-projects.css', 'text/css; charset=utf-8'),
+          '/v60-project.css': ('v60-project.css', 'text/css; charset=utf-8'),
+          '/v60-sheet.css': ('v60-sheet.css', 'text/css; charset=utf-8'),
+          '/v60-home.css': ('v60-home.css', 'text/css; charset=utf-8'),
+          '/v60-wbs.css': ('v60-wbs.css', 'text/css; charset=utf-8'),
+          '/i18n-v60.js': ('i18n-v60.js', 'text/javascript; charset=utf-8'),
+          '/i18n-v60-projects.js': ('i18n-v60-projects.js', 'text/javascript; charset=utf-8'),
+          '/i18n-v60-project.js': ('i18n-v60-project.js', 'text/javascript; charset=utf-8'),
+          '/i18n-v60-sheet.js': ('i18n-v60-sheet.js', 'text/javascript; charset=utf-8'),
+          '/i18n-v60-home.js': ('i18n-v60-home.js', 'text/javascript; charset=utf-8'),
+          '/v60-projects.js': ('v60-projects.js', 'text/javascript; charset=utf-8'),
+          '/v60-project.js': ('v60-project.js', 'text/javascript; charset=utf-8'),
+          '/v60-sheet.js': ('v60-sheet.js', 'text/javascript; charset=utf-8'),
+          '/v60-home.js': ('v60-home.js', 'text/javascript; charset=utf-8'),
+          '/v60-model.js': ('v60-model.js', 'text/javascript; charset=utf-8'),
+          '/v60-members.js': ('v60-members.js', 'text/javascript; charset=utf-8'),
+          '/v60-plan.js': ('v60-plan.js', 'text/javascript; charset=utf-8'),
+          '/v60-tasks.js': ('v60-tasks.js', 'text/javascript; charset=utf-8'),
+          '/i18n-v60-plan.js': ('i18n-v60-plan.js', 'text/javascript; charset=utf-8'),
+          '/i18n-v60-tasks.js': ('i18n-v60-tasks.js', 'text/javascript; charset=utf-8'),
+          '/v60-plan.css': ('v60-plan.css', 'text/css; charset=utf-8'),
+          '/v60-tasks.css': ('v60-tasks.css', 'text/css; charset=utf-8'),
+          '/v60-taskflow.js': ('v60-taskflow.js', 'text/javascript; charset=utf-8'),
+          '/v60-taskflow.css': ('v60-taskflow.css', 'text/css; charset=utf-8'),
+          '/i18n-v60-taskflow.js': ('i18n-v60-taskflow.js', 'text/javascript; charset=utf-8'),
           '/join': ('join.html', 'text/html; charset=utf-8'),
           '/join.html': ('join.html', 'text/html; charset=utf-8'),
           '/join.js': ('join.js', 'text/javascript; charset=utf-8'),
-          # 界面语言切换：脚本与英文词典。
-          '/i18n.js': ('i18n.js', 'text/javascript; charset=utf-8'),
-          '/i18n-en.js': ('i18n-en.js', 'text/javascript; charset=utf-8'),
           # 桌面外壳的桌宠页：与主站同源，直接复用登录 Cookie。
           '/pet': ('desktop/pet.html', 'text/html; charset=utf-8'),
           '/pet.js': ('desktop/pet.js', 'text/javascript; charset=utf-8')}
-MATCH = re.compile(r'^/api/(projects|members|tasks|drawings|sets)/([1-9][0-9]{0,14})(?:/(submit|revise|decision|stamp|progress|reconvert|versions/([1-9][0-9]{0,14})/file))?$')
+MATCH = re.compile(r'^/api/(projects|members|tasks|drawings|sets)/([1-9][0-9]{0,14})(?:/(upload|submit|revise|decision|stamp|progress|reconvert|signature-positions|versions/([1-9][0-9]{0,14})/file))?$')
 JOB_MATCH = re.compile(r'^/api/stamp-jobs/([0-9a-f]{12})$')
+PLAN_SHEET = re.compile(r'/api/projects/([1-9][0-9]{0,14})/sheet((?:/[a-z0-9]+)*)')
+PLAN_MILES = re.compile(r'/api/projects/([1-9][0-9]{0,14})/milestones((?:/[0-9]+)?)')
+PLAN_BRANCHES = re.compile(r'/api/projects/([1-9][0-9]{0,14})/branches((?:/[0-9]+)?)')
+PLAN_DATES = re.compile(r'/api/projects/([1-9][0-9]{0,14})/plan-dates')
+PROJECT_FILES = re.compile(r'/api/projects/([1-9][0-9]{0,14})/file-cards(?:/(owners|groups|dfmea|upload|[1-9][0-9]{0,14})(?:/versions/([1-9][0-9]{0,14}))?)?')
+FILE_GROUP = re.compile(r'/api/projects/([1-9][0-9]{0,14})/file-cards/groups/([1-9][0-9]{0,14})')
+FILE_REVIEW = re.compile(r'/api/projects/([1-9]\d{0,14})/file-cards/([1-9]\d{0,14})/(submit|decision)')
+BATCH_SUBMIT = re.compile(r'/api/projects/([1-9]\d{0,14})/file-cards/batch-submit')
+PARTIAL_CARD = re.compile(r'/api/projects/([1-9]\d{0,14})/file-cards/([1-9]\d{0,14})/versions/([1-9]\d{0,14})/changes/(auto|plan|apply)')
+CONTROLLED_CARD = re.compile(r'/api/projects/([1-9]\d{0,14})/file-cards/([1-9]\d{0,14})/versions/([1-9]\d{0,14})/controlled\.pdf')
+CARD_PREVIEW = re.compile(r'/api/projects/([1-9]\d{0,14})/file-cards/([1-9]\d{0,14})/versions/([1-9]\d{0,14})/preview(?:/([1-9]\d{0,5}))?')
 BUNDLE_MATCH = re.compile(r'^/api/sets/([1-9][0-9]{0,14})/bundle(\.pdf)?$')
 PDF_MATCH = re.compile(r'^/api/drawings/([1-9][0-9]{0,14})/(?:versions/([1-9][0-9]{0,14})/(file|pdf|pages/([1-9][0-9]{0,4}))|stamped\.pdf)$')
 COOKIE = 'engineering_session'
@@ -127,8 +152,43 @@ STAMP_JOBS = {}
 STAMP_JOB_LIMIT = 40
 UPLOAD_SLOTS=threading.BoundedSemaphore(4)
 STAMP_SLOTS=threading.BoundedSemaphore(2)
+STAMP_PREVIEWS=threading.BoundedSemaphore(3)
 BUNDLE_LOCKS = [threading.Lock() for _ in range(8)]
 LOGGER=logging.getLogger('desk')
+
+
+def stamp_request(data):
+    wf.require(data.get('layout') in ('department-v1.4', 'department-position-v1'), '盖章规则已更新，请刷新工作台后确认逐页双章。')
+    wf.require(data['layout'] != 'department-position-v1' or 'position' in data, '请选择盖章位置。')
+    position = data.get('position', 'configured')
+    try:
+        position_label(position)
+    except ValueError as exc:
+        raise wf.Problem(str(exc)) from exc
+    day = datetime.now().date()
+    return (f'YZ-{day:%Y%m%d}-{uuid.uuid4().hex[:16].upper()}',
+            wf.text(data, 'note', '盖章说明', 2000), day.isoformat(), position)
+
+
+def seal_approved_sheet(location, user, drawing_id, version, reference, note, day, position, package=None):
+    with wf.database(location) as db:
+        drawing = wf.view_drawing(db, user, drawing_id)
+        wf.require(drawing['can_stamp'], '仅指定内勤可为待盖章图纸盖章。', 403)
+        wf.require(drawing['version'] == version, '图纸版本已变化，请刷新。', 409)
+        wf.require_complete_signatures(db, drawing_id, version)
+        row = db.execute('SELECT signed_pdf, sign_rev FROM drawing_versions WHERE drawing_id=? AND version=?',
+                         (drawing_id, version)).fetchone()
+        wf.require(row and row['signed_pdf'], '当前版本缺少已审签 PDF。', 409)
+        edition=project_files.drawing_edition(db,drawing_id,version,releasing=True)
+    try:
+        stamped, receipt = converter.stamp(row['signed_pdf'], day, position,edition=edition)
+    except (converter.Failure, OSError, TimeoutError) as exc:
+        raise wf.Problem(f'自动盖章失败：{exc}', 409) from exc
+    with wf.database(location, write=True) as db:
+        if package:
+            wf.require(wf.one(db, 'drawing_sets', package[0])['revision'] == package[1], '作业期间图纸包已变化。', 409)
+        wf.require(wf.signature_revision(db, drawing_id, version) == row['sign_rev'], '审签记录已变化，请重新盖章。', 409)
+        wf.record_stamp(db, user, drawing_id, dict(version=version, reference=reference, note=note), stamped, receipt)
 
 
 def local_addresses():
@@ -242,11 +302,11 @@ def approve_with_pdf(location, user, kind, item, data):
         plans = []
         for sheet in sheets:
             key = (sheet['id'],sheet['version'])
-            plans.append((key,wf.signature_entries(db,*key,images=True),wf.signature_revision(db,*key)))
+            plans.append((key,sheet['code'],sheet['checker_id'],wf.signature_entries(db,*key,images=True),wf.signature_revision(db,*key)))
         db.execute('ROLLBACK TO preview_decision')
     with tempfile.TemporaryDirectory(prefix='desk-approval-') as scratch:
         staged=[]
-        for key,entries,revision in plans:
+        for key,code,checker,entries,revision in plans:
             with wf.database(location) as db:
                 row=db.execute("SELECT pdf,pdf_pages FROM drawing_versions WHERE drawing_id=? AND version=? AND pdf_state='ready'",key).fetchone()
             wf.require(row and row['pdf'] and row['pdf_pages']>0,'缺少可审签的 PDF，请先转换或退回设计师补交。',409)
@@ -255,20 +315,27 @@ def approve_with_pdf(location, user, kind, item, data):
             except Exception as exc:
                 raise wf.Problem(f'岗位签章未生成：{exc}',409) from exc
             placements=info.get('placed',[])
-            needed = {'checking':{'check'}, 'reviewing':{'design','check','review'},'approving':set(wf.SIGN_ROLES)}[data['stage']]
+            needed = {'checking':('check',), 'reviewing':('design','check','review'),'approving':wf.SIGN_ROLES}[data['stage']]
+            if checker is None:
+                needed=tuple(role for role in needed if role!='check')
             hits={(hit['role'],hit['page']) for hit in placements if hit['role'] not in ('review','approve') or hit.get('seal') or hit.get('ink')}
-            wf.require(all((role,page) in hits for role in needed for page in range(row['pdf_pages'])), '有页面缺少签字栏、签名或岗位章，请退回修正图框。',409)
+            missing = info.get('missing') or []
+            for page in range(row['pdf_pages']):
+                for role in needed:
+                    if (role,page) not in hits:
+                        reason = next((m['reason'] for m in missing if m['page']==page and m['role']==role), '签名或岗位章未写入')
+                        raise wf.Problem(f'图纸 {code} V{key[1]} 第 {page+1} 页的{wf.SIGN_ROLE_NAMES[role]}栏：{reason}。',409)
             actual = {p['page']:p.get('box') for p in placements if p['role']==wf.SIGN_BY_STAGE[data['stage']] and p.get('ink')==data['signature_key']}
             wf.require([actual.get(n) for n in range(row['pdf_pages'])]==data['signature_sheets'][str(key[0])]['pages'], '本次签名未逐页写入指定位置。',409)
             path=Path(scratch)/f'{key[0]}.pdf'
             path.write_bytes(signed)
-            staged.append((key,revision,path,placements,hashlib.sha256(row['pdf']).digest()))
+            staged.append((key,revision,path,placements,missing,hashlib.sha256(row['pdf']).digest()))
         with wf.database(location,write=True) as db:
             result=apply(db)
-            for key,revision,path,placements,digest in staged:
+            for key,revision,path,placements,missing,digest in staged:
                 row=db.execute("SELECT pdf FROM drawing_versions WHERE drawing_id=? AND version=? AND pdf_state='ready'",key).fetchone()
                 wf.require(row and row[0] and hashlib.sha256(row[0]).digest()==digest and wf.signature_revision(db,*key)==revision,'签章期间图纸或岗位已变化。',409)
-                wf.set_signed_pdf(db,*key,path.read_bytes(),revision,json.dumps(placements),'[]')
+                wf.set_signed_pdf(db,*key,path.read_bytes(),revision,json.dumps(placements),json.dumps(missing))
                 wf.apply_signature_places(db,*key,placements)
             return result
 
@@ -340,6 +407,7 @@ def _sign_lock(drawing_id, version):
 class LocalServer(ThreadingHTTPServer):
     request_queue_size = 256
     def __init__(self, address, db_path, demo, allow_lan=False):
+        self.monitor = None
         self.db_path = db_path
         self.demo = demo
         self.allow_lan = allow_lan
@@ -365,6 +433,15 @@ class Handler(BaseHTTPRequestHandler):
     def log_request(self, code='-', size='-'):
         LOGGER.info('%s %s %s',self.command,urlsplit(self.path).path,code)
 
+    def workstation_kind(self):
+        # This label describes a direct connection. It never grants permissions.
+        if any(key in self.headers for key in ('Forwarded', 'X-Forwarded-For', 'X-Real-IP')):
+            return 'client'
+        peer = self.client_address[0]
+        if ip_address(peer).is_loopback or peer == self.connection.getsockname()[0]:
+            return 'lan-host' if self.server.allow_lan else 'local-host'
+        return 'client'
+
     def reply(self, status, body, mime, headers=()):
         self.head_only(status, mime, len(body), headers)
         if self.command != 'HEAD':
@@ -374,9 +451,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header('Content-Type', mime)
         self.send_header('Content-Length', str(length))
-        # 默认不缓存；个别地址带版本号的资源（项目封面）自己给了缓存头，就用它的。
-        if not any(name.lower() == 'cache-control' for name, _ in headers):
-            self.send_header('Cache-Control', 'no-store')
+        self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Referrer-Policy', 'same-origin')
         self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'")
@@ -481,6 +556,8 @@ class Handler(BaseHTTPRequestHandler):
         content_type = self.headers.get('Content-Type', '')
         wf.require(not content_type.lower().startswith('multipart/'),
                    '页面脚本版本过旧，请按 Ctrl+F5 强制刷新后重新上传。', 415)
+        note = unquote(self.headers.get('X-Note', ''))
+        wf.require(len(note) <= 2000, '提交说明过长。')
         raw = self.headers.get('X-Filename', '')
         wf.require(0 < len(raw) <= 4096, '缺少图纸文件名。')
         filename = unquote(raw)
@@ -507,22 +584,25 @@ class Handler(BaseHTTPRequestHandler):
             raise
         finally:
             self.connection.settimeout(30)
-        note = unquote(self.headers.get('X-Note', ''))
-        wf.require(len(note) <= 2000, '提交说明过长。')
         return filename, target, note
 
     @contextmanager
-    def uploaded(self):
+    def staged_upload(self):
         """Read the upload and always remove the temp file afterwards."""
         wf.require(UPLOAD_SLOTS.acquire(timeout=5),'上传繁忙，请稍后重试。',503)
         try:
             filename, path, note = self.read_upload()
             try:
-                yield filename, path.read_bytes(), note, path
+                yield filename, path, note
             finally:
                 path.unlink(missing_ok=True)
         finally:
             UPLOAD_SLOTS.release()
+
+    @contextmanager
+    def uploaded(self):
+        with self.staged_upload() as (filename,path,note):
+            yield filename,path.read_bytes(),note,path
 
     def shell_version(self):
         """给桌面外壳比对版本用：业务和页面都在这台服务器上，改完刷新就生效；
@@ -548,6 +628,16 @@ class Handler(BaseHTTPRequestHandler):
         return self.reply(200, target.read_bytes(), mime)
 
     def request(self):
+        monitor = self.server.monitor
+        if monitor and not monitor.enter_request():
+            return self.respond({'error': '服务器正在重启，请稍后重试。'}, 503)
+        try:
+            return self.handle_workbench_request()
+        finally:
+            if monitor:
+                monitor.leave_request()
+
+    def handle_workbench_request(self):
         try:
             host = self.headers.get('Host', '')
             wf.require(host in self.server.allowed_hosts, '仅接受本机地址请求。', 403)
@@ -558,10 +648,6 @@ class Handler(BaseHTTPRequestHandler):
                 if not (ROOT / filename).is_file():
                     raise wf.Problem('页面资源尚未就绪。', 503)
                 return self.reply(200, (ROOT / filename).read_bytes(), mime)
-            if method in ('GET', 'HEAD') and path == '/brand-logo':
-                found = brand_logo()
-                wf.require(found, '没有放置单位标志。', 404)
-                return self.reply(200, found[0].read_bytes(), found[1])
             if method in ('GET', 'HEAD') and path == '/api/shell-version':
                 return self.shell_version()
             if method in ('GET', 'HEAD') and path.startswith('/pet-assets/'):
@@ -598,6 +684,8 @@ class Handler(BaseHTTPRequestHandler):
         cookies = self.cookies()
         token = cookies.get(COOKIE)
         user = wf.session_user(db, token)
+        if user and self.server.monitor:
+            self.server.monitor.seen(token)
         if not user and self.server.demo and not token and not cookies.get(DEMO_PAUSE):
             return wf.one(db, 'members', 1)
         return user
@@ -609,6 +697,8 @@ class Handler(BaseHTTPRequestHandler):
         location = self.server.db_path
         with wf.database(location) as db:
             user = self.current_user(db)
+            if path.startswith('/api/taskx/'):
+                import task_extras; return task_extras.handle(self, method, path, user, location)
             if path.startswith('/api/agreements'):
                 wf.require('agreements' not in MODULE_ERRORS,MODULE_ERRORS.get('agreements',''),503)
                 return self.agreements_api(method, path, user, db)
@@ -616,8 +706,11 @@ class Handler(BaseHTTPRequestHandler):
                 demo_users = wf.catalog(db, True, True) if demo else []
                 result = {'user': wf.public_member(user, True) if user else None, 'demo': demo,
                           'demoUsers': demo_users, 'demoPassword': wf.DEMO_PASSWORD if demo else None,
-                          'passwordless': wf.PASSWORDLESS, 'brand': int(brand_logo()[0].stat().st_mtime) if brand_logo() else 0,
+                          'passwordless': wf.PASSWORDLESS,
+                          'workstation': self.workstation_kind(),
                           'limits': {'file': wf.MAX_FILE, 'batch': wf.MAX_BATCH}}
+                if self.server.monitor and ip_address(self.client_address[0]).is_loopback:
+                    result['host_monitor_pid'] = os.getpid()
             elif path == '/api/converter' and method == 'GET':
                 wf.require(user, '请先登录。', 401)
                 # 中望机械 / 电气共用一套 COM 注册，列表由转换内核实际检测后给出。
@@ -626,6 +719,11 @@ class Handler(BaseHTTPRequestHandler):
                 wf.require(user, '请先登录。', 401)
                 payload = self.read_api(db, user, path)
                 result, headers = payload[0], payload[1]
+                if isinstance(result,sqlite3.Blob):
+                    with result:
+                        self.head_only(200,payload[2] if len(payload)>2 else 'application/octet-stream',len(result),headers)
+                        shutil.copyfileobj(result,self.wfile,256*1024)
+                    return
                 if isinstance(result, Path):
                     mime = payload[2] if len(payload) > 2 else 'application/octet-stream'
                     return self.reply_file(200, result, mime, headers, payload[3] if len(payload)>3 else None)
@@ -651,9 +749,131 @@ class Handler(BaseHTTPRequestHandler):
                     headers = self.session_headers(paused=demo)
                 else:
                     wf.require(wf.one(db, 'members', uid)['active'], '账号已停用。',403)
-                    headers = self.session_headers(wf.start_session(db, uid, token))
+                    new_token = wf.start_session(db, uid, token)
+                    headers = self.session_headers(new_token)
+                    if self.server.monitor:
+                        self.server.monitor.seen(new_token)
             return self.respond({'ok': True}, headers=headers)
         wf.require(user, '请先登录。', 401)
+        if method=='POST' and path in ('/api/wbs/preview','/api/wbs/import','/api/wbs/update'):
+            import wbs
+            data=self.read_json(limit=4*1024*1024)
+            with wf.database(location,write=True) as db:
+                actor=self.current_user(db)
+                wf.require(actor and actor['active'],'请重新登录。',401)
+                result=wbs.mutate(db,actor,data) if path.endswith('/update') else wbs.import_rows(db,actor,data,path.endswith('/import'))
+            return self.respond(result)
+        sheet=PLAN_SHEET.fullmatch(path)
+        if sheet and method!='GET':
+            import plan_sheet
+            data={} if method=='DELETE' else self.read_json(limit=1024*1024)
+            with wf.database(location,write=True) as db:
+                actor=self.current_user(db)
+                wf.require(actor and actor['active'],'请重新登录。',401)
+                result=plan_sheet.write(db,actor,int(sheet[1]),method,sheet[2],data)
+            return self.respond(result)
+        miles=PLAN_MILES.fullmatch(path)
+        if miles and method!='GET':
+            import plan_miles
+            data={} if method=='DELETE' else self.read_json(limit=64*1024)
+            with wf.database(location,write=True) as db:
+                actor=self.current_user(db)
+                wf.require(actor and actor['active'],'请重新登录。',401)
+                result=plan_miles.write(db,actor,int(miles[1]),method,miles[2],data)
+            return self.respond(result)
+        branches=PLAN_BRANCHES.fullmatch(path)
+        if branches and method!='GET':
+            import plan_branches
+            data={} if method=='DELETE' else self.read_json(limit=64*1024)
+            with wf.database(location,write=True) as db:
+                actor=self.current_user(db)
+                wf.require(actor and actor['active'],'请重新登录。',401)
+                result=plan_branches.write(db,actor,int(branches[1]),method,branches[2],data)
+            return self.respond(result)
+        moved=PLAN_DATES.fullmatch(path)
+        if moved and method=='POST':
+            import plan_dates
+            data=self.read_json(limit=256*1024)
+            with wf.database(location,write=True) as db:
+                actor=self.current_user(db)
+                wf.require(actor and actor['active'],'请重新登录。',401)
+                result=plan_dates.write(db,actor,int(moved[1]),data)
+            return self.respond(result)
+        partial=PARTIAL_CARD.fullmatch(path)
+        if method=='POST' and partial:
+            project,file_id,version=map(int,partial.groups()[:3])
+            with wf.database(location) as db:
+                project_files.partial_base(db,user,project,file_id,version)
+            targets=None
+            if partial[4]=='apply':
+                try: targets=json.loads(self.headers.get('X-Page-Targets',''))
+                except ValueError: raise wf.Problem('变更页对应关系无效。')
+                wf.require(isinstance(targets,list),'请选择每页对应的位置。')
+            with self.staged_upload() as (filename,source,_note):
+                result=project_files.partial_upload(location,user,project,file_id,version,filename,source,targets,partial[4]=='auto')
+            return self.respond(result)
+        batch = BATCH_SUBMIT.fullmatch(path)
+        if method == 'POST' and batch:
+            project = int(batch[1])
+            query = parse_qs(urlsplit(self.path).query)
+            data = self.read_json()
+            data.update(owner=query.get('owner',[''])[0], category=query.get('category',[''])[0],
+                        group=query.get('group',[''])[0] or None)
+            with wf.database(location,write=True) as db:
+                result = project_files.batch_submit(db,user,project,data)
+            for item in result['submitted']:
+                if item.get('drawing_id'):
+                    self.queue_preview(location,item['drawing_id'],item['drawing_version'],item['filename'])
+            return self.respond(result)
+        review = FILE_REVIEW.fullmatch(path)
+        if method=='POST' and review:
+            project,file_id = int(review[1]),int(review[2])
+            data = self.read_json()
+            with wf.database(location,write=True) as db:
+                change = project_files.submit if review[3]=='submit' else project_files.decide
+                result = change(db,user,project,file_id,data)
+            if result.get('drawing_id'):
+                self.queue_preview(location,result['drawing_id'],result['drawing_version'],result['filename'])
+            return self.respond(result)
+        group_route = FILE_GROUP.fullmatch(path)
+        if method=='DELETE' and group_route:
+            query=parse_qs(urlsplit(self.path).query)
+            owner=wf.ident(query.get('owner',[''])[0],'设计人员')
+            with wf.database(location,write=True) as db:
+                result=project_files.delete_group(db,user,int(group_route[1]),int(group_route[2]),owner)
+            return self.respond(result)
+        cards = PROJECT_FILES.fullmatch(path)
+        if method=='DELETE' and cards and cards[3] and cards[2].isdecimal():
+            with wf.database(location,write=True) as db:
+                result = project_files.delete_draft(db,user,*map(int,cards.groups()))
+            return self.respond(result)
+        if method == 'POST' and cards and not cards[3]:
+            project = int(cards[1])
+            if cards[2]=='dfmea':
+                data=self.read_json()
+                with wf.database(location,write=True) as db:
+                    result=project_files.set_dfmea(db,user,project,data)
+                return self.respond(result)
+            if cards[2] == 'groups':
+                data = self.read_json()
+                with wf.database(location,write=True) as db:
+                    group = project_files.create_group(db,user,project,data)
+                return self.respond({'id':group})
+            if cards[2] == 'upload':
+                query = parse_qs(urlsplit(self.path).query)
+                def param(key): return query.get(key,[''])[0]
+                owner = wf.ident(param('owner'),'设计人员')
+                group = wf.ident(param('group'),'图纸类型',optional=True)
+                file_id = wf.ident(param('file'),'文件',optional=True)
+                version = wf.ident(param('version'),'文件版本') if file_id else 0
+                with wf.database(location) as db:
+                    project_files.require_upload(db,user,project,owner,param('category'),file_id)
+                with self.staged_upload() as (filename, source, _note):
+                    with wf.database(location,write=True) as db:
+                        result = project_files.save(db,user,project,owner,param('category'),group,file_id,version,filename,source)
+                if Path(filename).suffix.lower()=='.dwg':
+                    converter.enqueue_card_preview(location,result['id'],result['version'])
+                return self.respond(result)
         if method == 'POST' and path == '/api/pets/import':
             wf.require(pet_skins.DOWNLOADS.acquire(blocking=False), '桌宠导入队列繁忙，请稍后重试。', 503)
             try:
@@ -661,48 +881,21 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 pet_skins.DOWNLOADS.release()
             return self.respond(result)
-        thread = re.fullmatch(r'/api/tasks/([1-9][0-9]{0,14})/(comments|files)(?:/([1-9][0-9]{0,14}))?', path)
-        if thread and method == 'POST' and thread[2] == 'files' and not thread[3]:
-            with wf.database(location) as db:
-                wf.view_task(db, user, int(thread[1]))
-            with self.uploaded() as (filename, contents, _note, _path):
-                with wf.database(location, write=True) as db:
-                    result = wf.add_task_file(db, user, int(thread[1]), filename, contents)
-            return self.respond(result)
-        if thread and method == 'DELETE' and thread[3]:
-            with wf.database(location, write=True) as db:
-                result = (wf.delete_task_comment if thread[2] == 'comments' else wf.delete_task_file)(db, user, int(thread[1]), int(thread[3]))
-            return self.respond(result)
-        plan_files = re.fullmatch(r'/api/plan/([1-9][0-9]{0,14})/files(?:/([1-9][0-9]{0,14}))?', path)
-        if plan_files and method == 'POST' and not plan_files[2]:
-            with wf.database(location) as db:
-                wf.plan_card(db, user, int(plan_files[1]), write=True)
-            with self.uploaded() as (filename, contents, _note, _path):
-                with wf.database(location, write=True) as db:
-                    result = wf.plan_file_add(db, user, int(plan_files[1]), filename, contents)
-            return self.respond(result)
-        if plan_files and method == 'DELETE' and plan_files[2]:
-            with wf.database(location, write=True) as db:
-                result = wf.plan_file_delete(db, user, int(plan_files[1]), int(plan_files[2]))
-            return self.respond(result)
         match = MATCH.fullmatch(path)
-        if method == 'POST' and match and match[1] == 'drawings' and match[3] in ('submit', 'revise'):
+        if method == 'POST' and match and match[1] == 'drawings' and match[3] == 'submit':
+            wf.require(self.headers.get_content_type() == 'application/json', '请刷新工作台，先上传预览，再提交输出文件。', 409)
+        if method == 'POST' and match and match[1] == 'drawings' and match[3] in ('upload', 'revise'):
             drawing_id = int(match[2])
-            base_version = None
-            if match[3] == 'revise':
-                base_version = wf.ident(parse_qs(urlsplit(self.path).query).get('version', [''])[0], '退回版本')
+            current = parse_qs(urlsplit(self.path).query).get('version', [''])[0]
+            wf.require(re.fullmatch(r'0|[1-9][0-9]{0,14}', current), '请打开当前图纸后上传。', 409)
             with wf.database(location) as db:
                 allowed = wf.view_drawing(db, user, drawing_id)
                 wf.require(allowed['can_submit'] or allowed['can_reupload'], '当前身份无法提交此图纸。', 403)
             with self.uploaded() as (filename, contents, note, _path):
                 with wf.database(location, write=True) as db:
-                    version = wf.submit_drawing(db, user, drawing_id, filename, contents, note, returned_version=base_version)
-            ready, reason = converter.file_available(filename)
-            if ready:
-                converter.enqueue(drawing_id, version)
-            else:
-                with wf.database(location, write=True) as db:
-                    wf.set_version_pdf(db, drawing_id, version, 'failed', error=f'本机未就绪：{reason}')
+                    version = wf.upload_drawing(db, user, drawing_id, filename, contents, note, expected_version=int(current), returned=match[3]=='revise')
+                    project_files.check_production(db,allowed['project_id'],user['id'],'drawings')
+            self.queue_preview(location,drawing_id,version,filename)
             return self.respond({'ok': True, 'version': version})
         if method == 'POST' and path == '/api/drawings/batch':
             return self.batch_upload(user, location)
@@ -714,7 +907,7 @@ class Handler(BaseHTTPRequestHandler):
             with wf.database(location,write=True) as db:
                 result = wf.save_personal_signature(db,user['id'],png)
             return self.respond(result)
-        data = self.read_json(2 * 1024 * 1024) if markup or (match and match[3]=='decision') or path.endswith('/cover') else self.read_json()
+        data = self.read_json(2 * 1024 * 1024) if markup or (match and match[3]=='decision') else self.read_json()
         if method == 'POST' and markup:
             with wf.database(location,write=True) as db:
                 result = wf.markup_page(db,user,*map(int,markup.groups()),data=data)
@@ -731,28 +924,18 @@ class Handler(BaseHTTPRequestHandler):
             with wf.database(location, write=True) as db:
                 db.execute('UPDATE members SET pet_size=? WHERE id=? AND active=1 AND pet_size<>?', (size,user['id'],size))
             return self.respond({'size': size})
-        cosign = False
+        if method=='POST' and match and match[1]=='drawings' and match[3]=='signature-positions':
+            with wf.database(location,write=True) as db:
+                result=wf.repair_design_signature_positions(db,user,int(match[2]),data)
+            return self.respond(result)
         if method=='POST' and match and match[1] in ('drawings','sets') and match[3]=='decision' and data.get('decision')=='approve':
-            # 会签人通过只记入流转记录，不在图框里签名，所以不走下面的签章流程。
-            with wf.database(location) as db:
-                cosign = wf.is_cosign(db, match[1], int(match[2]), user)
-        if method=='POST' and match and match[1] in ('drawings','sets') and match[3]=='decision' and data.get('decision')=='approve' and not cosign:
             wf.require(STAMP_SLOTS.acquire(timeout=5),'签章队列繁忙，请稍后重试。',503)
             try:
                 result = approve_with_pdf(location,user,match[1],int(match[2]),data)
             finally:
                 STAMP_SLOTS.release()
             return self.respond(result)
-        if thread and method == 'POST' and thread[2] == 'comments' and not thread[3]:
-            with wf.database(location, write=True) as db:
-                result = wf.add_task_comment(db, user, int(thread[1]), data)
-            return self.respond(result)
-        cover_match=re.fullmatch(r'/api/projects/([1-9][0-9]{0,14})/cover',path)
-        if method=='POST' and cover_match:
-            with wf.database(location,write=True) as db:
-                result=wf.set_project_cover(db,user,int(cover_match[1]),data)
-            return self.respond(result)
-        action_match=re.fullmatch(r'/api/(drawings|sets|tasks)/([1-9][0-9]*)/(annotations|issue|receive|return|nudge|link)',path)
+        action_match=re.fullmatch(r'/api/(drawings|sets|tasks)/([1-9][0-9]*)/(annotations|issue|receive|return)',path)
         if method=='POST' and action_match:
             kind,record_id,action=action_match.groups()
             with wf.database(location,write=True) as db:
@@ -782,6 +965,8 @@ class Handler(BaseHTTPRequestHandler):
                 result = wf.change_password(db, user, data)
             elif method == 'PATCH' and path == '/api/overview/preferences':
                 result = wf.save_overview_prefs(db, user, data)
+            elif method == 'PATCH' and (step := re.fullmatch(r'/api/projects/([1-9][0-9]{0,14})/designers/([1-9][0-9]{0,14})/schedule/([a-z][a-z0-9_]*)',path)):
+                result = project_files.save_step_date(db,self.current_user(db),int(step[1]),int(step[2]),step[3],data)
             elif method == 'POST' and path == '/api/projects':
                 result = {'id': wf.save_project(db, user, data)}
             elif method == 'POST' and path == '/api/tasks':
@@ -796,46 +981,10 @@ class Handler(BaseHTTPRequestHandler):
                 result = wf.acknowledge_dispatch(db, user, int(request_match[1]))
             elif method == 'POST' and path == '/api/drawings':
                 result = {'id': wf.create_drawing(db, user, data)}
+                project_files.check_production(db,int(data['project_id']),user['id'],'drawings')
             elif method == 'POST' and path == '/api/sets/prepare':
                 result = wf.prepare_folder(db, user, data)
-            elif method == 'POST' and (draft_match := re.fullmatch(r'/api/drawings/([1-9][0-9]{0,14})/discard', path)):
-                result = wf.draft_discard(db, user, int(draft_match[1]))
-            elif method == 'POST' and path == '/api/plan':
-                result = wf.plan_add(db, user, data)
-            elif method == 'POST' and (plan_match := re.fullmatch(r'/api/projects/([1-9][0-9]{0,14})/plan', path)):
-                result = wf.plan_setup(db, user, int(plan_match[1]), data)
-            elif method == 'POST' and (plan_match := re.fullmatch(r'/api/projects/([1-9][0-9]{0,14})/flow', path)):
-                result = wf.plan_flow_save(db, user, int(plan_match[1]), data)
-            elif method == 'POST' and (plan_match := re.fullmatch(r'/api/projects/([1-9][0-9]{0,14})/plan-(tasks|layout)', path)):
-                result = (wf.plan_tasks_make if plan_match[2] == 'tasks' else wf.plan_layout)(db, user, int(plan_match[1]), data)
-            elif method == 'POST' and (plan_match := re.fullmatch(r'/api/plan/([1-9][0-9]{0,14})/restore', path)):
-                result = wf.plan_restore(db, user, int(plan_match[1]), data)
-            elif method == 'POST' and (plan_match := re.fullmatch(r'/api/plan-notes/([1-9][0-9]{0,14})/reopen', path)):
-                result = wf.plan_note_reopen(db, user, int(plan_match[1]))
-            elif method == 'POST' and (plan_match := re.fullmatch(r'/api/projects/([1-9][0-9]{0,14})/milestones', path)):
-                result = wf.plan_milestone_save(db, user, data, project_id=int(plan_match[1]))
-            elif method in ('PATCH', 'DELETE') and (plan_match := re.fullmatch(r'/api/milestones/([1-9][0-9]{0,14})', path)):
-                result = wf.plan_milestone_delete(db, user, int(plan_match[1])) if method == 'DELETE' else wf.plan_milestone_save(db, user, data, milestone_id=int(plan_match[1]))
-            elif method == 'POST' and path == '/api/plan-standard':
-                result = wf.plan_standard_save(db, user, data)
-            elif method == 'POST' and path == '/api/plan-templates':
-                result = wf.plan_template_create(db, user, data)
-            elif method == 'PATCH' and (plan_match := re.fullmatch(r'/api/plan-templates/([a-z][a-z0-9]{0,15})', path)):
-                result = wf.plan_template_patch(db, user, plan_match[1], data)
-            elif method == 'DELETE' and (plan_match := re.fullmatch(r'/api/plan-templates/([a-z][a-z0-9]{0,15})', path)):
-                result = wf.plan_template_delete(db, user, plan_match[1], data)
-            elif method == 'POST' and (plan_match := re.fullmatch(r'/api/plan-templates/([a-z][a-z0-9]{0,15})/restore', path)):
-                result = wf.plan_template_restore(db, user, plan_match[1])
-            elif method in ('PATCH', 'DELETE') and (plan_match := re.fullmatch(r'/api/plan/([1-9][0-9]{0,14})', path)):
-                result = wf.plan_delete(db, user, int(plan_match[1])) if method == 'DELETE' else wf.plan_update_card(db, user, int(plan_match[1]), data)
-            elif method == 'POST' and (plan_match := re.fullmatch(r'/api/plan/([1-9][0-9]{0,14})/(action|body|notes)', path)):
-                handler = {'action': wf.plan_action, 'body': wf.plan_body, 'notes': wf.plan_note_add}[plan_match[2]]
-                result = handler(db, user, int(plan_match[1]), data)
-                result = result if isinstance(result, dict) else {'id': result}
-            elif method == 'POST' and (plan_match := re.fullmatch(r'/api/plan-notes/([1-9][0-9]{0,14})/close', path)):
-                result = wf.plan_note_close(db, user, int(plan_match[1]), data)
-            elif method == 'DELETE' and (plan_match := re.fullmatch(r'/api/plan-notes/([1-9][0-9]{0,14})', path)):
-                result = wf.plan_note_delete(db, user, int(plan_match[1]))
+                project_files.check_production(db,int(data['project_id']),user['id'],'drawings')
             elif match:
                 kind, item, action, _ = match.groups()
                 record_id = int(item)
@@ -847,23 +996,26 @@ class Handler(BaseHTTPRequestHandler):
                     result = wf.delete_member(db, user, record_id)
                 elif method == 'DELETE' and action is None and kind == 'projects':
                     result = wf.delete_project(db, user, record_id, data)
-                elif method == 'DELETE' and action is None and kind == 'tasks':
-                    result = wf.delete_task(db, user, record_id)
                 elif method == 'PATCH' and kind == 'projects' and action is None:
                     result = {'id': wf.save_project(db, user, data, record_id)}
                 elif method == 'PATCH' and kind == 'members' and action is None:
                     result = wf.update_member(db, user, record_id, data)
                 elif method == 'PATCH' and kind == 'projects' and action == 'progress':
-                    result = {'id': record_id, 'progress': wf.set_project_progress(db, user, record_id, data)}
+                    wf.require(wf.can_view_project(db,user,record_id),'记录不存在或不可访问。',404)
+                    raise wf.Problem('项目进度已按文件卡片自动计算，请刷新工作台。',409)
                 elif method == 'PATCH' and kind == 'tasks' and action is None:
                     wf.update_task(db, user, record_id, data)
                 elif method == 'PATCH' and kind == 'drawings' and action is None:
                     result = {'id': wf.update_drawing(db, user, record_id, data)}
                 elif method == 'POST' and kind == 'drawings' and action == 'decision':
-                    result = wf.decide_drawing(db, user, record_id, data)
+                    wf.decide_drawing(db, user, record_id, data)
+                elif method == 'POST' and kind == 'drawings' and action == 'submit':
+                    wf.submit_output(db, user, record_id, data.get('version'), wf.text(data,'note','提交说明',2000),data)
+                    project_files.check_production(db,wf.one(db,'drawings',record_id)['project_id'],user['id'],'drawings')
                 elif method == 'POST' and kind == 'sets' and action == 'submit':
                     result = {'ok': True, 'count': wf.submit_set(db, user, record_id,
-                                                                wf.text(data, 'note', '提交说明', 2000), data.get('token'), data.get('revision'))}
+                                                                wf.text(data, 'note', '提交说明', 2000), data.get('token'), data.get('revision'),data)}
+                    project_files.check_production(db,wf.one(db,'drawing_sets',record_id)['project_id'],user['id'],'drawings')
                 elif method == 'POST' and kind == 'sets' and action == 'decision':
                     result = wf.decide_set(db, user, record_id, data)
                 else:
@@ -877,8 +1029,8 @@ class Handler(BaseHTTPRequestHandler):
         query = parse_qs(urlsplit(self.path).query)
         pick = lambda name: (query.get(name) or [''])[0]  # noqa: E731 - tiny local helper
         people = {'checker_id': pick('checker'), 'reviewer_id': pick('reviewer'),
-                  'approver_id': pick('approver'), 'stamper_id': pick('stamper'), 'task_id': pick('task')}
-        project_id = pick('project')
+                  'approver_id': pick('approver'), 'stamper_id': pick('stamper')}
+        project_id = wf.ident(pick('project'), '项目')
         folder = unquote(self.headers.get('X-Folder', ''))
         # The top folder is the package: every sheet dropped with it is reviewed together.
         root = unquote(self.headers.get('X-Root', ''))
@@ -886,6 +1038,8 @@ class Handler(BaseHTTPRequestHandler):
         with self.uploaded() as (filename, contents, note, _path):
             with wf.database(location, write=True) as db:
                 outcome = wf.batch_upload(db, user, project_id, filename, contents, note, folder, people, root, pick('batch'))
+                if outcome['action'] not in ('skipped','unchanged'):
+                    project_files.check_production(db,project_id,user['id'],'drawings')
                 if root and outcome['action'] in ('created','versioned','unchanged'):
                     row = db.execute('SELECT received FROM folder_uploads WHERE set_id=?', (outcome['set_id'],)).fetchone()
                     received = json.loads(row[0]); received[f'{wf.clean_folder(folder)}/{wf.clean_upload_name(filename)}'] = outcome['drawing_id']
@@ -916,52 +1070,21 @@ class Handler(BaseHTTPRequestHandler):
     def stamp_drawing(self, drawing_id, user, data, location):
         """Embed the seal before opening the write transaction, so the DB stays free."""
         version = wf.ident(data.get('version'), '图纸版本')
-        pdf, geometry = None, None
         with wf.database(location) as db:
             drawing = wf.view_drawing(db, user, drawing_id)
             wf.require(drawing['can_stamp'], '仅待盖章状态的指定盖章人可以登记。', 403)
             wf.require(not drawing['set_id'],'包内图纸请使用整包盖章。',409)
             wf.require(drawing['version'] == version, '版本已变化，请刷新。', 409)
-        # 章要盖在签好名的图纸上，所以先取带签名的版本。
-        pdf = ensure_signed_pdf(location, drawing_id, version)
-        wf.require(pdf,'当前版本没有可盖章的 PDF。',409)
-        with wf.database(location) as db:
-            wf.require_complete_signatures(db,drawing_id,version)
-        stamped = None
-        if pdf is not None:
-            page = data.get('page')
-            if not isinstance(page, int) or isinstance(page, bool) or page < 0:
-                raise wf.Problem('请选择盖章页码。')
-            try:
-                geometry = {'page': page, 'x': float(data.get('x')), 'y': float(data.get('y')),
-                            'size': float(data.get('size'))}
-            except (TypeError, ValueError):
-                raise wf.Problem('印章位置无效，请重新放置。')
-            try:
-                stamped = converter.stamp(pdf, page, geometry['x'], geometry['y'], geometry['size'])
-            except converter.Failure as exc:
-                raise wf.Problem(f'盖章失败：{exc}', 500)
-            except Exception as exc:  # noqa: BLE001 - keep the API contract predictable
-                print(f'Stamp failed: {type(exc).__name__}: {exc}', file=sys.stderr)
-                raise wf.Problem('电子盖章处理失败，图纸仍在待盖章。', 500)
-        with wf.database(location, write=True) as db:
-            wf.record_stamp(db, user, drawing_id, data, stamped, geometry if stamped else None)
-        return self.respond({'ok': True, 'stamped': stamped is not None})
+        reference, note, day, position = stamp_request(data)
+        wf.require(STAMP_SLOTS.acquire(blocking=False), '盖章队列繁忙，请稍后重试。', 503)
+        try:
+            seal_approved_sheet(location, user, drawing_id, version, reference, note, day, position)
+        finally:
+            STAMP_SLOTS.release()
+        return self.respond({'ok': True, 'stamped': True, 'reference': reference})
 
     def stamp_scope(self, kind, scope_id, user, data, location):
         """Seal every sheet that already cleared review — one package, one click."""
-        reference = wf.text(data, 'reference', '盖章凭据', 120, True)
-        note = wf.text(data, 'note', '盖章说明', 2000)
-        pages = data.get('pages', 'all')
-        wf.require(pages in ('all', 'first', 'last'), '请选择盖章页码。')
-        try:
-            size = float(data.get('size', 0.16))
-            centre_x = float(data.get('x', 0.82))
-            centre_y = float(data.get('y', 0.86))
-        except (TypeError, ValueError):
-            raise wf.Problem('印章大小或位置无效。')
-        wf.require(wf.SEAL_MIN <= size <= wf.SEAL_MAX, '印章大小超出允许范围。')
-        wf.require(0.0 <= centre_x <= 1.0 and 0.0 <= centre_y <= 1.0, '印章位置无效。')
         with wf.database(location) as db:
             if kind == 'sets':
                 package = wf.one(db, 'drawing_sets', scope_id)
@@ -976,6 +1099,9 @@ class Handler(BaseHTTPRequestHandler):
                 wf.require(wf.can_view_project(db, user, scope_id), '记录不存在或不可访问。', 404)
                 targets = [d for d in wf.stamp_targets(db, project_id=scope_id)
                            if not d['set_id'] and wf.permissions_drawing(d, user, project)['can_stamp']]
+                if 'versions' in data:
+                    wf.require(data['versions'] == {str(d['id']): d['version'] for d in targets},
+                               '待盖图纸清单或版本已变化，请刷新项目后重新确认。', 409)
                 label = f"{project['code']} · {project['name']}"
         wf.require(targets, '没有处于待盖章状态、且由你负责盖章的图纸。', 409)
         # 还在转换的图纸此刻盖不上章，静默跳过会交回一批没章的文件，宁可让盖章人稍等。
@@ -983,25 +1109,25 @@ class Handler(BaseHTTPRequestHandler):
         wf.require(not readiness['converting'],
                    f'还有 {len(readiness["converting"])} 张图纸正在转换，转完才能整包盖章，请稍后重试。', 409)
         wf.require(not readiness['without_pdf'],'有图纸缺少 PDF，请先处理，再整批盖章。',409)
-        job = self.start_stamp_job(location, user, targets, reference, note, pages, size, label,
-                                   centre_x, centre_y, scope_id if kind=='sets' else None, data.get('revision'))
+        reference, note, day, position = stamp_request(data)
+        job = self.start_stamp_job(location, user, targets, reference, note, day, position, label,
+                                   scope_id if kind=='sets' else None, data.get('revision'))
         return self.respond({'ok': True, 'job': job, 'count': len(targets),
                              'without_pdf': len(readiness['without_pdf'])})
 
     @staticmethod
-    def start_stamp_job(location, user, targets, reference, note, pages, size, label,
-                        centre_x=0.82, centre_y=0.86,set_id=None, revision=None):
+    def start_stamp_job(location, user, targets, reference, note, day, position, label, set_id=None, revision=None):
         job = {'id': uuid.uuid4().hex[:12], 'state': 'running', 'label': label, 'total': len(targets),
                'done': 0, 'stamped': 0, 'registered': 0, 'failed': [], 'started_at': wf.now(),
                'bundle': None, 'set_id': set_id, 'project_id': targets[0]['project_id'], 'revision': revision,
-               'zone': {'x': centre_x, 'y': centre_y, 'size': size}}
+               'reference': reference, 'position': position}
         wf.require(STAMP_SLOTS.acquire(blocking=False),'盖章队列繁忙，请稍后重试。',503)
         def persist():
             with wf.database(location,write=True) as db:
                 db.execute('INSERT OR REPLACE INTO stamp_jobs VALUES (?,?,?)',(job['id'],user['id'],json.dumps(job,ensure_ascii=False)))
         def run():
             try:
-                Handler.stamp_worker(job,location,user,targets,reference,note,pages,size,centre_x,centre_y,persist)
+                Handler.stamp_worker(job,location,user,targets,reference,note,day,persist)
             except Exception as exc:
                 job['state']='failed'; job['failed'].append({'message':str(exc)[:200]})
             finally:
@@ -1020,29 +1146,14 @@ class Handler(BaseHTTPRequestHandler):
         return job
 
     @staticmethod
-    def stamp_worker(job, location, user, targets, reference, note, pages, size,
-                     centre_x=0.82, centre_y=0.86,persist=lambda:None):
+    def stamp_worker(job, location, user, targets, reference, note, day, persist):
         """Embed the seal sheet by sheet, committing each one so progress is visible."""
         for target in targets:
             drawing_id = target['id']
             try:
-                with wf.database(location) as db:
-                    row = db.execute('SELECT d.version,d.code FROM drawings d WHERE d.id=?',
-                                     (drawing_id,)).fetchone()
-                wf.require(row is not None, '图纸不存在。', 404)
-                wf.require(row['version']==target['version'],'图纸版本已变化。',409)
-                # 先拿带签名的版本，章盖在签名之后，两者都留在同一份 PDF 里。
-                pdf = ensure_signed_pdf(location, drawing_id, row['version'])
-                stamped, geometry = None, None
-                if pdf:
-                    stamped = converter.stamp(pdf, pages, centre_x, centre_y, size)
-                    geometry = {'page': 0, 'x': centre_x, 'y': centre_y, 'size': size}
-                data = {'reference': reference, 'note': note, 'version': row['version']}
-                with wf.database(location, write=True) as db:
-                    if job.get('set_id'):
-                        wf.require(wf.one(db,'drawing_sets',job['set_id'])['revision']==job['revision'],'作业期间图纸包已变化。',409)
-                    wf.record_stamp(db, user, drawing_id, data, stamped, geometry)
-                job['stamped' if stamped is not None else 'registered'] += 1
+                package = (job['set_id'], job['revision']) if job.get('set_id') else None
+                seal_approved_sheet(location, user, drawing_id, target['version'], reference, note, day, job['position'], package)
+                job['stamped'] += 1
             except Exception as exc:  # noqa: BLE001 - one bad sheet must not stop the package
                 job['failed'].append({'id': drawing_id, 'code': target.get('code') or '',
                                       'message': str(exc)[:200]})
@@ -1077,7 +1188,7 @@ class Handler(BaseHTTPRequestHandler):
             wf.require(wf.can_view_project(db, user, project_id), '项目不存在或不可访问。', 404)
             stored = agreements.load(db, project_id)
             return self.respond({'project_id': project_id, 'kinds': kinds, **stored})
-        wf.require(parts[0].isascii() and parts[0].isdigit(), '地址不对。', 404)
+        wf.require(parts[0].isdigit(), '地址不对。', 404)
         project_id = int(parts[0])
         wf.require(wf.can_view_project(db, user, project_id), '项目不存在或不可访问。', 404)
         action = parts[1] if len(parts) > 1 else ''
@@ -1101,7 +1212,6 @@ class Handler(BaseHTTPRequestHandler):
         if action == 'files' and len(parts) > 2:
             wf.require(method == 'DELETE', '不支持的操作。', 405)
             wf.require(parts[2].isdigit(), '地址不对。', 404)
-            wf.require(wf.one(db, 'projects', project_id)['status'] != 'closed', '项目已归档，不可修改。', 409)
             with wf.database(self.server.db_path, write=True) as wdb:
                 agreements.delete_file(wdb, project_id, int(parts[2]))
                 files = agreements.list_files(wdb, project_id)
@@ -1163,7 +1273,76 @@ class Handler(BaseHTTPRequestHandler):
                                  'updated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S')})
         raise wf.Problem('不支持的请求方式。', 405)
 
+    def queue_preview(self,location,drawing_id,version,filename):
+        ready, reason = converter.file_available(filename)
+        if ready:
+            converter.enqueue(drawing_id,version)
+        else:
+            with wf.database(location,write=True) as db:
+                wf.set_version_pdf(db,drawing_id,version,'failed',error=f'本机未就绪：{reason}')
+
     def read_api(self, db, user, path):
+        sheet = PLAN_SHEET.fullmatch(path)
+        if sheet:
+            import plan_sheet
+            return plan_sheet.read(db,user,int(sheet[1]),sheet[2],parse_qs(urlsplit(self.path).query)), ()
+        miles = PLAN_MILES.fullmatch(path)
+        if miles:
+            import plan_miles
+            return plan_miles.read(db,user,int(miles[1]),miles[2]), ()
+        branches = PLAN_BRANCHES.fullmatch(path)
+        if branches:
+            import plan_branches
+            return plan_branches.read(db,user,int(branches[1]),branches[2]), ()
+        preview = CARD_PREVIEW.fullmatch(path)
+        if preview:
+            project,file_id,version=map(int,preview.groups()[:3])
+            filename,blob = project_files.download(db,user,project,file_id,version,preview=True)
+            with blob:
+                contents=blob.read()
+            try:
+                if not filename.lower().endswith('.pdf'):
+                    filename,contents=converter.preview_document(filename,contents)
+                wf.require(contents.startswith(b'%PDF-'),'此文件没有有效的 PDF 预览。',422)
+                key=converter.page_key(self.server.db_path,file_id,version,
+                                       'card-'+hashlib.sha256(contents).hexdigest()[:20])
+                folder=converter.PAGES / key
+                if not (folder/'page-0001.png').is_file():
+                    converter.ensure_pages(contents,key)
+            except converter.Failure as exc:
+                raise wf.Problem(f'文件预览生成失败：{exc}',422) from exc
+            if preview[4]:
+                target=folder / f'page-{int(preview[4]):04d}.png'
+                wf.require(target.is_file(),'页码不存在。',404)
+                return target,(), 'image/png'
+            pages=[]
+            for image in converter.page_files(key):
+                with image.open('rb') as handle:
+                    handle.seek(16)
+                    pages.append([int.from_bytes(handle.read(4),'big'),int.from_bytes(handle.read(4),'big')])
+            return {'pages':pages,'edition':project_files.card_edition(db,file_id,version)},()
+        controlled = CONTROLLED_CARD.fullmatch(path)
+        if controlled:
+            filename,blob = project_files.download(db,user,*map(int,controlled.groups()),controlled=True)
+            return blob,[('Content-Disposition',self.disposition('attachment',filename))], 'application/pdf'
+        cards = PROJECT_FILES.fullmatch(path)
+        if cards:
+            project = int(cards[1])
+            if cards[2]=='owners' and not cards[3]:
+                return {'owners':project_files.owners(db,user,project)}, ()
+            if not cards[2]:
+                selected = parse_qs(urlsplit(self.path).query).get('owner',[None])[0]
+                return project_files.overview(db,user,project,selected), ()
+            if cards[2].isdecimal():
+                file_id = int(cards[2])
+                if not cards[3]:
+                    return {'versions':project_files.history(db,user,project,file_id)}, ()
+                filename,blob = project_files.download(db,user,project,file_id,int(cards[3]))
+                return blob, [('Content-Disposition',self.disposition('attachment',filename))]
+            raise wf.Problem('文件地址不存在。',404)
+        catalog = re.fullmatch(r'/api/drawings/([1-9]\d{0,14})/versions/([1-9]\d{0,14})/sheets', path)
+        if catalog:
+            return wf.review_sheets(db,user,*map(int,catalog.groups())), ()
         if path=='/api/me/signature':
             return wf.personal_signature(db,user['id']), ()
         markup = MARKUP_MATCH.fullmatch(path)
@@ -1177,29 +1356,6 @@ class Handler(BaseHTTPRequestHandler):
                              (user['id'],skin[1])).fetchone()
             wf.require(row, '桌宠素材不存在。', 404)
             return row['atlas'], (), 'image/webp'
-        cover = re.fullmatch(r'/api/projects/([1-9][0-9]{0,14})/cover', path)
-        if cover:
-            kind, blob = wf.project_cover(db, user, int(cover[1]))
-            # 地址里带着封面的版本号，换了封面地址就变，所以可以让浏览器一直缓存。
-            return blob, [('Cache-Control', 'private, max-age=31536000, immutable')], kind
-        thread = re.fullmatch(r'/api/tasks/([1-9][0-9]{0,14})/(thread|files/([1-9][0-9]{0,14}))', path)
-        if thread and thread[2] == 'thread':
-            return wf.task_thread(db, user, int(thread[1])), ()
-        if thread:
-            name, blob = wf.task_file(db, user, int(thread[1]), int(thread[3]))
-            # 附件一律按下载处理，不在本站页面里直接打开，免得别人传来的网页文件在这里运行。
-            return blob, [('Content-Disposition', Handler.disposition('attachment', name))], 'application/octet-stream'
-        plan_read = re.fullmatch(r'/api/plan/([1-9][0-9]{0,14})(?:/files/([1-9][0-9]{0,14}))?', path)
-        if plan_read and plan_read[2]:
-            name, blob = wf.plan_file(db, user, int(plan_read[1]), int(plan_read[2]))
-            return blob, [('Content-Disposition', Handler.disposition('attachment', name))], 'application/octet-stream'
-        if plan_read:
-            return wf.plan_detail(db, user, int(plan_read[1])), ()
-        if path == '/api/library':
-            return library.listing(), ()
-        if path == '/api/library/file':
-            data, name, kind, inline = library.read(parse_qs(urlsplit(self.path).query).get('path', [''])[0])
-            return data, [('Content-Disposition', Handler.disposition('inline' if inline else 'attachment', name))], kind
         if path == '/api/state':
             since=parse_qs(urlsplit(self.path).query).get('since',[''])[0]
             if since==wf.state_revision(db,user):
@@ -1207,11 +1363,6 @@ class Handler(BaseHTTPRequestHandler):
             return wf.state(db, user), ()
         if path=='/api/health/modules':
             return {'database':'ok','modules':dict(MODULE_ERRORS),'pdf':converter.file_available('sample.pdf'),'cad':converter.available()},()
-        if path == '/api/seal.png':
-            try:
-                return converter.seal_image().read_bytes(), (), 'image/png'
-            except converter.Failure as exc:
-                raise wf.Problem(str(exc) or '还没有配置印章。', 404) from exc
         job = JOB_MATCH.fullmatch(path)
         if job:
             row=db.execute('SELECT * FROM stamp_jobs WHERE id=?',(job[1],)).fetchone()
@@ -1234,6 +1385,22 @@ class Handler(BaseHTTPRequestHandler):
             return (Path(record['path']),
                     [('Content-Disposition', Handler.disposition('attachment', record['filename']))],
                     'application/pdf', record)
+        preview = re.fullmatch(r'/api/drawings/([1-9]\d{0,14})/versions/([1-9]\d{0,14})/stamp-preview/([1-9]\d{0,4})', path)
+        if preview:
+            drawing_id, version, page = map(int, preview.groups())
+            drawing = wf.view_drawing(db, user, drawing_id)
+            wf.require(drawing['can_stamp'], '仅指定内勤可预览盖章位置。', 403)
+            wf.require(drawing['version'] == version, '图纸版本已变化，请重新打开。', 409)
+            row = db.execute('SELECT signed_pdf,pdf_pages FROM drawing_versions WHERE drawing_id=? AND version=?',
+                             (drawing_id,version)).fetchone()
+            wf.require(row and row['signed_pdf'] and page <= row['pdf_pages'], '已审签 PDF 或页码不可用。', 409)
+            wf.require(STAMP_PREVIEWS.acquire(blocking=False), '预览繁忙，请稍后重试。', 503)
+            try:
+                return converter.stamp_preview(row['signed_pdf'], page), ()
+            except converter.Failure as exc:
+                raise wf.Problem(f'盖章位置预览失败：{exc}', 409) from exc
+            finally:
+                STAMP_PREVIEWS.release()
         media = PDF_MATCH.fullmatch(path)
         if media:
             drawing_id = int(media[1])
@@ -1243,13 +1410,25 @@ class Handler(BaseHTTPRequestHandler):
                 drawing = wf.view_drawing(db, user, drawing_id)
                 data, name = wf.version_pdf(db, user, drawing_id, drawing['version'], stamped=True)
                 return data, [('Content-Disposition', Handler.disposition('attachment', name))], 'application/pdf'
-            wf.view_drawing(db, user, drawing_id)
+            drawing = wf.view_drawing(db, user, drawing_id)
             if kind == 'file':
                 row = db.execute('SELECT filename,contents FROM drawing_versions WHERE drawing_id=? AND version=?',
                                  (drawing_id, version)).fetchone()
                 wf.require(row, '图纸版本附件不存在。', 404)
                 return row['contents'], [('Content-Disposition',
                                           Handler.disposition('attachment', row['filename']))], 'application/octet-stream'
+            options = parse_qs(urlsplit(self.path).query)
+            thumbnail = options.get('thumb') == ['1']
+            if options.get('controlled') == ['1'] or wf.released_version(db,drawing,version):
+                source, name = wf.version_pdf(db, user, drawing_id, version, stamped=True)
+                if kind == 'pdf':
+                    return source, [('Content-Disposition', Handler.disposition('inline', name))], 'application/pdf'
+                key = converter.page_key(self.server.db_path,drawing_id,version,'issued-'+hashlib.sha256(source).hexdigest()[:16])
+                target = converter.PAGES / key / f'page-{int(page):04d}.png'
+                if not target.is_file():
+                    converter.ensure_pages(source,key)
+                wf.require(target.is_file(),'页码不存在。',404)
+                return converter.page_image(target, thumbnail), (), 'image/png'
             if kind == 'pdf':
                 drawn = ensure_signed_pdf(self.server.db_path, drawing_id, version)
                 if drawn is not None:
@@ -1259,32 +1438,22 @@ class Handler(BaseHTTPRequestHandler):
                     return drawn, [('Content-Disposition', Handler.disposition('inline', name))], 'application/pdf'
                 data, name = wf.version_pdf(db, user, drawing_id, version)
                 return data, [('Content-Disposition', Handler.disposition('inline', name))], 'application/pdf'
-            if parse_qs(urlsplit(self.path).query).get('controlled') == ['1']:
-                source, _ = wf.version_pdf(db, user, drawing_id, version, stamped=True)
-                key = converter.page_key(self.server.db_path,drawing_id,version,'issued-'+hashlib.sha256(source).hexdigest()[:16])
-                target = converter.PAGES / key / f'page-{int(page):04d}.png'
-                if not target.is_file():
-                    converter.ensure_pages(source,key)
-                wf.require(target.is_file(),'页码不存在。',404)
-                return target.read_bytes(), (), 'image/png'
-            row = db.execute('SELECT pdf_state,pdf FROM drawing_versions WHERE drawing_id=? AND version=?',
+            row = db.execute('SELECT pdf_state,pdf_pages FROM drawing_versions WHERE drawing_id=? AND version=?',
                              (drawing_id, version)).fetchone()
-            wf.require(row and row['pdf_state'] == 'ready', '预览页面尚未生成，请稍后重试。', 404)
+            wf.require(row and row['pdf_state'] == 'ready' and int(page)<=row['pdf_pages'], '预览页面尚未生成，请稍后重试。', 404)
             # 签了名就要重出图：缓存目录带上签名指纹，旧页面自然失效。
             rev = wf.signature_revision(db, drawing_id, version)
             key = converter.page_key(self.server.db_path, drawing_id, version, rev)
             target = converter.PAGES / key / f'page-{int(page):04d}.png'
             if not target.is_file():
                 source = ensure_signed_pdf(self.server.db_path, drawing_id, version)
-                if source is None and row['pdf']:
-                    source = bytes(row['pdf'])
                 if source is not None:
                     try:
                         converter.ensure_pages(source, key)
                     except converter.Failure as exc:
                         raise wf.Problem(f'预览页面生成失败：{exc}', 503)
             wf.require(target.is_file(), '预览页面尚未生成，请稍后重试。', 404)
-            return target.read_bytes(), (), 'image/png'
+            return converter.page_image(target, thumbnail), (), 'image/png'
         match = MATCH.fullmatch(path)
         if match:
             kind, item, action, _version = match.groups()
@@ -1335,6 +1504,7 @@ def main():
     path = args.db or ROOT / ('engineering-demo.sqlite3' if args.demo else 'engineering.sqlite3')
     try:
         wf.initialize(path, args.demo)
+        import plan_branches; plan_branches.initialize(path)
         if 'agreements' not in MODULE_ERRORS:
             try: agreements.initialize(path)
             except Exception as exc:
@@ -1374,11 +1544,26 @@ def main():
         address = ('0.0.0.0' if args.lan else '127.0.0.1', args.port)
         with LocalServer(address, path, args.demo, args.lan) as server:
             mode = '演示' if args.demo else '正式'
-            print(f'工程协同台（{mode}）：http://127.0.0.1:{server.server_port}', flush=True)
+            station = f'工程协同台 · 服务器主机 · {socket.gethostname()}'
+            access = '局域网共享' if args.lan else '仅本机访问'
+            if os.name == 'nt':
+                from ctypes import windll
+                windll.kernel32.SetConsoleTitleW(f'{station} | {access}')
+            print(f'{station}（{mode}，{access}） http://127.0.0.1:{server.server_port}', flush=True)
             if args.lan:
-                print(f'同事访问地址：http://{local_addresses()[0]}:{server.server_port}/join', flush=True)
-                print(f'局域网地址：{", ".join(f"http://{ip}:{server.server_port}" for ip in local_addresses())}', flush=True)
-            server.serve_forever()
+                addresses = local_addresses()
+                if addresses:
+                    print(f'同事访问地址：http://{addresses[0]}:{server.server_port}/join', flush=True)
+                    print(f'局域网地址：{", ".join(f"http://{ip}:{server.server_port}" for ip in addresses)}', flush=True)
+            if os.name == 'nt' and not args.demo:
+                server.monitor = HostMonitor(server, local_addresses() if args.lan else [])
+                server.monitor.thread.start()
+            try:
+                server.serve_forever()
+            finally:
+                if server.monitor:
+                    server.monitor.finished.set()
+                    server.monitor.thread.join(timeout=3)
     except KeyboardInterrupt:
         pass
     except (wf.Problem, OSError, sqlite3.Error) as exc:

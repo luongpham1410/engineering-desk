@@ -1,0 +1,910 @@
+/* Engineering Desk, version 60: v60-sheet.css. The Table view of a project's Plan tab.
+   The step arrangement is version 59's plan table (work.css .xs-*, desk.css overrides) and is styled there; this
+   file adds only what version 59 has no component for: the WBS arrangement's frozen columns and two header rows,
+   its one-line step cells, the box that fills the window, the pop-over and the row panel. Classes start with sh6-. */
+
+/* The sheet lists every designer, so the page's own designer and WBS pickers are not needed in this view. */
+.design-plan:has(sh6-sheet) :is([data-plan-owner],.flow-picker,.pp6-plan-title,[data-wb-plan-picker],.flow-date-status){display:none}
+
+sh6-sheet{display:block;min-width:0}
+:root:root .sh6.fp{gap:0}
+:root:root .sh6.fp.xs>.fp-tools{margin-bottom:12px}
+
+/* The two waiting states of the shared model (v60-model.js), drawn as v60-plan.css draws them in the other plan views. */
+:is(.sh6,.sh6-pop,.sh6-panel) .st-ico.v6-wait{border-color:var(--amber);background:conic-gradient(var(--amber) 0 75%,transparent 0)}
+:is(.sh6,.sh6-pop,.sh6-panel) .st-ico.v6-back{border-color:var(--amber);background:radial-gradient(circle,var(--amber) 0 32%,transparent 36%)}
+
+/* ---- Toolbar: one row, version 59's Filter and Display buttons ---- */
+.sh6-tools{flex-wrap:nowrap}
+.sh6-tools .seg{flex:none}
+:root[data-theme] .sh6-tools .search.sh6-search{flex:0 1 240px;width:auto;min-width:96px;max-width:240px;height:32px;min-height:32px}
+:root:root .sh6-tools.fp-tools{column-gap:6px}
+.sh6-tools>.button{flex:none}
+.sh6-tools>.button svg{width:14px;height:14px}
+.sh6-cols-all{display:grid;gap:0;max-height:min(46vh,360px);margin:0 -12px;padding:0;overflow:auto;list-style:none}
+.sh6-cols-all li{display:flex;align-items:center;gap:2px;min-height:32px;padding:0 8px 0 12px}
+.sh6-cols-all li:hover{background:var(--hover)}
+.sh6-cols-all label{display:flex;align-items:center;gap:8px;flex:1;min-width:0;font-size:13px;line-height:20px;cursor:pointer}
+.sh6-cols-all input{flex:none;margin:0;accent-color:var(--bg-1868DB)}
+.sh6-cols-all label span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sh6-cols-all li:hover .cell-edit:not(:disabled){opacity:1}
+.sh6-cols-all li:hover .cell-edit:disabled{opacity:.35;cursor:default}
+.sh6-cols-all .cell-edit svg{width:14px;height:14px}
+.sh6-up-btn svg{transform:rotate(180deg)}
+:root[data-theme] .sh6-colsm .dp-sw{padding:0 4px;border-radius:4px}
+.sh6-tools>:is(.sh6-mine,.sh6-info-btn,.sh6-assign,.sh6-xl){flex:none}
+.sh6-tools>.button[hidden]{display:none}
+.sh6-tools .button svg{width:14px;height:14px}
+/* "待我填写": a toggle with its count; pressed, it reads as the selected state (blue fill, version 59's seg). */
+:root[data-theme] .sh6-tools .sh6-mine .tk-n{margin-left:2px}
+:root[data-theme] .sh6-tools .sh6-mine[aria-pressed=true],:root[data-theme] .sh6-tools .sh6-info-btn[aria-pressed=true]{border-color:var(--ln-1868DB);background:var(--blue-light);color:var(--fg-1868DB)}
+.sh6-xl>summary,.sh6-bulk-dates>summary{display:inline-flex;flex-direction:row;align-items:center;gap:6px;white-space:nowrap}
+.sh6-xl>summary>svg:last-child{width:12px;height:12px;margin-left:-2px}
+.sh6-xl>.menu-list{right:0;left:auto;min-width:180px}
+a.button.sh6-assign{text-decoration:none}
+
+/* The bar over the table while rows are selected */
+.sh6-bulk{display:flex;align-items:center;gap:8px;min-height:40px;margin:0 0 10px;padding:4px 8px 4px 14px;border:1px solid var(--ln-1868DB);border-radius:8px;background:var(--blue-light);font-size:13px;line-height:20px}
+.sh6-bulk-n{margin-right:6px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--fg-292A2E);white-space:nowrap}
+.sh6-bulk .button svg{width:14px;height:14px}
+.sh6-bulk .grow{flex:1}
+.sh6-bulk-none{color:var(--fg-505258)}
+.sh6-bulk-dates>summary>svg:last-child{width:12px;height:12px}
+.sh6-bulk-dates>.menu-list{min-width:200px}
+.sh6-bulk-dates hr{margin:4px 0;border:0;border-top:1px solid var(--ln-E4E5E7)}
+
+/* "填写字段": one value for the selected rows */
+.sh6-pop-fill{width:min(440px,calc(100vw - 16px))}
+.sh6-fill-body{display:grid;gap:4px;padding:12px 16px 4px}
+.sh6-fill-body .sh6-ln{grid-template-columns:56px minmax(0,1fr)}
+.sh6-fill-body .sh6-note{margin:6px 0 4px}
+.sh6-note.sh6-fill-note{display:grid;gap:2px}
+.sh6-pop-fill>.sh6-pop-act{justify-content:flex-end;padding:10px 16px 14px}
+
+/* Paste confirmation, the line above the table while a pasted block waits */
+.sh6-confirm{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 10px;padding:8px 8px 8px 14px;border:1px solid var(--ln-D3D5D9);border-radius:8px;background:var(--bg-F8F8F8);font-size:13px;line-height:20px;color:var(--fg-292A2E)}
+.sh6-confirm[hidden]{display:none}
+.sh6-wait{margin:0;padding:24px 0;font-size:13px;color:var(--fg-505258)}
+
+/* ---- The box: the rest of the window (the script sets its height), header rows fixed ---- */
+:root:root .sh6-box.xs-scroll{overflow:auto;overscroll-behavior:contain;scrollbar-gutter:auto}
+.sh6-box:focus{outline:0}
+.sh6-box:focus-visible{outline:2px solid var(--ln-1868DB);outline-offset:1px}
+.sh6-box:focus-visible:has(.is-sel){outline:0}
+.sh6-foot{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.sh6-foot>.sh6-key{min-width:0}
+.sh6-foot .grow{flex:1}
+.sh6-count{flex:none;font-variant-numeric:tabular-nums}
+
+/* ---- "按步骤": version 59's table, with its expand control back and a files column ---- */
+:root:root .xs-t:is(.sh6-st,.sh6-wt) .xs-x{display:grid}
+.sh6-x{flex:none;width:22px;height:22px}
+span.sh6-x{display:block}
+.xs-t.sh6-st thead th.xs-name{padding-left:54px}
+.xs-t.sh6-st .xs-r.is-sub .xs-nm{padding-left:28px}
+.xs-t.sh6-st .xs-r.sh6-l3 .xs-nm{padding-left:56px}
+.xs-t.sh6-st .xs-r.is-sub .xs-title strong{font-weight:500;min-width:3em}
+.xs-t.sh6-st .xs-r.is-sub .xs-title small{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* A header label that is longer in English takes a second line rather than running into the next column. */
+.xs-t.sh6-st thead th{white-space:normal;line-height:14px}
+.xs-t.sh6-st .xs-title small{font-variant-numeric:tabular-nums}
+/* A WBS flow row: the code stays whole, the product name gives way. */
+.xs-t.sh6-st .xs-r.sh6-l3 .xs-title strong{flex:none;font-variant-numeric:tabular-nums}
+.xs-t.sh6-st .xs-r.sh6-l3 .xs-title small{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sh6-c-fl{width:64px}
+.xs-t.sh6-st thead th.sh6-fl{text-align:right;padding-right:12px}
+.xs-t.sh6-st td.sh6-fl{padding:0 4px;text-align:right}
+.sh6-n{display:inline-flex;align-items:center;justify-content:flex-end;height:28px;min-width:44px;padding:0 6px;border:0;border-radius:4px;background:none;font:inherit;cursor:pointer}
+.sh6-n:hover{background:var(--bg-F0F1F2)}
+.sh6-n.is-none .xs-m{color:var(--faint,var(--fg-505258))}
+.sh6-n.is-none .xs-m b{font-weight:400}
+.xs-t.sh6-st td.sh6-fl.is-drop{box-shadow:inset 0 0 0 2px var(--ln-1868DB)}
+.sh6-prog{display:flex;align-items:center;height:28px;padding:0 6px}
+.sh6-prog .pg{flex:1;min-width:28px}
+.xs-t.sh6-st .xs-own>.sh6-two{margin-left:6px}
+.sh6-two{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;font-size:13px}
+.sh6-two>.pc-faces{flex:none}
+.sh6-two>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xs-t.sh6-st .xs-own>.fp-who{margin-left:6px}
+.xs-t.sh6-st .xs-own>.fp-none{margin-left:6px}
+
+/* ---- "按 WBS": the Excel format ---- */
+/* The steps share the width at 1280 px; a set that adds columns makes the table wider than its box, and the
+   three columns on the left stay while it scrolls sideways. */
+.xs-t.sh6-wt{min-width:0}
+.xs-t.sh6-wt thead th{z-index:3;padding:0 8px;vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xs-t.sh6-wt thead tr.sh6-h1>th{top:0;height:30px}
+.xs-t.sh6-wt thead tr.sh6-h2>th{top:30px;height:36px}
+/* A step name that is longer in English takes a second line instead of being cut. */
+.xs-t.sh6-wt thead th.sh6-hs{padding:0 2px 0 6px;white-space:normal;line-height:14px;hyphens:manual}
+.xs-t.sh6-wt thead th.sh6-hs>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.xs-t.sh6-wt thead tr.sh6-h1>th.sh6-hg{border-bottom:1px solid var(--ln-E4E5E7);border-left:1px solid var(--ln-E4E5E7)}
+.xs-t.sh6-wt thead tr.sh6-h2>th{border-left:1px solid var(--ln-E4E5E7)}
+.xs-t.sh6-wt thead tr.sh6-h1>th.sh6-hg+th.sh6-hg{border-left:1px solid var(--ln-D3D5D9)}
+/* The first step column starts its group with the group's line. */
+.xs-t.sh6-wt thead tr.sh6-h2>th.sh6-k3+th.sh6-hs{border-left:1px solid var(--ln-E4E5E7)}
+.xs-t.sh6-wt thead th.is-field,.xs-t.sh6-wt thead th.is-total,.xs-t.sh6-wt thead th.is-progress,.xs-t.sh6-wt thead th.sh6-calh{border-left:1px solid var(--ln-E4E5E7)}
+.xs-t.sh6-wt thead th:is(.is-number,.is-integer,.is-percent,.is-progress){text-align:right}
+.xs-t.sh6-wt thead th.sh6-hg{text-align:left}
+.sh6-hg-in{display:inline-flex;align-items:baseline;gap:8px;max-width:100%}
+.sh6-hg-in strong{font-weight:600;color:var(--fg-292A2E)}
+.sh6-hg-in small{font-size:12px;font-weight:400;color:var(--fg-505258)}
+.xs-t.sh6-wt th.is-total>span,.xs-t.sh6-wt th.is-progress>span{display:block;overflow:hidden;text-overflow:ellipsis}
+/* The second phase starts with a stronger line, so the two groups read as two. */
+.xs-t.sh6-wt :is(td,th)[data-col="purchase"]{border-left-color:var(--ln-D3D5D9)}
+.xs-t.sh6-wt thead th.sh6-hs[data-rz="purchase"]{border-left-color:var(--ln-D3D5D9)}
+
+/* Frozen columns: the row checkbox, WBS code, product and designer stay while the sheet scrolls sideways. The
+   script keeps --k0..--k2 equal to the widths of the first three, also after a column is dragged wider. */
+.xs-t.sh6-wt :is(.sh6-k0,.sh6-k1,.sh6-k2,.sh6-k3){position:sticky;z-index:2;background:var(--bg-FFF)}
+.xs-t.sh6-wt thead :is(.sh6-k0,.sh6-k1,.sh6-k2,.sh6-k3){z-index:5;background:var(--bg-F8F8F8)}
+.xs-t.sh6-wt .sh6-k0{left:0}
+.xs-t.sh6-wt .sh6-k1{left:var(--k0)}
+.xs-t.sh6-wt .sh6-k2{left:calc(var(--k0) + var(--k1))}
+.xs-t.sh6-wt .sh6-k3{left:calc(var(--k0) + var(--k1) + var(--k2));box-shadow:1px 0 0 var(--ln-D3D5D9)}
+.xs-t.sh6-wt .sh6-ka{position:sticky;right:0;z-index:2;background:var(--bg-FFF)}
+.xs-t.sh6-wt thead .sh6-ka{z-index:5;background:var(--bg-F8F8F8)}
+/* The first header row is blank over every column but the steps; its cells join the label cells under them. */
+.xs-t.sh6-wt thead tr.sh6-h1>th.sh6-h0{border-bottom:0}
+.xs-t.sh6-wt thead tr.sh6-h1>th.sh6-h0.is-x,.xs-t.sh6-wt thead tr.sh6-h1>th.sh6-calh0{border-left:1px solid var(--ln-E4E5E7)}
+.xs-t.sh6-wt thead tr.sh6-h2>th{vertical-align:middle}
+.xs-t.sh6-wt thead tr.sh6-h2>:is(.sh6-k0,.sh6-k1,.sh6-k2,.sh6-k3,.sh6-ka){border-left:0}
+.xs-t.sh6-wt tbody td.sh6-k0,.xs-t.sh6-wt thead th.sh6-k0{padding:0;text-align:center}
+.sh6-pick{display:flex;align-items:center;justify-content:center;width:100%;height:100%;min-height:30px;margin:0;cursor:pointer}
+:root[data-theme] .sh6-pick input{width:16px;height:16px;margin:0;accent-color:var(--bg-1868DB);cursor:pointer}
+.xs-t.sh6-wt tbody tr.is-picked>:is(td,th){background:var(--blue-light)}
+.xs-t.sh6-wt tbody tr.is-picked>:is(.sh6-k0,.sh6-k1,.sh6-k2,.sh6-k3,.sh6-ka){background:var(--blue-light)}
+.xs-t.sh6-wt tbody th.sh6-k1{height:38px;padding:0 4px 0 8px;border-top:1px solid var(--ln-E4E5E7);font-weight:400;text-align:left;vertical-align:middle;overflow:hidden}
+.xs-t.sh6-wt tbody td.sh6-k2{padding:0 8px}
+.xs-t.sh6-wt tbody td.sh6-k3{padding:0 4px 0 8px}
+.xs-t.sh6-wt tbody td.sh6-k2>.xs-ro{padding:0}
+.sh6-code{display:flex;align-items:center;gap:6px;min-width:0}
+.sh6-code>.xs-title{flex:0 1 auto;min-width:0}
+.sh6-code strong{font-variant-numeric:tabular-nums}
+.sh6-code .fp-none{font-size:12px;font-weight:400}
+.sh6-code>.fp-count{height:16px;padding:0 4px;font-size:11px;line-height:16px}
+.sh6-open.xs-title{max-width:100%}
+.xs-t.sh6-wt td.sh6-k3 .fp-who,.xs-t.sh6-wt td.sh6-k3 .sh6-two{max-width:100%}
+.xs-t.sh6-wt td.sh6-k3 .sh6-open .fp-who{pointer-events:none}
+/* A field column's header: the label on up to two lines, then a quiet mark for an automatic or a project-wide value. */
+.sh6-hl{display:flex;align-items:center;gap:6px;min-width:0}
+.sh6-hl>span{min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:normal;line-height:15px}
+.sh6-hm{flex:none;padding:0 4px;border-radius:3px;background:var(--bg-F0F1F2);font-size:11px;font-weight:500;line-height:16px;color:var(--fg-505258)}
+.xs-t.sh6-wt thead th:is(.is-number,.is-integer,.is-percent,.is-progress) .sh6-hl{justify-content:flex-end}
+
+/* Group band rows: trade and team lead */
+.xs-t.sh6-wt tr.sh6-g>th{height:auto}
+.sh6-g .xs-ph-in{gap:8px;padding-left:6px}
+.sh6-g .xs-ph-in .fp-who{font-size:12px;color:var(--fg-505258)}
+.sh6-g .xs-ph-in .fp-who>.avatar.avatar{width:20px;height:20px;font-size:9px}
+.sh6-g .xs-x svg{transform:none}
+.sh6-g .xs-x[aria-expanded=true] svg{transform:rotate(90deg)}
+.xs-ph-in small.sh6-late{color:var(--fg-AE2E24);font-weight:600}
+
+/* Cells */
+.xs-t.sh6-wt td.sh6-c{position:relative;padding:0 8px}
+.xs-t.sh6-wt td.sh6-c.is-step{padding:0 4px 0 6px;cursor:pointer}
+.xs-t.sh6-wt td.sh6-c.is-step:hover{background:var(--bg-F8F8F8)}
+.xs-t.sh6-wt td.sh6-c.can-edit{cursor:cell}
+.xs-t.sh6-wt td.sh6-c.is-info{cursor:pointer}
+.xs-t.sh6-wt td.sh6-c:is(.is-info,.is-auto) .xs-ro{color:var(--fg-505258)}
+/* A field that the row's trade does not fill: an empty grey cell, never typed into. */
+.xs-t.sh6-wt td.sh6-c.is-na{background:var(--bg-F8F8F8);cursor:default}
+/* The selection: one cell, or a range down one column drawn as one frame. */
+.xs-t.sh6-wt td.sh6-c.is-sel{box-shadow:inset 2px 0 0 var(--ln-1868DB),inset -2px 0 0 var(--ln-1868DB)}
+.xs-t.sh6-wt td.sh6-c.is-sel.is-a{box-shadow:inset 2px 0 0 var(--ln-1868DB),inset -2px 0 0 var(--ln-1868DB),inset 0 2px 0 var(--ln-1868DB)}
+.xs-t.sh6-wt td.sh6-c.is-sel.is-z{box-shadow:inset 2px 0 0 var(--ln-1868DB),inset -2px 0 0 var(--ln-1868DB),inset 0 -2px 0 var(--ln-1868DB)}
+.xs-t.sh6-wt td.sh6-c.is-sel.is-a.is-z{box-shadow:inset 0 0 0 2px var(--ln-1868DB)}
+.xs-t.sh6-wt td.sh6-c.is-sel:not(.is-a:is(.is-z)){background:var(--blue-light)}
+.xs-t.sh6-wt td.sh6-c.is-sel.is-a.is-z{background:none}
+/* The fill handle: a small square on the corner of the selection, dragged down to fill. */
+.sh6-fill{position:absolute;right:-1px;bottom:-1px;z-index:4;box-sizing:border-box;width:9px;height:9px;border:2px solid var(--bg-FFF);border-radius:2px;background:var(--bg-1868DB);font-style:normal;cursor:ns-resize;touch-action:none}
+.sh6-fill:hover{transform:scale(1.25)}
+body.sh6-filling,body.sh6-filling *{cursor:ns-resize!important;user-select:none!important}
+.xs-t.sh6-wt td.sh6-c.is-drop{box-shadow:inset 0 0 0 2px var(--ln-1868DB);background:var(--blue-light)}
+.xs-t.sh6-wt td.sh6-c>.xs-ro{padding:0}
+.xs-t.sh6-wt td.sh6-c:is(.is-number,.is-integer,.is-percent)>.xs-ro{text-align:right}
+.sh6-cell{display:flex;align-items:center;gap:4px;min-width:0;height:20px}
+.sh6-cell>.st-ico,.sh6-cell>.fp-skip{flex:none}
+.sh6-d{min-width:0;overflow:hidden;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--fg-292A2E);white-space:nowrap}
+.sh6-d.is-none{color:var(--fg-505258)}
+.sh6-d.is-late{color:var(--fg-AE2E24);font-weight:500}
+/* Should have started by its plan and has not: amber ring and date (round five, shared rule). */
+.st-ico.sh6-lsi{border-color:var(--amber)}
+.sh6-d.is-ls{color:var(--amber);font-weight:500}
+.sh6-flag{position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--amber)}
+.sh6-c.is-step .sh6-prog{height:20px;padding:0}
+.sh6-pg{display:flex;align-items:center;gap:6px;min-width:0}
+.sh6-pg>.pg{flex:1;min-width:24px}
+.sh6-pg>b{flex:none;min-width:40px;font-size:12.5px;font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
+.sh6-mix{position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--fg-505258)}
+.fr .sh6-mix{position:static;display:inline-block;margin-left:6px;vertical-align:middle}
+.fp-range{display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fp-range>i{font-style:normal;color:var(--fg-505258)}
+
+/* Editing in place: the editor covers the cell; a long text opens downwards */
+.xs-t.sh6-wt td.sh6-c.is-edit{overflow:visible;z-index:4}
+:root:root[data-theme] .sh6 .sh6-ed{position:absolute;left:0;top:0;z-index:6;box-sizing:border-box;width:100%;height:100%;min-height:0;margin:0;padding:0 8px;border:0;border-radius:0;background-color:var(--bg-FFF);box-shadow:inset 0 0 0 2px var(--ln-1868DB);color:var(--fg-292A2E);font:inherit;font-size:13px;line-height:20px}
+:root:root[data-theme] .sh6 textarea.sh6-ed{width:max(100%,280px);height:auto;min-height:104px;padding:8px;resize:vertical;border-radius:0 0 6px 6px;box-shadow:inset 0 0 0 2px var(--ln-1868DB),var(--pop)}
+:root:root[data-theme] .sh6 input.sh6-ed[type=date]{width:max(100%,140px);font-variant-numeric:tabular-nums}
+.sh6-hist-btn{position:absolute;right:6px;top:50%;z-index:3;display:grid;place-items:center;width:22px;height:22px;margin-top:-11px;padding:0;border:0;border-radius:4px;background:var(--bg-FFF);color:var(--fg-505258);box-shadow:0 0 0 1px var(--ln-D3D5D9);cursor:pointer}
+.sh6-hist-btn:hover{color:var(--fg-292A2E);background:var(--bg-F0F1F2)}
+.sh6-hist-btn svg{width:13px;height:13px}
+.sh6-c.is-edit .sh6-hist-btn{display:none}
+.xs-r.is-open>:is(td,th){background:var(--bg-F8F8F8)}
+.xs-t.sh6-wt .xs-r.is-open>:is(.sh6-k1,.sh6-k2,.sh6-k3,.sh6-ka){background:var(--bg-F8F8F8)}
+
+/* Calendar columns: one narrow column per day, weekends shaded */
+.xs-t.sh6-wt td.sh6-cal{position:relative;padding:0;--d:18px;background-image:linear-gradient(90deg,transparent calc(5 * var(--d)),var(--bg-F8F8F8) calc(5 * var(--d)));background-size:calc(7 * var(--d)) 100%}
+.xs-t.sh6-wt thead th.sh6-calh{padding:0;vertical-align:bottom}
+.sh6-calh>span{padding:0 8px}
+.sh6-cal-row{position:relative;height:38px}
+.sh6-cal-weeks{display:flex;height:30px;border-bottom:1px solid var(--ln-E4E5E7)}
+.sh6-cal-weeks span{box-sizing:border-box;flex:none;padding:0 0 0 4px;border-left:1px solid var(--ln-E4E5E7);font-size:12px;line-height:30px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sh6-cal-days{display:flex;align-items:center;height:29px}
+.sh6-cal-days i{flex:none;width:18px;font-size:10.5px;font-style:normal;font-weight:500;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}
+.sh6-cal-days i.is-off{font-weight:400;color:var(--fg-505258)}
+.sh6-cal-days i.is-today{border-radius:4px;background:var(--bg-1868DB);color:var(--action-text,#fff);font-weight:700}
+.sh6-now{position:absolute;top:0;bottom:0;width:18px;background:var(--blue-light)}
+.sh6-bar{position:absolute;top:7px;box-sizing:border-box;height:14px;padding:0 6px;border-radius:3px;background:var(--bg-F0F1F2);box-shadow:inset 0 0 0 1px var(--ln-D3D5D9);color:var(--fg-505258);font-size:10.5px;line-height:14px;overflow:hidden;white-space:nowrap}
+.sh6-bar b{font-weight:500}
+.sh6-bar:is(.is-progress,.is-review,.is-returned){background:var(--bg-1868DB);box-shadow:none;color:var(--action-text,#fff)}
+.sh6-bar.is-done{background:var(--green);box-shadow:none;color:var(--action-text,#fff)}
+.sh6-bar.is-late{background:var(--red);box-shadow:none;color:var(--action-text,#fff)}
+.sh6-mark{position:absolute;top:25px;box-sizing:border-box;width:8px;height:8px;border-radius:50%;border:1.5px solid var(--fg-505258);background:var(--bg-FFF)}
+.sh6-mark.is-progress{border-color:var(--ln-1868DB);background:var(--bg-1868DB)}
+.sh6-mark:is(.is-review,.is-returned){border-color:var(--amber,#B38600);background:var(--amber,#B38600)}
+.sh6-mark.is-done{border-color:var(--green);background:var(--green)}
+.sh6-mark.is-late{border-color:var(--red);background:var(--red)}
+.sh6-legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin:0 0 8px;font-size:12px;line-height:18px;color:var(--fg-505258)}
+.sh6-legend>span{display:inline-flex;align-items:center;gap:6px}
+.sh6-legend :is(.sh6-bar,.sh6-mark,.sh6-now){position:static;display:inline-block;flex:none}
+.sh6-legend .sh6-bar{width:22px;height:10px;padding:0}
+.sh6-legend .sh6-now{width:10px;height:14px}
+
+/* ---- Pop-overs: version 59's floating surface (menu-list), the step's content in xd sections ---- */
+.sh6-layer{position:fixed;left:0;top:0;z-index:60;width:0;height:0}
+.sh6-pop{position:fixed;z-index:60;box-sizing:border-box;width:min(420px,calc(100vw - 16px));overflow:auto;border:1px solid var(--hair);border-radius:8px;background:var(--panel);color:var(--text);box-shadow:var(--pop);font-size:13px;line-height:20px;animation:sh6-pop-in .12s cubic-bezier(.2,.8,.2,1)}
+@keyframes sh6-pop-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.sh6-pop{animation:none}}
+/* The width comes from the items, not from the room left of the window's edge: with width:auto a fixed box near
+   the right edge was measured narrow, placed by that width and then cut its longest item. */
+.sh6-pop.menu-list{display:grid;width:max-content;max-width:calc(100vw - 16px);min-width:200px;padding:4px}
+.sh6-pop-head{display:flex;align-items:center;gap:8px;min-height:52px;padding:8px 8px 8px 16px;border-bottom:1px solid var(--ln-E4E5E7)}
+.sh6-pop-t{display:flex;flex-direction:column;flex:1;min-width:0}
+.sh6-pop-t strong{font-size:14px;line-height:20px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sh6-pop-t small{font-size:12px;line-height:18px;color:var(--fg-505258);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sh6-pop-head>.button{flex:none}
+.sh6-pop.xd-pop .xd-sum{margin:0;padding:12px 16px;gap:8px 16px}
+.sh6-pop.xd-pop .xd-sum-i .fp-who>.avatar.avatar{width:20px;height:20px;font-size:9px}
+:root[data-theme] .sh6-pop.xd-pop .xd-sec{margin:0;padding:12px 16px;border:0;border-top:1px solid var(--ln-E4E5E7);border-radius:0;background:none}
+.sh6-pop.xd-pop .xd-sum+.xd-sec{border-top:0}
+:root[data-theme] .sh6-pop.xd-pop .xd-sec>h4{margin:0 0 6px}
+.sh6-pop.xd-pop .xd-sec>h4 .grow{flex:1}
+.sh6-num{font-variant-numeric:tabular-nums}
+.xd-sum-i.sh6-pnote{flex:1 1 100%}
+.xd-sum-i.sh6-pnote>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root:root[data-theme] .sh6-pop input.sh6-pnote-in{flex:1;min-width:0;height:28px;min-height:28px;margin-left:-6px;padding:0 6px;border:1px solid transparent;border-radius:4px;background:transparent;box-shadow:none;font:inherit;font-size:13px;color:var(--fg-292A2E)}
+:root:root[data-theme] .sh6-pop input.sh6-pnote-in:hover{background:var(--bg-F0F1F2)}
+:root:root[data-theme] .sh6-pop input.sh6-pnote-in:focus{border-color:var(--ln-1868DB);background:var(--bg-FFF);box-shadow:0 0 0 1px var(--ln-1868DB);outline:0}
+.sh6-pop .th-files{margin:0;padding:0;list-style:none}
+.sh6-pop .th-file{display:flex;align-items:center;gap:8px;min-height:32px;min-width:0}
+.sh6-pop .th-file .type{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:4px;background:var(--bg-F0F1F2);color:var(--fg-505258)}
+.sh6-pop .th-file .type svg{width:14px;height:14px}
+.sh6-pop .th-name{flex:1;min-width:0;padding:0;border:0;background:none;color:var(--fg-1868DB);font:inherit;font-size:13px;text-align:left;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.sh6-pop .th-name:hover{text-decoration:underline}
+.sh6-pop .th-meta{display:inline-flex;align-items:center;gap:6px;flex:none;font-size:12px;color:var(--fg-505258)}
+.sh6-pop .th-acts:empty{display:none}
+.sh6-pop .dp-note{margin:6px 0 0}
+.sh6-pick{position:relative;flex:none;cursor:pointer}
+:root:root[data-theme] .sh6-pick input[type=file]{position:absolute;width:1px;height:1px;min-height:0;padding:0;border:0;opacity:0;pointer-events:none}
+.sh6-pdates{display:inline-flex;align-items:center;gap:4px}
+.sh6-pdates>i{font-style:normal;color:var(--fg-505258)}
+/* A date in the step pop-over reads as text (version 59's dk-dshow) and opens the picker on a click. */
+.sh6-pop .sh6-dw{display:block;margin:0}
+.sh6-pop .sh6-dw>.dk-dshow{padding:0 8px}
+:root:root[data-theme] .sh6-pop .sh6-dw>input.dk-date{box-sizing:border-box;width:100%;height:28px;min-height:28px;margin:0;padding:0 8px;border:1px solid transparent;border-radius:4px;background-color:transparent;box-shadow:none;font:inherit;font-size:13px;font-variant-numeric:tabular-nums}
+:root:root[data-theme] .sh6-pop .sh6-dw>input.dk-date:hover{background-color:var(--bg-F0F1F2)}
+:root:root[data-theme] .sh6-pop .sh6-dw>input.dk-date:focus{border-color:var(--ln-1868DB);background-color:var(--bg-FFF);outline:0}
+:root:root[data-theme] .sh6-pop .sh6-dw>input.dk-date::-webkit-calendar-picker-indicator{opacity:0}
+:root:root[data-theme] .sh6-pop .sh6-dw:is(:hover,:focus-within)>input.dk-date::-webkit-calendar-picker-indicator{opacity:.6}
+.sh6-pop .sh6-pdates>.sh6-dw:first-child{margin-left:-8px}
+.sh6-cks{display:grid;gap:0}
+.sh6-ck{display:flex;align-items:center;gap:8px;min-height:32px;min-width:0}
+.sh6-ck>label{display:flex;align-items:center;gap:8px;flex:1;min-width:0;padding:0;cursor:pointer}
+:root[data-theme] .xd-checks .sh6-ck>label input{margin:0}
+.sh6-ck .st-ico{flex:none}
+.sh6-ck-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sh6-ck>small{flex:none;font-size:12px;color:var(--fg-505258);white-space:nowrap}
+:root:root[data-theme] .sh6-pop input.sh6-ck-date{flex:none;width:128px;height:28px;min-height:28px;padding:0 6px;font-size:12.5px}
+time.sh6-ck-date{flex:none;font-size:12px;color:var(--fg-505258);font-variant-numeric:tabular-nums}
+time.sh6-ck-date.is-late{color:var(--fg-AE2E24);font-weight:600}
+.sh6-ck .cell-edit{flex:none;display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:4px;background:none;color:var(--fg-505258);cursor:pointer}
+.sh6-ck .cell-edit:hover{background:var(--bg-F0F1F2);color:var(--fg-292A2E)}
+.sh6-ck .cell-edit svg{width:14px;height:14px}
+.sh6-add{display:flex;align-items:center;gap:6px;margin:8px 0 0;min-width:0}
+:root:root[data-theme] .sh6-add input{height:30px;min-height:30px;font-size:13px}
+:root:root[data-theme] .sh6-add input[name=label]{flex:1;min-width:0}
+:root:root[data-theme] .sh6-add input[type=date]{flex:none;width:128px;padding:0 6px}
+.sh6-pop .xd-sec>.tb-add{display:flex;align-items:center;gap:6px}
+.sh6-pop .tb-add .th-n{margin-left:2px}
+.sh6-events{margin:8px 0 0}
+.sh6-was{color:var(--fg-505258);text-decoration:line-through}
+.fp-ev-t>i{margin:0 4px;font-style:normal;color:var(--fg-505258)}
+.fp-ev-t>b{margin-right:6px;font-weight:600}
+.sh6-pop-hist .fp-events,.sh6-pop-hist>.th-none{margin:0;padding:12px 16px}
+.sh6-pop-date{display:grid;gap:10px;width:min(300px,calc(100vw - 16px));padding:14px 16px}
+.sh6-pop-date>strong{font-size:14px;font-weight:600}
+.sh6-pop-date label{display:grid;grid-template-columns:76px minmax(0,1fr);align-items:center;gap:8px}
+.sh6-pop-date label span{font-size:12px;color:var(--fg-505258)}
+.sh6-pop-date .dp-note{margin:0}
+.sh6-pop-act{display:flex;align-items:center;gap:8px}
+
+/* ---- Row panel and project information: version 59's side panel (dialog.dk-peek) ----
+   Lines are 36 px: a label of 168 px on one line, the value, and on the right the moment it is due or a tag. */
+:root:root[data-theme] dialog.sh6-panel{z-index:61}
+:root:root[data-theme] dialog.sh6-panel .dialog-head h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root:root[data-theme] dialog.sh6-panel .sh6-pb{display:grid;align-content:start;gap:0;padding:0 16px 24px}
+.sh6-rh{display:grid;gap:10px;padding:14px 0 16px;border-bottom:1px solid var(--ln-E4E5E7)}
+.sh6-rh-who{display:flex;align-items:center;gap:10px;min-width:0;font-size:13px;line-height:20px}
+.sh6-rh-who>.fp-who,.sh6-rh-who>.sh6-two{flex:none;max-width:45%}
+.sh6-rh-facts{display:flex;flex-wrap:nowrap;gap:0;min-width:0;overflow:hidden;color:var(--fg-505258);white-space:nowrap}
+.sh6-rh-facts>span{overflow:hidden;text-overflow:ellipsis}
+.sh6-rh-facts>span+span::before{content:"·";margin:0 6px}
+.sh6-rh-pg{flex:none;width:120px;margin-left:auto}
+.sh6-steps{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:2px;min-width:0}
+.sh6-step{display:grid;justify-items:center;gap:3px;min-width:0;padding:6px 2px 4px;border:0;border-radius:4px;background:none;color:var(--fg-292A2E);font:inherit;cursor:pointer}
+.sh6-step:hover:not(:disabled){background:var(--bg-F0F1F2)}
+.sh6-step:focus-visible{outline:2px solid var(--ln-1868DB);outline-offset:-2px}
+.sh6-step:disabled{cursor:default}
+.sh6-step>small{max-width:100%;overflow:hidden;font-size:11px;line-height:14px;color:var(--fg-505258);text-overflow:ellipsis;white-space:nowrap}
+.sh6-sec{padding:14px 0 10px;border-bottom:1px solid var(--ln-E4E5E7)}
+.sh6-sec>h3{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:13px;line-height:20px;font-weight:600;color:var(--fg-292A2E)}
+.sh6-sec.is-owed{margin:14px 0 2px;padding:10px 12px 10px 16px;border:1px solid var(--ln-D3D5D9);border-radius:8px;background:var(--bg-F8F8F8)}
+.sh6-sec.is-owed+.sh6-sec{border-top:0}
+.sh6-ln{display:grid;grid-template-columns:168px minmax(0,1fr) 112px;align-items:center;column-gap:12px;min-height:36px}
+/* The primary section is version 59's framed box; its columns line up with the lines outside it. */
+.sh6-sec.is-owed .sh6-ln{grid-template-columns:152px minmax(0,1fr) 100px}
+.sh6-ln.is-long{align-items:start;padding:2px 0}
+.sh6-ln.is-long>.sh6-lk{line-height:32px}
+.sh6-lk{min-width:0;overflow:hidden;font-size:13px;color:var(--fg-505258);text-overflow:ellipsis;white-space:nowrap}
+.sh6-lk>.sh6-mix{position:static;display:inline-block;margin-left:6px;vertical-align:middle}
+.sh6-lv{display:grid;align-items:center;min-width:0;font-size:13px;line-height:20px;color:var(--fg-292A2E)}
+.sh6-lv>.sh6-ro{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sh6-lh{display:block;min-width:0;overflow:hidden;font-size:12px;line-height:18px;color:var(--fg-505258);text-align:right;text-overflow:ellipsis;white-space:nowrap}
+.sh6-ln.is-long>.sh6-lh{line-height:32px}
+.sh6-lh>.tag,.sh6-lh>.text-button{vertical-align:middle}
+.sh6-lh>.text-button{margin-left:8px}
+.sh6-from{font-size:12px;line-height:16px;color:var(--fg-505258)}
+.sh6-ln.is-auto{padding:6px 0;row-gap:0}
+.sh6-ln.is-auto>.sh6-from{grid-column:2/4;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sh6-auto.tag{margin:0}
+.sh6-no{color:var(--fg-AE2E24);font-weight:600}
+/* A percent field keeps its unit inside the box. */
+.sh6-unit{position:relative;display:block}
+.sh6-unit>i{position:absolute;top:0;right:10px;bottom:0;display:flex;align-items:center;font-style:normal;font-size:13px;color:var(--fg-505258);pointer-events:none}
+:root:root[data-theme] .sh6-panel .sh6-unit>input.sh6-in{padding-right:28px}
+/* "待我填写": an empty cell the viewer owes says so. */
+.sh6-owe{font-size:12px;color:var(--fg-505258)}
+/* Inputs: a full field box with a quiet border, the caret of a select inside it. */
+:root:root[data-theme] .sh6-panel :is(input.sh6-in,select.sh6-in,textarea.sh6-in),:root:root[data-theme] .sh6-pop-fill :is(input.sh6-in,select.sh6-in,textarea.sh6-in),:root:root[data-theme] .sh6-panel .sh6-dw>input.dk-date{box-sizing:border-box;width:100%;max-width:none;height:32px;min-height:32px;margin:0;padding:0 10px;border:1px solid var(--ln-D3D5D9);border-radius:6px;background-color:var(--bg-FFF);box-shadow:none;color:var(--fg-292A2E);font:inherit;font-size:13px;line-height:20px}
+:root:root[data-theme] .sh6-panel :is(input.sh6-in,select.sh6-in,textarea.sh6-in):hover,:root:root[data-theme] .sh6-pop-fill :is(input.sh6-in,select.sh6-in,textarea.sh6-in):hover,:root:root[data-theme] .sh6-panel .sh6-dw>input.dk-date:hover{border-color:var(--ln-8C8F97)}
+:root:root[data-theme] .sh6-panel :is(input.sh6-in,select.sh6-in,textarea.sh6-in):focus,:root:root[data-theme] .sh6-pop-fill :is(input.sh6-in,select.sh6-in,textarea.sh6-in):focus,:root:root[data-theme] .sh6-panel .sh6-dw>input.dk-date:focus{border-color:var(--ln-1868DB);box-shadow:0 0 0 1px var(--ln-1868DB);outline:0}
+:root:root[data-theme] .sh6-panel :is(input,textarea).sh6-in::placeholder{color:var(--fg-505258)}
+:root:root[data-theme] .sh6-panel input.sh6-num{font-variant-numeric:tabular-nums}
+:root:root[data-theme] :is(.sh6-panel,.sh6-pop-fill) select.sh6-in{padding-right:30px;-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238C8F97' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:12px 12px;cursor:pointer}
+:root:root[data-theme] .sh6-panel textarea.sh6-in{height:auto;min-height:32px;max-height:160px;padding:5px 10px;resize:none;field-sizing:content}
+.sh6-panel .sh6-dw{display:block;max-width:none;margin:0}
+.sh6-panel .sh6-dw>.dk-dshow{padding:0 11px}
+:root:root[data-theme] .sh6-panel .sh6-dw>input.dk-date::-webkit-calendar-picker-indicator{opacity:.55;cursor:pointer}
+.sh6-note{display:flex;align-items:flex-start;gap:6px;margin:12px 0 0;font-size:12.5px;line-height:18px;color:var(--fg-505258)}
+.sh6-note svg{flex:none;width:13px;height:13px;margin-top:2px}
+.sh6-sec>.sh6-note{margin:0 0 6px}
+/* What others still owe: one line per person. */
+.sh6-wait-ln{display:grid;grid-template-columns:168px minmax(0,1fr) 112px;align-items:center;column-gap:12px;min-height:36px;font-size:13px}
+.sh6-wait-who{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg-505258)}
+.sh6-wait-who>b{font-weight:500;color:var(--fg-292A2E)}
+.sh6-wait-list{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sh6-wait-n{font-size:12px;color:var(--fg-505258);font-variant-numeric:tabular-nums;white-space:nowrap}
+.sh6-wait-in{margin:0 0 6px;padding:2px 0 2px 12px;border-left:0;background:none}
+/* Project information inside the row panel: folded to one line. */
+details.sh6-info>summary,details.sh6-hist>summary{display:flex;align-items:center;gap:8px;min-height:24px;list-style:none;font-size:13px;line-height:20px;font-weight:600;color:var(--fg-292A2E);cursor:pointer}
+details.sh6-info>summary::-webkit-details-marker,details.sh6-hist>summary::-webkit-details-marker{display:none}
+details.sh6-info>summary small{font-size:12px;font-weight:400;color:var(--fg-505258)}
+details.sh6-info>summary svg,details.sh6-hist>summary svg{width:13px;height:13px;margin-left:auto;color:var(--fg-505258);transition:transform var(--t-fast,.12s) var(--ease,ease)}
+details.sh6-info[open]>summary svg,details.sh6-hist[open]>summary svg{transform:rotate(90deg)}
+details.sh6-hist>.th-none{margin:8px 0 0}
+details.sh6-info[open]>summary{margin-bottom:6px}
+details.sh6-sec{padding:12px 0}
+.sh6-sec-act{margin:8px 0 2px}
+.sh6-back{display:inline-flex;align-items:center;gap:4px;justify-self:start;margin:12px 0 0}
+.sh6-back svg{width:14px;height:14px}
+
+/* ---- Narrow windows ---- */
+@media (max-width:1100px){
+  /* The product name scrolls with the sheet (its header still stays on top); the WBS code and the designer stay. */
+  :root:root .xs-t.sh6-wt:not(.no-wbs) tbody td.sh6-k2{position:static}
+  :root:root .xs-t.sh6-wt:not(.no-wbs) thead th.sh6-k2{left:auto;z-index:4}
+  .xs-t.sh6-wt:not(.no-wbs) .sh6-k3{left:calc(var(--k0) + var(--k1))}
+  .sh6-tools :is(.sh6-info-btn,.sh6-assign)>span{display:none}
+  :root[data-theme] .sh6-tools :is(.sh6-info-btn,.sh6-assign){padding:0 9px}
+}
+
+/* The side panels in a narrow window: the moment a field is due goes under its box. */
+@media (max-width:900px){
+  .sh6-ln,.sh6-sec.is-owed .sh6-ln,.sh6-wait-ln{grid-template-columns:128px minmax(0,1fr)}
+  .sh6-sec.is-owed .sh6-ln{grid-template-columns:112px minmax(0,1fr)}
+  .sh6-ln>.sh6-lh{grid-column:2;text-align:left;line-height:16px;padding:2px 0 4px}
+  .sh6-ln.is-long>.sh6-lh{line-height:16px}
+  .sh6-ln.is-auto>.sh6-lh{grid-column:2;grid-row:3}
+  .sh6-ln.is-auto>.sh6-from{grid-column:2}
+  .sh6-wait-ln>.sh6-lh{grid-column:2;text-align:left}
+  .sh6-rh-facts{flex-direction:column;white-space:nowrap}
+  .sh6-rh-facts>span+span::before{content:none}
+  .sh6-ln>.sh6-lh.is-role{display:none}
+}
+
+/* The step table in a narrow box: version 59's narrow measures (desk.css), the files column narrower, the count
+   badge left to the status glyph and the status column. */
+@container (max-width:800px){
+  .xs-t.sh6-st{min-width:620px}
+  .xs-t.sh6-st .xs-c-own{width:112px}
+  .xs-t.sh6-st .xs-c-d{width:100px}
+  .xs-t.sh6-st .xs-c-st{width:114px}
+  .xs-t.sh6-st .sh6-c-fl{width:52px}
+  .xs-t.sh6-st .xs-nm>.fp-count{display:none}
+}
+/* A date pair reads as one short range; the box widens while the date is being picked. */
+.sh6-pdates>.sh6-dw{transition:width var(--t-fast,.12s) var(--ease,ease)}
+.sh6-pop .sh6-pdates>.sh6-dw{width:56px}
+.sh6-pdates>.sh6-dw:focus-within{width:136px}
+
+/* Review round. The nine-step strip of the row panel: a short step name that is wider than its ninth of the
+   panel takes a second line instead of an ellipsis. */
+.sh6-step>small{white-space:normal;text-overflow:clip;text-align:center;overflow-wrap:normal;hyphens:manual;letter-spacing:-.1px}
+.sh6-steps{align-items:start}
+
+/* Round five: the product name takes two lines in its narrow Excel column instead of one cut line. */
+.xs-t.sh6-wt tbody td.sh6-k2>.xs-ro{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font-size:12.5px;line-height:15px}
+/* The step table: the assignee column fits a full name, the remarks column gives the step name its room. */
+@container (min-width:801px){.xs-t.sh6-st .xs-c-own{width:136px}.xs-t.sh6-st .xs-c-rm{width:100px}}
+/* The step table: a step name and its count note wrap (two lines at most) instead of being cut, at every width. */
+.xs-t.sh6-st .xs-title{flex-wrap:wrap;row-gap:0;white-space:normal}
+.xs-t.sh6-st .xs-title strong{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-height:17px}
+.xs-t.sh6-st .xs-r :is(.is-sub,.sh6-l3) .xs-title small,.xs-t.sh6-st .xs-title small{white-space:normal;overflow:visible;text-overflow:clip;line-height:16px}
+
+/* Round five, area review. A step over several designers names only those still working on it. */
+.xs-t.sh6-st .xs-own>:is(.sh6-still,.sh6-alldone){margin-left:6px}
+.sh6-still{display:inline-flex;align-items:center;min-width:0}
+.sh6-alldone{font-size:12.5px;line-height:18px;color:var(--fg-505258);white-space:nowrap}
+/* The second designer of a trade under a step leaves the trade's name to the first. */
+.sh6-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.xs-t.sh6-st .xs-title.sh6-same{min-width:3em;min-height:24px}
+/* The row menu is a quiet icon until it is pointed at or has the focus; one bordered button per row was noise. */
+:root:root[data-theme] :is(.xs-t.sh6-st,.xs-t.sh6-wt) td.xs-act>.button.icon{border-color:transparent;background:none;box-shadow:none;color:var(--fg-505258)}
+:root:root[data-theme] :is(.xs-t.sh6-st,.xs-t.sh6-wt) td.xs-act>.button.icon:hover,:root:root[data-theme] :is(.xs-t.sh6-st,.xs-t.sh6-wt) td.xs-act>.button.icon[aria-expanded=true]{background:var(--bg-F0F1F2);color:var(--fg-292A2E)}
+.sh6-n.is-none .xs-m{opacity:.6}
+/* A step's short name stays on one line in the Excel header, as its neighbours do. */
+.xs-t.sh6-wt thead th.sh6-hs{padding:0 4px 0 6px;white-space:nowrap}
+.xs-t.sh6-wt thead th.sh6-hs>span{display:block;overflow:visible}
+/* A field label of the panels takes two lines rather than an ellipsis. */
+.sh6-lk{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:16px}
+.sh6-ln.is-auto>.sh6-from{grid-column:2/4}
+/* The row panel and project information widen or narrow at their left edge, as the Projects summary does. */
+.sh6-grip{position:absolute;z-index:3;left:0;top:0;bottom:0;width:7px;cursor:col-resize;touch-action:none}
+.sh6-grip::after{content:"";position:absolute;left:0;top:0;bottom:0;width:1px;background:transparent;transition:background-color var(--t-fast,.12s) var(--ease,ease)}
+.sh6-grip:hover::after,.sh6-grip.is-on::after,.sh6-grip:focus-visible::after{width:3px;background:var(--ln-1868DB)}
+.sh6-grip:focus-visible{outline:none}
+@media (max-width:759px){.sh6-grip{display:none}}
+/* The checklist's add line: the date keeps its own width inside the shared date overlay, the name takes the rest. */
+:root:root[data-theme] .sh6-add>span:has(>input[type=date]){flex:none;width:128px}
+:root:root[data-theme] .sh6-add>span>input[type=date]{width:100%}
+/* "To fill": a cell the viewer owes shows an empty field frame. */
+.xs-t.sh6-wt tbody td.is-owe{box-shadow:inset 0 0 0 4px var(--bg-FFF),inset 0 0 0 5px var(--ln-D3D5D9)}
+.xs-t.sh6-wt tbody tr.is-picked>td.is-owe{box-shadow:inset 0 0 0 4px var(--blue-light),inset 0 0 0 5px var(--ln-D3D5D9)}
+/* The tech look's monospaced capitals are wider: there a step name takes two lines rather than being cut. */
+:root[data-skin=tech] .xs-t.sh6-wt thead th.sh6-hs{white-space:normal;overflow-wrap:anywhere}
+:root[data-skin=tech] .xs-t.sh6-wt thead th.sh6-hs>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:13px}
+/* A two-line label of a long field keeps its lines together, level with the top of the box. */
+.sh6-ln.is-long>.sh6-lk{line-height:16px;padding-top:8px}
+@media (max-width:900px){.sh6-step>small{font-size:10.5px;letter-spacing:-.2px}}
+
+/* Round five, phase 3 (area 4 fixes). */
+/* Finished and not-started work is quiet text; "To sign off" is amber, as everywhere else. */
+.sh6-quiet{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;line-height:18px;color:var(--fg-505258);white-space:nowrap}
+.sh6-quiet>svg{flex:none;width:12px;height:12px;stroke-width:2.4}
+.sh6-ls{font-size:12.5px;line-height:18px;font-weight:600;color:var(--amber);white-space:nowrap}
+.sh6-wt{font-size:12px;font-weight:400;color:var(--muted)}
+.xs-t.sh6-st .sh6-still.is-done{opacity:.55}
+.xs-ph-in>.sh6-quiet{margin-right:4px}
+/* The step table without its remarks column gives the room to the step name. */
+.xs-t.sh6-st.sh6-normk .xs-c-name{width:auto}
+/* A merged flow: the first code, then "and 1 more" under it. */
+.sh6-code{flex-direction:column;align-items:flex-start;gap:0}
+.sh6-more{font-size:11.5px;line-height:14px;color:var(--fg-505258);white-space:nowrap}
+.xs-t.sh6-st .xs-title small{color:var(--fg-505258)}
+/* The designer of a row gets two lines before an ellipsis. */
+.xs-t.sh6-wt td.sh6-k3 :is(.fp-who,.sh6-two)>span:last-child{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:15px;font-size:12.5px}
+/* Step heads of the Excel arrangement: two lines at most, broken between words (or at a hyphen), never inside one. */
+:root:root .xs-t.sh6-wt thead th.sh6-hs{padding:0 3px 0 6px;white-space:normal;overflow-wrap:normal;word-break:normal;font-size:11.5px;line-height:14px}
+:root:root .xs-t.sh6-wt thead th.sh6-hs>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+:root:root[data-skin=tech] .xs-t.sh6-wt thead th.sh6-hs{overflow-wrap:normal;letter-spacing:-.04em;font-size:10.5px}
+/* The step cells: the glyph and the date keep their room; the date gives way last. */
+.xs-t.sh6-wt td.sh6-c.is-step{padding:0 2px 0 5px}
+.sh6-cell{gap:3px}
+.sh6-cell>.sh6-d{flex:none;overflow:visible}
+.xs-t.sh6-wt thead th.sh6-hg{overflow:hidden;text-overflow:ellipsis}
+.sh6-hg-in{min-width:0}
+.sh6-hg-in strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* The key to the step glyphs, in the line under the Excel arrangement. */
+.sh6-key{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 14px;min-width:0;font-size:12px;line-height:18px;color:var(--fg-505258)}
+.sh6-key>span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.sh6-key .fp-skip svg{width:10px;height:10px}
+/* The bulk bar names why a control cannot be used, beside it. */
+.sh6-bulk-why{font-size:12.5px;color:var(--fg-505258);white-space:nowrap}
+.xs-t.sh6-wt td.sh6-c.sh6-flash{animation:sh6-flash 1.6s ease-out}
+@keyframes sh6-flash{0%,40%{background:var(--blue-light)}100%{background:transparent}}
+@media (prefers-reduced-motion:reduce){.xs-t.sh6-wt td.sh6-c.sh6-flash{animation:none}}
+.sh6-fill-dw{position:relative;display:block}
+:root:root[data-theme] .sh6-pop-fill .sh6-fill-dw>input.sh6-in{padding-right:40px}
+:root:root[data-theme] .sh6-cal-btn{position:absolute;top:3px;right:3px;display:grid;place-items:center;width:26px;height:26px;min-height:0;padding:0;border:0;border-radius:4px;background:none;box-shadow:none;color:var(--fg-505258);cursor:pointer}
+:root:root[data-theme] .sh6-cal-btn:hover{background:var(--bg-F0F1F2);color:var(--fg-292A2E)}
+.sh6-cal-btn svg{width:15px;height:15px}
+:root:root[data-theme] .sh6-cal-pick{position:absolute;right:0;bottom:0;width:1px;height:1px;min-height:0;padding:0;border:0;opacity:0;pointer-events:none}
+/* The row panel and project information open below the top bar, as version 59's side panel does. */
+:root:root[data-theme] dialog.sh6-panel{top:var(--sh6-top,48px);height:calc(100dvh - var(--sh6-top,48px))}
+/* Its head: who on the first line (names wrap), discipline and lead with the progress on the second. */
+.sh6-rh-who{flex-wrap:wrap}
+.sh6-rh-who>.fp-who,.sh6-rh-who>.sh6-two{max-width:100%}
+.sh6-rh-who .sh6-two>span:last-child,.sh6-rh-who .fp-who>span:last-child{white-space:normal}
+.sh6-rh-sub{display:flex;align-items:center;gap:12px;min-width:0;font-size:13px;line-height:20px}
+.sh6-rh-sub>.sh6-rh-facts{flex:1 1 auto;white-space:normal;flex-wrap:wrap}
+/* A late start takes two lines in the status column rather than being cut. */
+.xs-t.sh6-st.sh6-normk .xs-c-st{width:150px}
+.xs-t.sh6-st .sh6-ls{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:16px}
+/* "To fill" has no step columns, so no phase row above its heads. */
+.xs-t.sh6-wt.is-mine thead tr.sh6-h2>th{top:0}
+.sh6-fill-dw .dk-dshow{display:none}
+.sh6-tools .tk-n[hidden]{display:none}
+:root:root[data-theme] .sh6-two-s>.avatar.avatar{flex:none;width:22px;height:22px;min-width:22px;font-size:9px}
+.xs-t.sh6-wt td.sh6-k3 .sh6-two-s>.sh6-nm{min-width:0;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:15px;font-size:12.5px}
+.sh6-plus{flex:none;font-size:11.5px;color:var(--fg-505258);font-variant-numeric:tabular-nums}
+
+/* Second fix round (area 4). A row under a step leads with its own name (a designer, a WBS code); the facts after it
+   stay on one line, cut with an ellipsis (the whole line is in the button's title), so rows keep one height. */
+:root:root .xs-t.sh6-st .xs-title small.sh6-sm{display:block;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:18px}
+.xs-t.sh6-st .xs-title small.sh6-sm>span+span::before{content:" · "}
+.xs-t.sh6-st .xs-r.is-sub .xs-title>strong{flex:none;white-space:nowrap}
+.sh6-face .avatar{flex:none}
+.xs-t.sh6-st .xs-r.is-sub .xs-title>strong{min-width:0}
+.xs-t.sh6-st .xs-ph .pl6-wpct{min-width:0}
+/* The step table in a narrow box (1000 px and 820 px windows): the fixed columns give the step name its room, so
+   a step name takes two lines at most. The heads are short ("Start", "Finish", as on the Gantt), one line each. */
+@container (max-width:800px){
+  :root:root .xs-t.sh6-st .xs-c-own{width:88px}
+  :root:root .xs-t.sh6-st .xs-c-d{width:96px}
+  :root:root .xs-t.sh6-st .xs-c-st{width:120px}
+  :root:root .xs-t.sh6-st .sh6-c-fl{width:44px}
+}
+.xs-t.sh6-st thead th{white-space:nowrap}
+/* WBS arrangement: a step head stays on one line (English "Long-lead" does not break at its hyphen). */
+:root:root .xs-t.sh6-wt thead th.sh6-hs{white-space:nowrap}
+:root:root .xs-t.sh6-wt thead th.sh6-hs>span{display:block;overflow:hidden;text-overflow:ellipsis}
+/* The column of row actions stays at the right edge while the table scrolls sideways; a soft edge on its left says
+   that more columns lie under it. */
+.sh6-box.sh6-more-r .xs-t.sh6-wt :is(td,th).sh6-ka{box-shadow:-8px 0 8px -8px rgb(9 30 66 / .3)}
+.sh6-flag.is-key{position:static;flex:none}
+/* The bar of the selected rows takes the place of the toolbar row, in place, so the table does not move down when a
+   row is ticked; clearing the selection brings the toolbar back. */
+.sh6.fp{position:relative}
+:root:root .sh6-bulk{position:absolute;top:0;left:0;right:0;z-index:8;height:var(--sh6-tools-h,32px);min-height:0;margin:0;box-sizing:border-box}
+
+/* Round five, third fix pass (area 4). The columns that scroll under the row actions fade out at that edge, so a
+   cut column reads as "more to the right" at every width; the fade follows the row's own background. */
+.xs-t.sh6-wt :is(td,th).sh6-ka::before{content:"";position:absolute;top:0;bottom:0;right:100%;width:24px;pointer-events:none;opacity:0;transition:opacity .12s ease;background:linear-gradient(to right,transparent,var(--bg-FFF) 60%)}
+.xs-t.sh6-wt thead th.sh6-ka::before{background:linear-gradient(to right,transparent,var(--bg-F8F8F8) 60%)}
+.xs-t.sh6-wt tbody tr.is-picked>td.sh6-ka::before{background:linear-gradient(to right,transparent,var(--blue-light) 60%)}
+.sh6-box.sh6-more-r .xs-t.sh6-wt :is(td,th).sh6-ka::before{opacity:1}
+.xs-t.sh6-wt tbody tr.xs-ph>th::before{content:none}
+/* Step heads at 62 px: the short names fit on one line. */
+.xs-t.sh6-wt td.sh6-c.is-step{padding:0 2px 0 4px}
+/* Step heads keep one line in the 62 px columns ("Long-lead"): less side padding, the full name in the title. */
+:root:root .xs-t.sh6-wt thead th.sh6-hs{padding:0 2px 0 4px;white-space:nowrap;letter-spacing:-.1px}
+:root:root .xs-t.sh6-wt thead th.sh6-hs>span{display:block;overflow:hidden;text-overflow:clip}
+/* The step table: "Should have started 12-09" on one line where the window allows; the files column is a count. */
+@media (min-width:1101px){
+  :root:root .xs-t.sh6-st .xs-c-st{width:184px}
+  :root:root .xs-t.sh6-st .sh6-c-fl{width:56px}
+  :root:root .xs-t.sh6-st .sh6-ls{display:inline;white-space:nowrap}
+}
+:root:root .xs-t.sh6-wt :is(td,th).sh6-ka{overflow:visible}
+/* Narrow windows: a date of next year ("2027-01-06") stays whole in the step table's date columns. */
+@media (max-width:1100px){
+  :root:root .xs-t.sh6-st :is(td,th).xs-d{padding-left:8px;padding-right:4px}
+  :root:root .xs-t.sh6-st td.xs-d .xs-ro{font-size:12.5px;text-overflow:clip}
+  :root:root .xs-t.sh6-st .xs-c-d{width:100px}
+}
+/* The phase row: its figure (bar and weighted percent, or "Not started") starts at the Status column. */
+:root:root .xs-t.sh6-st tr.xs-ph>th.sh6-phfig{border-left:0;padding-left:8px}
+:root:root .xs-t.sh6-st tr.xs-ph>th.sh6-phfig>.xs-ph-in{padding-left:0;margin-left:0}
+:root:root .xs-t.sh6-st tr.xs-ph>th.sh6-phfig>.xs-ph-in{justify-content:flex-start;gap:8px}
+:root:root .xs-t.sh6-st tr.xs-ph>th.sh6-phfig .fp-ph-bar{flex:0 1 72px;min-width:40px}
+/* Added column heads on one line (the script widens a column to its head). */
+:root:root .xs-t.sh6-wt thead th.sh6-h{white-space:nowrap}
+:root:root .xs-t.sh6-wt thead th.sh6-h .sh6-hl{display:inline-flex;white-space:nowrap}
+:root:root .xs-t.sh6-wt thead th.sh6-h .sh6-hl>span{white-space:nowrap;overflow:visible}
+/* 1000 px: the step name keeps room for its trade and WBS line. */
+@media (max-width:1100px) and (min-width:861px){
+  :root:root .xs-t.sh6-st .xs-c-own{width:92px}
+  :root:root .xs-t.sh6-st .xs-c-st{width:112px}
+}
+/* Narrow windows: the trade and WBS line under a designer breaks between its two facts instead of being cut. */
+@media (max-width:1100px){
+  :root:root .xs-t.sh6-st .xs-title small.sh6-sm{white-space:normal;text-overflow:clip}
+  .xs-t.sh6-st .xs-title small.sh6-sm>span{display:inline-block;white-space:nowrap;margin-right:4px}
+  :root:root .xs-t.sh6-st .xs-title small.sh6-sm>span+span::before{content:none}
+  .xs-t.sh6-st .xs-title small.sh6-sm>span:not(:last-child)::after{content:" ·"}
+}
+/* Narrow windows: the faces of a step overlap a little, so "+1" (the people not drawn) always shows. */
+@media (max-width:1100px){
+  .xs-t.sh6-st td.xs-own .pc-faces{display:inline-flex;align-items:center}
+  .xs-t.sh6-st td.xs-own .pc-face+.pc-face{margin-left:-5px}
+  .xs-t.sh6-st td.xs-own .pc-face .avatar{box-shadow:0 0 0 1.5px var(--bg-FFF)}
+  .xs-t.sh6-st td.xs-own .pc-more{flex:none;margin-left:3px}
+}
+
+/* Round five, integration: at 1000 px and below the file count keeps its icon and figure whole (52 px), a step's
+   short name under the WBS head may take a second line, and the automatic-value note wraps instead of being cut. */
+@media (max-width:1100px){:root:root:root .xs-t.sh6-st .sh6-c-fl{width:56px}}
+:root:root .xs-t.sh6-st td.sh6-fl{padding:0 2px}
+.sh6-step>small{white-space:normal;text-overflow:clip;overflow-wrap:normal;word-break:keep-all}
+.sh6-ln.is-auto>.sh6-from{white-space:normal;text-overflow:clip}
+:root:root .xs-t.sh6-wt th.sh6-hs{padding-left:6px;padding-right:6px}
+@media (max-width:900px){:root:root .xs-t.sh6-st .xs-own>:is(.sh6-still,.sh6-alldone,.fp-who,.sh6-two){margin-left:0}}
+
+.sh6-d.is-back{color:var(--amber);font-weight:500}
+/* Integration: at 1000 px "Long-lead" ran 2 px past its step column; the step heads sit a little tighter. */
+:root:root:root .xs-t.sh6-wt thead th.sh6-hs{padding-left:4px;padding-right:2px}
+:root:root:root .xs-t.sh6-wt thead th.sh6-hs>span{letter-spacing:-.3px}
+/* Integration: in Terminal the "when" notes of the WBS row panel wrap rather than end in an ellipsis. */
+:root:root[data-skin=tech] .sh6-ln>.sh6-lh{white-space:normal;text-overflow:clip;line-height:16px;align-self:center}
+
+/* ---- Round six: version 59's colour language ----
+   Status: version 59's soft status tags (shared .tag tones: lz-green done, lz-blue in progress, lz-amber to sign
+   off, lz-red overdue, lz-gray not started). Returned is amber with the return glyph in front, as in the legend. */
+:root:root[data-theme] :is(.sh6,.sh6-pop,.sh6-panel) .tag.st[data-k=returned]{gap:4px}
+:root:root[data-theme] :is(.sh6,.sh6-pop,.sh6-panel) .tag.st[data-k=returned]::before{display:none}
+:root:root[data-theme] :is(.sh6,.sh6-pop,.sh6-panel) .tag.st[data-k=returned]>.st-ico{width:9px;height:9px;margin:0}
+/* The phase row: version 59's 110 px bar with the percentage in bold beside it; a phase that is through fills green. */
+:root:root .xs-t.sh6-st tr.xs-ph>th.sh6-phfig .fp-ph-bar{flex:0 1 110px;min-width:48px}
+.sh6-pct{flex:none;min-width:38px;font-size:13px;font-weight:600;line-height:20px;color:var(--fg-292A2E);font-variant-numeric:tabular-nums}
+.pg.fp-ph-bar.is-done>i{background:var(--ok)}
+/* Rows: version 59's table hover (the F8F8F8 band), and the row open in the side panel in the selection blue. */
+.xs-t:is(.sh6-st,.sh6-wt) tbody tr.xs-r:not(.is-picked):hover>:is(td,th){background:var(--bg-F8F8F8)}
+:root:root .xs-r.is-open:not(.is-picked)>:is(td,th){background:var(--blue-light)}
+:root:root .xs-t.sh6-wt .xs-r.is-open:not(.is-picked)>:is(.sh6-k1,.sh6-k2,.sh6-k3,.sh6-ka){background:var(--blue-light)}
+.xs-t.sh6-wt tbody tr.xs-r:not(.is-picked):hover>td.sh6-ka::before{background:linear-gradient(to right,transparent,var(--bg-F8F8F8) 60%)}
+/* WBS arrangement: each step cell is the shared matrix cell (v60.css .v6-cell, version 59's tinted status surfaces:
+   done green, in progress blue, waiting amber, overdue red, not started neutral), sized to the 62 px step column. */
+.xs-t.sh6-wt td.sh6-c.is-step{padding:0 3px}
+:root:root .sh6-cell.v6-cell{justify-content:flex-start;height:24px;padding:0 3px;box-sizing:border-box}
+:root:root .sh6-cell.v6-cell>.sh6-d{color:inherit}
+:root:root .sh6-cell.v6-cell>.sh6-d.is-ls{color:var(--amber);font-weight:500}
+:root:root .xs-t.sh6-wt .sh6-cell.v6-cell.sh6-is-ls>.sh6-d{color:var(--amber);font-weight:500}
+/* "Should have started" is the shared amber date chip; where a look's wider letters need it, it takes a second line. */
+:root:root .xs-t.sh6-st .v6-chip.sh6-ls{display:inline-flex;height:auto;min-height:20px;max-width:100%;padding:2px 6px;white-space:normal;line-height:16px;font-size:12px}
+/* The shared cell's 1 px frame and semibold figures need the room: a tighter inset keeps the date whole at every width. */
+:root:root .xs-t.sh6-wt td.sh6-c.is-step{padding:0 2px}
+:root:root .sh6-cell.v6-cell{gap:2px;padding:0 1px}
+
+/* ---- Round six (owner's direction): the Plan table in Home's language ----
+   One soft container (14 px corners, a faint edge, a breath of shadow in light mode). Round six, second pass (the
+   owner's message 5): the table keeps version 59's structure, a tinted head band, a hairline between rows and
+   between columns, the phase rows as group sub-heads. Amber is a dot, never the
+   colour of text. A finished step's status is quiet text with its check, so open work stands out. */
+:root:root .sh6 .xs-scroll.sh6-box{border-color:var(--v6-edge);border-radius:var(--v6-r);box-shadow:var(--v6-lift)}
+.sh6 .sh6-done-t{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;line-height:20px;color:var(--muted)}
+:root:root .sh6-ls,:root:root .sh6-d.is-ls,:root:root .sh6-d.is-back,:root:root .sh6-cell.v6-cell>.sh6-d.is-ls,:root:root .xs-t.sh6-wt .sh6-cell.v6-cell.sh6-is-ls>.sh6-d{color:inherit}
+:root:root .sh6-ls:not(.v6-chip)::before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:var(--v6-amber-fill);vertical-align:1px}
+:root:root .sh6-ls{color:var(--text);font-weight:500}
+/* Alignment (message 3): 12 px between the view switch, the toolbar and the legend line; 8 px between controls. */
+:root:root .sh6>.sh6-tools{column-gap:8px}
+/* The row panel: the body's edge is the head's (20 px), and the sections step on 12 and 16 px. The owed fields keep
+   their soft frame, rounded as Home's inner surfaces. */
+:root:root[data-theme] dialog.sh6-panel .sh6-pb{padding:0 20px 24px}
+:root:root .sh6-rh{gap:12px;padding:16px 0}
+:root:root .sh6-sec{padding:16px 0 12px}
+:root:root .sh6-sec.is-owed{margin:16px 0 0;padding:12px 16px;border-color:var(--hair);border-radius:12px;background:var(--raised)}
+/* The bulk bar stands over the toolbar in its place: no frame, the same 32 px controls, the selection named once in
+   a blue pill (selection is blue everywhere), the way out at the right. */
+:root:root[data-theme] .sh6-bulk{padding:0;border:0;border-radius:0;background:var(--panel);gap:8px}
+:root:root .sh6-bulk-n{display:inline-flex;align-items:center;height:32px;margin:0;padding:0 14px;border-radius:16px;background:var(--blue-light);box-shadow:inset 0 0 0 1px var(--ln-1868DB,var(--blue));color:var(--fg-1868DB)}
+:root:root[data-theme] .sh6-bulk :is(.button,.sh6-bulk-dates>summary){height:32px;min-height:32px}
+:root:root[data-theme] .sh6-bulk>.text-button{display:inline-flex;align-items:center;height:32px;padding:0 4px}
+
+/* Integration (round six): the Project information panel's groups keep version 59's divider between them (round six,
+   second pass: the rules that were taken out are back). */
+/* Round six, fourth pass: column heads share the edge of their values. A date head starts where the date text does
+   (the cell's padding plus the date box's own inset); the Files head ends where the count does. */
+:root:root .xs-t.sh6-st thead th.xs-d{padding-left:11px}
+:root:root .xs-t.sh6-st thead th.sh6-fl{padding-right:8px}
+@media (max-width:1100px){:root:root .xs-t.sh6-st thead th.xs-d{padding-left:15px}}
+
+/* Round six, message 9: the phase fold in the step table, and version 59's "only steps without dates" switch at the
+   top of the bulk date menu. */
+.sh6-st .xs-ph-in>.pl6-fold{margin-left:-2px}
+.sh6-bdm>.sh6-only{padding:4px}
+.sh6-bdm>.sh6-only .dp-sw{width:100%;max-width:320px;white-space:normal;text-align:left}
+
+/* ==== 11 December 2026 (evening): the plan table on the Lark Base and Notion model ====
+   The owner: "the table view look so ugly, how about you learn how Lark design their tables on Lark Base or notion
+   ... so crude, not well done, not modern, still alignment error, not intentional".
+   What those tables do, applied here: one frame with a firm edge; a header band where each field has an icon for
+   its type; a full, light cell grid (every column and every row ruled, equal 40 px rows); group rows (phases) as
+   a tinted band across the table; the first column heavier than the rest; one tag shape for every status; dates in
+   tabular figures; a quiet row hover. The phase row no longer pushes the table wider than its frame. */
+:root:root:root .sh6-body>.xs-scroll.sh6-box{border:1px solid var(--ln-D3D5D9,#D3D5D9);border-radius:10px;background:var(--panel);box-shadow:none}
+:root:root:root .sh6-box>table.xs-t.sh6-st{border-collapse:separate;border-spacing:0;font-size:13px}
+/* header */
+:root:root:root .sh6-box>table.xs-t.sh6-st>thead>tr>th{height:36px;padding:0 12px;border:0;border-bottom:1px solid var(--ln-D3D5D9,#D3D5D9);border-right:1px solid var(--ln-E4E5E7,var(--line));background:var(--raised);color:var(--fg-505258);font-size:12.5px;line-height:16px;font-weight:500;text-align:left;white-space:nowrap;vertical-align:middle}
+:root:root:root .sh6-box>table.xs-t.sh6-st>thead>tr>th:last-child{border-right:0}
+:root:root:root .sh6-box>table.xs-t.sh6-st>thead>tr>th:first-child{padding-left:16px}
+.sh6-th{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.sh6-th>svg{flex:none;width:14px;height:14px;color:var(--fg-6B6E76);stroke-width:1.9}
+.sh6-th>span{overflow:hidden;text-overflow:ellipsis}
+/* cells: a full light grid, equal rows */
+:root:root:root .sh6-box>table.xs-t.sh6-st>tbody>tr.xs-r>td{height:40px;padding:0 12px;border:0;border-bottom:1px solid var(--ln-E4E5E7,var(--line));border-right:1px solid var(--ln-E4E5E7,var(--line));background:var(--panel);vertical-align:middle}
+:root:root:root .sh6-box>table.xs-t.sh6-st>tbody>tr.xs-r>td:last-child{border-right:0}
+:root:root:root .sh6-box>table.xs-t.sh6-st>tbody>tr.xs-r>td.xs-name{padding-left:8px}
+:root:root:root .sh6-box>table.xs-t.sh6-st>tbody>tr.xs-r.is-sub>td{background:color-mix(in srgb,var(--raised) 55%,var(--panel))}
+:root:root:root .sh6-box>table.xs-t.sh6-st>tbody>tr.xs-r:hover>td{background:color-mix(in srgb,var(--blue) 5%,var(--panel))}
+:root:root:root .sh6-box>table.xs-t.sh6-st>tbody:last-child>tr:last-child>:is(td,th){border-bottom:0}
+:root:root:root .sh6-box>table.xs-t.sh6-st td.xs-d{font-variant-numeric:tabular-nums;color:var(--fg-292A2E,var(--text))}
+:root:root:root .sh6-box>table.xs-t.sh6-st tr.is-late>td.xs-d:nth-of-type(4){color:var(--danger);font-weight:600}
+:root:root:root .sh6-box>table.xs-t.sh6-st tr.is-done>td.xs-d{color:var(--fg-6B6E76)}
+:root:root:root .sh6-box>table.xs-t.sh6-st td.xs-name .xs-title>strong{font-weight:600;color:var(--text)}
+:root:root:root .sh6-box>table.xs-t.sh6-st tr.is-sub>td.xs-name .xs-title>strong{font-weight:500}
+:root:root:root .sh6-box>table.xs-t.sh6-st td.sh6-fl{text-align:left}
+:root:root:root .sh6-box>table.xs-t.sh6-st td.xs-act{padding:0 4px;text-align:center}
+/* group rows: one tinted band across the table */
+:root:root:root .sh6-box>table.xs-t.sh6-st>tbody>tr.xs-ph>th{height:40px;padding:0;border:0;border-bottom:1px solid var(--ln-D3D5D9,#D3D5D9);background:color-mix(in srgb,var(--blue) 6%,var(--raised));font-weight:600;vertical-align:middle}
+:root:root:root .sh6-box>table.xs-t.sh6-st>tbody>tr.xs-ph>th>.xs-ph-in{min-height:0;padding:0 12px 0 8px}
+:root:root:root .sh6-box>table.xs-t.sh6-st>tbody>tr.xs-ph>th.sh6-phfig>.xs-ph-in{position:static;width:auto;max-width:none;padding:0 12px}
+:root:root:root .sh6-box>table.xs-t.sh6-st>tbody>tr.xs-ph>th:first-child>.xs-ph-in{position:static;width:auto;max-width:100%}
+:root:root:root:root .xs-t.sh6-st .sh6-c-fl{width:82px}
+@media (max-width:1100px){:root:root:root:root .xs-t.sh6-st .sh6-c-fl{width:60px}:root:root:root:root .xs-t.sh6-st th.sh6-fl .sh6-th>svg{display:none}}
+@media (max-width:900px){:root:root:root:root .xs-t.sh6-st th .sh6-th>svg{display:none}}
+@media (max-width:900px){
+  :root:root:root .sh6-box>table.xs-t.sh6-st>tbody>tr.xs-r>td{padding:0 8px}
+  :root:root:root .sh6-box>table.xs-t.sh6-st>thead>tr>th{padding:0 8px}
+  :root:root:root .sh6-box>table.xs-t.sh6-st td.xs-own .pc-faces>.pc-face:nth-child(n+3){display:none}
+}
+@media (max-width:900px){
+  :root:root:root:root .sh6-box>table.xs-t.sh6-st{width:100%}
+  :root:root:root:root .sh6-box>table.xs-t.sh6-st col.xs-c-name{width:auto}
+}
+
+/* ==== 11 December 2026 (night): the By WBS sheet on the same model ====
+   The sheet is the Excel plan: one row per WBS item, one column per step. What changed, and why:
+   - a step cell is filled edge to edge with its state's tint (as a spreadsheet with conditional formatting, or a
+     Lark Base coloured cell), instead of a small pill floating in a ruled cell. Done is a light green, so the red,
+     amber and blue cells are what the eye finds; colours are the Phase progress tiles' colours, one meaning each;
+   - every row is 40 px, and the grid is ruled in one hairline colour;
+   - the two phase groups over the step columns carry the By step table's phase tint, so a phase looks the same in
+     both views; the discipline rows are a neutral band with firm edges;
+   - header labels are 12 px and may wrap to two lines, so none is cut. */
+:root:root:root .sh6-box>table.xs-t.sh6-wt{border-collapse:separate;border-spacing:0;font-size:13px;--ok:#22A06B;--wait:#E2B203}
+:root:root:root .sh6-box>table.xs-t.sh6-wt>thead th{background:var(--raised);color:var(--fg-505258);font-size:12px;font-weight:500}
+:root:root:root .sh6-box>table.xs-t.sh6-wt>thead tr.sh6-h1>th.sh6-hg{background:color-mix(in srgb,var(--blue) 7%,var(--raised));border-bottom:1px solid var(--ln-D3D5D9,#D3D5D9);border-left:1px solid var(--ln-D3D5D9,#D3D5D9);padding:0 8px}
+:root:root:root .sh6-box>table.xs-t.sh6-wt>thead tr.sh6-h1>th.sh6-hg strong{font-size:12.5px;font-weight:650;color:var(--text)}
+:root:root:root .sh6-box>table.xs-t.sh6-wt>thead tr.sh6-h2>th{border-bottom:1px solid var(--ln-D3D5D9,#D3D5D9)}
+:root:root:root .sh6-box>table.xs-t.sh6-wt>thead tr.sh6-h2>th.sh6-hs{padding:0 2px 0 6px;white-space:normal;line-height:14px;text-align:left}
+:root:root:root .sh6-box>table.xs-t.sh6-wt>thead tr.sh6-h2>th:is(.sh6-k1,.sh6-k2,.sh6-k3){padding:0 8px;white-space:nowrap}
+/* rows */
+:root:root:root .sh6-box>table.xs-t.sh6-wt>tbody>tr.xs-r>:is(td,th){height:40px;border-top:1px solid var(--ln-E4E5E7,var(--line))}
+:root:root:root .sh6-box>table.xs-t.sh6-wt>tbody>tr.xs-r>th.sh6-k1{padding:0 6px 0 10px}
+:root:root:root .sh6-box>table.xs-t.sh6-wt>tbody>tr.xs-r>th.sh6-k1 strong{font-size:13px;font-weight:600;color:var(--text)}
+:root:root:root .sh6-box>table.xs-t.sh6-wt>tbody>tr.xs-r>td.sh6-k2>.xs-ro{color:var(--fg-292A2E,var(--text))}
+/* discipline rows */
+:root:root:root .sh6-box>table.xs-t.sh6-wt>tbody>tr.sh6-g>th{height:38px;padding:0;background:var(--raised);border-top:1px solid var(--ln-D3D5D9,#D3D5D9);font-weight:600}
+:root:root:root .sh6-box>table.xs-t.sh6-wt>tbody:first-of-type>tr.sh6-g:first-child>th{border-top:0}
+:root:root:root .sh6-box>table.xs-t.sh6-wt>tbody>tr.sh6-g>th>.xs-ph-in{min-height:0;padding:0 12px 0 8px}
+:root:root:root .sh6-box>table.xs-t.sh6-wt>tbody>tr.sh6-g>th strong{font-size:13px;font-weight:650}
+/* step cells: the state fills the cell */
+:root:root:root .sh6-box>table.xs-t.sh6-wt td.sh6-c.is-step{padding:0;border-left:1px solid var(--ln-E4E5E7,var(--line))}
+:root:root:root .sh6-box>table.xs-t.sh6-wt td.sh6-c.is-step>.sh6-cell.v6-cell{width:100%;height:39px;padding:0 0 0 5px;gap:3px;border:0;border-radius:0;background:none;box-shadow:none;font-size:12px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--fg-505258)}
+:root:root:root .sh6-box>table.xs-t.sh6-wt tr:not(.is-picked)>td.sh6-c.is-step:not(.is-sel):has(>.sh6-cell.is-done){background:color-mix(in srgb,var(--ok) 11%,var(--panel))}
+:root:root:root .sh6-box>table.xs-t.sh6-wt td.sh6-c.is-step>.sh6-cell.is-done{color:#176A47}
+:root:root:root .sh6-box>table.xs-t.sh6-wt tr:not(.is-picked)>td.sh6-c.is-step:not(.is-sel):has(>.sh6-cell.is-late){background:color-mix(in srgb,var(--danger) 13%,var(--panel))}
+:root:root:root .sh6-box>table.xs-t.sh6-wt td.sh6-c.is-step>.sh6-cell.is-late{color:var(--fg-AE2E24);font-weight:600}
+:root:root:root .sh6-box>table.xs-t.sh6-wt tr:not(.is-picked)>td.sh6-c.is-step:not(.is-sel):has(>.sh6-cell:is(.is-wait,.is-review,.is-back,.is-returned)){background:color-mix(in srgb,var(--wait) 26%,var(--panel))}
+:root:root:root .sh6-box>table.xs-t.sh6-wt td.sh6-c.is-step>.sh6-cell:is(.is-wait,.is-review,.is-back,.is-returned){color:#533F04;font-weight:600}
+:root:root:root .sh6-box>table.xs-t.sh6-wt tr:not(.is-picked)>td.sh6-c.is-step:not(.is-sel):has(>.sh6-cell:is(.is-run,.is-progress)){background:color-mix(in srgb,var(--blue) 11%,var(--panel))}
+:root:root:root .sh6-box>table.xs-t.sh6-wt td.sh6-c.is-step>.sh6-cell:is(.is-run,.is-progress){color:color-mix(in srgb,var(--blue) 78%,#0B1F4D);font-weight:600}
+:root:root:root .sh6-box>table.xs-t.sh6-wt td.sh6-c.is-step>.sh6-cell:is(.is-todo,.is-idle,.is-skip,.is-waived,.is-none){color:var(--fg-6B6E76)}
+:root:root:root .sh6-box>table.xs-t.sh6-wt td.sh6-c.is-step:hover{filter:brightness(.965)}
+:root[data-theme=dark]:root:root .sh6-box>table.xs-t.sh6-wt td.sh6-c.is-step:hover{filter:brightness(1.18)}
+:root[data-theme=dark]:root:root .sh6-box>table.xs-t.sh6-wt td.sh6-c.is-step>.sh6-cell.is-done{color:#7EE2B8}
+:root[data-theme=dark]:root:root .sh6-box>table.xs-t.sh6-wt td.sh6-c.is-step>.sh6-cell.is-late{color:#FD9891}
+:root[data-theme=dark]:root:root .sh6-box>table.xs-t.sh6-wt td.sh6-c.is-step>.sh6-cell:is(.is-wait,.is-review,.is-back,.is-returned){color:#F5CD47}
+:root[data-theme=dark]:root:root .sh6-box>table.xs-t.sh6-wt td.sh6-c.is-step>.sh6-cell:is(.is-run,.is-progress){color:#8FB8F6}
+:root:root:root .sh6-box>table.xs-t.sh6-wt td.sh6-c.is-step>.sh6-cell.v6-cell>.sh6-d{font-size:12px;font-weight:inherit}
+:root:root:root .sh6-box>table.xs-t.sh6-wt td.sh6-c.is-step>.sh6-cell.v6-cell>.st-ico{width:13px;height:13px;flex:none}
+:root[data-theme=dark]:root:root .sh6-box>table.xs-t.sh6-wt tr:not(.is-picked)>td.sh6-c.is-step:not(.is-sel):has(>.sh6-cell.is-done){background:color-mix(in srgb,var(--ok) 20%,var(--panel))}
+:root[data-theme=dark]:root:root .sh6-box>table.xs-t.sh6-wt tr:not(.is-picked)>td.sh6-c.is-step:not(.is-sel):has(>.sh6-cell.is-late){background:color-mix(in srgb,var(--danger) 26%,var(--panel))}
+:root[data-theme=dark]:root:root .sh6-box>table.xs-t.sh6-wt tr:not(.is-picked)>td.sh6-c.is-step:not(.is-sel):has(>.sh6-cell:is(.is-wait,.is-review,.is-back,.is-returned)){background:color-mix(in srgb,var(--wait) 30%,var(--panel))}
+:root[data-theme=dark]:root:root .sh6-box>table.xs-t.sh6-wt tr:not(.is-picked)>td.sh6-c.is-step:not(.is-sel):has(>.sh6-cell:is(.is-run,.is-progress)){background:color-mix(in srgb,var(--blue) 24%,var(--panel))}
+:root:root:root .sh6-box>table.xs-t.sh6-wt>tbody>tr.xs-r>th.sh6-k1 .sh6-code>.xs-title{height:20px;min-height:0;padding-top:0;padding-bottom:0}
+:root:root:root .sh6-box>table.xs-t.sh6-wt>tbody>tr.xs-r>th.sh6-k1 .sh6-more{line-height:14px}
+
+/* ---- A project's own fields, 11 December 2026 (night) ----
+   The last header cell holds "Add field" (Notion's plus at the end of the header row); an own field's header has
+   a small menu for its name and for deleting it; both open the same small form. */
+:root:root .xs-t.sh6-wt thead th.sh6-ka{padding:0;text-align:center}
+.sh6-ofadd{display:inline-grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:none;color:var(--fg-505258);cursor:pointer}
+.sh6-ofadd svg{width:16px;height:16px}
+.sh6-ofadd:hover{background:var(--hover);color:var(--blue)}
+.sh6-ofadd:focus-visible,.sh6-ofx:focus-visible{outline:2px solid var(--ln-1868DB);outline-offset:1px}
+:root:root .xs-t.sh6-wt thead th.sh6-h.is-own .sh6-hl{display:flex;width:100%}
+:root:root .xs-t.sh6-wt thead th.sh6-h.is-own .sh6-hl>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sh6-ofx{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;margin-right:-4px;padding:0;border:0;border-radius:5px;background:none;color:var(--fg-505258);cursor:pointer;opacity:0;transition:opacity .12s}
+.sh6-ofx svg{width:14px;height:14px}
+th.sh6-h.is-own:hover .sh6-ofx,.sh6-ofx:focus-visible{opacity:1}
+.sh6-ofx:hover{background:var(--hover);color:var(--text)}
+@media (hover:none){.sh6-ofx{opacity:1}}
+.sh6-ofpop{position:fixed;z-index:80;box-sizing:border-box;display:grid;gap:12px;width:min(300px,calc(100vw - 16px));padding:14px;border:1px solid var(--ln-D3D5D9,var(--line));border-radius:10px;background:var(--panel);box-shadow:0 8px 24px rgb(9 30 66 / .16),0 0 1px rgb(9 30 66 / .3);animation:sh6-of-in .14s cubic-bezier(.2,.8,.2,1) both}
+@keyframes sh6-of-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.sh6-ofl{display:grid;gap:6px;margin:0}
+.sh6-ofl>span{font-size:12px;font-weight:600;color:var(--fg-505258)}
+.sh6-ofl>input{box-sizing:border-box;width:100%;height:32px;padding:0 10px;border:1px solid var(--ln-8C8F97,var(--line));border-radius:6px;background:var(--panel);font:inherit;font-size:14px;color:var(--text)}
+.sh6-ofl>input:focus{outline:2px solid var(--ln-1868DB);outline-offset:-1px;border-color:transparent}
+.sh6-ofks{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.sh6-ofk{display:flex;align-items:center;gap:8px;height:32px;padding:0 10px;border:1px solid var(--ln-D3D5D9,var(--line));border-radius:6px;background:var(--panel);font:inherit;font-size:13px;color:var(--text);cursor:pointer;text-align:left}
+.sh6-ofk svg{flex:none;width:14px;height:14px;color:var(--fg-505258)}
+.sh6-ofk:hover{background:var(--hover)}
+.sh6-ofk[aria-pressed=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue);background:var(--bg-E9F2FE);color:var(--fg-144794,var(--blue))}
+.sh6-ofk[aria-pressed=true] svg{color:inherit}
+.sh6-oferr{margin:0;font-size:12.5px;color:var(--danger)}
+.sh6-off{display:flex;align-items:center;gap:8px}
+.sh6-off>.grow{flex:1}
+.sh6-ofdel{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 8px;margin-left:-8px;border:0;border-radius:6px;background:none;font:inherit;font-size:13px;color:var(--danger);cursor:pointer}
+.sh6-ofdel svg{width:14px;height:14px}
+.sh6-ofdel:hover{background:color-mix(in srgb,var(--danger) 9%,transparent)}
+.sh6-ofdel.is-armed{background:var(--danger);color:#fff}
+.sh6-ofnew{display:inline-flex;align-items:center;gap:6px}
+.sh6-ofnew svg{width:14px;height:14px}
+@media (prefers-reduced-motion:reduce){.sh6-ofpop{animation:none}}
+
+/* ==== 11 December 2026 (night), second pass: "design bảng của mình thô quá, làm đẹp hơn" ====
+   A wall of filled cells reads as crude. As Lark Base and Notion show a status: the grid stays white and ruled, and
+   a state is a chip inside its cell. A finished step is the quiet case (green tick, grey date, no fill), so the
+   chips that remain are exactly the steps that need someone: red overdue, amber in sign-off, blue in progress. */
+:root:root:root:root .sh6-box>table.xs-t.sh6-wt tr:not(.is-picked)>td.sh6-c.is-step:not(.is-sel):has(>.sh6-cell){background:none}
+:root:root:root:root .sh6-box>table.xs-t.sh6-wt td.sh6-c.is-step{border-left-color:var(--ln-EEF0F2,var(--ln-E4E5E7,var(--line)))}
+:root:root:root:root .sh6-box>table.xs-t.sh6-wt td.sh6-c.is-step>.sh6-cell.v6-cell{box-sizing:border-box;width:calc(100% - 6px);height:28px;margin:0 3px;padding:0 5px;gap:4px;border-radius:6px;justify-content:flex-start;font-weight:500}
+:root:root:root:root .sh6-box>table.xs-t.sh6-wt td.sh6-c.is-step>.sh6-cell.is-done{color:var(--fg-505258);font-weight:400}
+:root:root:root:root .sh6-box>table.xs-t.sh6-wt td.sh6-c.is-step>.sh6-cell.is-late{background:color-mix(in srgb,var(--danger) 14%,var(--panel));color:var(--fg-AE2E24,#AE2E24);font-weight:600}
+:root:root:root:root .sh6-box>table.xs-t.sh6-wt td.sh6-c.is-step>.sh6-cell:is(.is-wait,.is-review,.is-back,.is-returned){background:color-mix(in srgb,var(--wait) 30%,var(--panel));color:#533F04;font-weight:600}
+:root:root:root:root .sh6-box>table.xs-t.sh6-wt td.sh6-c.is-step>.sh6-cell:is(.is-run,.is-progress){background:color-mix(in srgb,var(--blue) 13%,var(--panel));color:color-mix(in srgb,var(--blue) 78%,#0B1F4D);font-weight:600}
+:root:root:root:root .sh6-box>table.xs-t.sh6-wt td.sh6-c.is-step:hover{filter:none}
+:root:root:root:root .sh6-box>table.xs-t.sh6-wt tr:not(.is-picked)>td.sh6-c.is-step:not(.is-sel):hover{background:var(--hover)}
+:root:root:root:root .sh6-box>table.xs-t.sh6-wt>tbody>tr.xs-r:hover>:is(td,th):not(.is-sel){background-color:color-mix(in srgb,var(--blue) 3%,var(--panel))}
+:root:root:root:root .sh6-box>table.xs-t.sh6-wt>tbody>tr.xs-r:hover>td.sh6-c.is-step:not(.is-sel):hover{background:var(--hover)}
+/* The older dark rule for filled cells names the state inside :has(), so it outranks the light rule above. */
+:root[data-theme=dark]:root:root:root:root .sh6-box>table.xs-t.sh6-wt tr:not(.is-picked)>td.sh6-c.is-step:not(.is-sel):has(>.sh6-cell){background:none}
+:root[data-theme=dark]:root:root:root:root .sh6-box>table.xs-t.sh6-wt tr:not(.is-picked)>td.sh6-c.is-step:not(.is-sel):hover{background:var(--hover)}
+:root[data-theme=dark]:root:root:root .sh6-box>table.xs-t.sh6-wt td.sh6-c.is-step>.sh6-cell.is-done{color:var(--fg-505258)}
+:root[data-theme=dark]:root:root:root .sh6-box>table.xs-t.sh6-wt td.sh6-c.is-step>.sh6-cell.is-late{background:color-mix(in srgb,var(--danger) 28%,var(--panel));color:#FD9891}
+:root[data-theme=dark]:root:root:root .sh6-box>table.xs-t.sh6-wt td.sh6-c.is-step>.sh6-cell:is(.is-wait,.is-review,.is-back,.is-returned){background:color-mix(in srgb,var(--wait) 30%,var(--panel));color:#F5CD47}
+:root[data-theme=dark]:root:root:root .sh6-box>table.xs-t.sh6-wt td.sh6-c.is-step>.sh6-cell:is(.is-run,.is-progress){background:color-mix(in srgb,var(--blue) 26%,var(--panel));color:#8FB8F6}
+/* The step pop-over takes the focus without a ring. */
+.sh6-pop:focus{outline:none}
+
+/* ==== 11 December 2026 (night): the row panel ====
+   A field line without a hint on its right gives the value the whole width (the hint column stood empty beside a
+   short input). The nine steps take the width their names need, so "Interface" is no longer cut. */
+.sh6-panel .sh6-ln>.sh6-lv:last-child{grid-column:2/-1}
+.sh6-panel .sh6-steps{grid-template-columns:repeat(9,minmax(min-content,1fr))}
+/* A percentage max-width makes the name count as zero width when the columns are sized. */
+.sh6-panel .sh6-step>small{max-width:none;overflow:visible}
+@media (max-width:900px){.sh6-panel .sh6-steps{grid-template-columns:repeat(9,minmax(0,1fr))}.sh6-panel .sh6-step>small{max-width:100%;overflow-wrap:anywhere}}
